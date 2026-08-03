@@ -27,6 +27,10 @@ import {
 
 // Darkens earlier and holds near-black, so the midnight zone is a long, deep
 // stretch before the seabed appears at the very bottom.
+// The depth the home sits at: the ocean surface. The ride dives down from here,
+// and the onboarding rises back up to here, so every screen is one continuous sea.
+export const SURFACE_DEPTH = 0.16;
+
 const GRAD_STOPS = [0, 0.2, 0.4, 0.62, 1];
 const GRAD_TOP = ['#57a6db', '#8fc6e6', '#2c86a0', '#0a3648', '#040d16'];
 const GRAD_BOTTOM = ['#dcebf0', '#57a0c2', '#0e3a4e', '#051520', '#02080e'];
@@ -203,7 +207,7 @@ function Wind({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: 
 // The water surface: layered overlapping swells in real water colors, rising up
 // and off the top as you dive past it.
 function Surface({ depth, clock, width, height }: LayerProps) {
-  const opacity = useDerivedValue(() => band(depth.value, [0.08, 0.22, 0.4, 0.54], [0, 1, 1, 0]));
+  const opacity = useDerivedValue(() => band(depth.value, [0.06, 0.16, 0.4, 0.54], [0, 1, 1, 0]));
   // Rises high and early, so by the urges step (~depth 0.22) the surface has
   // already swept above the content instead of cutting through the chips.
   const surfaceY = useDerivedValue(() => band(depth.value, [0.08, 0.28], [height * 0.95, -300]));

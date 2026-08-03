@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import {
   KeyboardAvoidingView,
@@ -22,7 +22,8 @@ import Animated, {
   type EntryAnimationsValues,
   type ExitAnimationsValues,
 } from 'react-native-reanimated';
-import { DiveScene } from '../components/DiveScene';
+import { DiveScene, SURFACE_DEPTH } from '../components/DiveScene';
+import { seaDepth, seaDirection, seaSurge } from '../lib/sea';
 import { useWaveStore } from '../store/useWaveStore';
 import { ocean, URGE_TYPES, type UrgeType } from '../theme/ocean';
 import type { TimeBucket } from '../store/useWaveStore';
@@ -134,11 +135,19 @@ export default function Onboarding() {
   const reduceMotion = useReduceMotion();
   const motionScale = reduceMotion ? 0.15 : 1;
 
-  const depth = useSharedValue(0);
-  const direction = useSharedValue(1);
-  const surge = useSharedValue(0);
+  // Drive the shared sea (the DiveScene lives in the root layout).
+  const depth = seaDepth;
+  const direction = seaDirection;
+  const surge = seaSurge;
+
+  // Start the journey at the sky.
+  useEffect(() => {
+    depth.value = 0;
+    surge.value = 0;
+  }, [depth, surge]);
   const [diving, setDiving] = useState(false);
   const divingRef = useRef(false);
+  const [surfacing, setSurfacing] = useState(false);
 
   const { ink, inkDim, accent, line, inputBg } = SCHEMES[index] ?? SCHEMES[SCHEMES.length - 1];
 
@@ -210,22 +219,19 @@ export default function Onboarding() {
   const next = useCallback(() => go(1), [go]);
   const back = useCallback(() => go(-1), [go]);
 
-  const finish = useCallback(
-    (ride: boolean) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (noteText.trim().length > 0) {
-        addFutureNote(noteText, 'calm');
-      }
-      setOnboarded(true);
-      if (ride) {
-        const urge: UrgeType = selectedUrges[0] ?? 'scroll';
-        router.replace({ pathname: '/wave', params: { urge } });
-      } else {
-        router.replace('/');
-      }
-    },
-    [addFutureNote, noteText, router, selectedUrges, setOnboarded],
-  );
+  // End of the journey: rise back up from the seabed to the surface, then hand
+  // off to the home (which sits at that exact surface depth), seamlessly.
+  const surface = useCallback(() => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (noteText.trim().length > 0) {
+      addFutureNote(noteText, 'calm');
+    }
+    setOnboarded(true);
+    setSurfacing(true);
+    direction.value = -1;
+    depth.value = withTiming(SURFACE_DEPTH, { duration: 2600, easing: Easing.inOut(Easing.cubic) });
+    setTimeout(() => router.replace('/'), 2600);
+  }, [addFutureNote, depth, direction, noteText, router, setOnboarded]);
 
   const skip = useCallback(() => {
     setOnboarded(true);
@@ -267,6 +273,7 @@ export default function Onboarding() {
             { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 },
           ]}
         >
+          {!surfacing && (
           <Animated.View style={[styles.topRow, chromeStyle]}>
             <View style={styles.progress}>
               {STEPS.map((s, i) => (
@@ -277,8 +284,9 @@ export default function Onboarding() {
               <Text style={[styles.skip, { color: inkDim }]}>Skip</Text>
             </Pressable>
           </Animated.View>
+          )}
 
-          {!diving && (
+          {!diving && !surfacing && (
             <Animated.View key={step} entering={slideIn} exiting={slideOut} style={styles.stepWrap}>
               {step === 'welcome' && (
                 <>
@@ -492,16 +500,13 @@ export default function Onboarding() {
               {step === 'arrival' && (
                 <>
                   <View style={styles.spacer} />
-                  <Text style={[styles.kicker, { color: accent }]}>You made it down</Text>
-                  <Text style={[styles.h1, { color: ink }]}>The calm is{'\n'}down here.</Text>
+                  <Text style={[styles.kicker, { color: accent }]}>You’ve seen the deep</Text>
+                  <Text style={[styles.h1, { color: ink }]}>Now rise, and{'\n'}Surf is yours.</Text>
                   <Text style={[styles.lede, { color: inkDim }]}>
-                    This is where the wave breaks, and passes. Ready to ride your first?
+                    Come back up to the surface. That’s where you’ll ride, whenever an urge comes.
                   </Text>
                   <View style={styles.spacer} />
-                  {foot('Ride your first wave 🌊', () => finish(true))}
-                  <Pressable onPress={() => finish(false)} hitSlop={10}>
-                    <Text style={[styles.subtle, { color: inkDim }]}>Not now &middot; take me in</Text>
-                  </Pressable>
+                  {foot('Rise to the surface 🌊', surface)}
                 </>
               )}
             </Animated.View>

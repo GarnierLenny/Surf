@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SwellHeatmap } from '../components/SwellHeatmap';
 import { useWaveStore } from '../store/useWaveStore';
 import { ocean, URGE_TYPES } from '../theme/ocean';
 
@@ -21,6 +22,8 @@ export default function Journal() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const entries = useWaveStore((s) => s.entries);
+  const seedDemo = useWaveStore((s) => s.seedDemo);
+  const clear = useWaveStore((s) => s.clear);
 
   const surfed = entries.filter((e) => e.outcome === 'surfed').length;
 
@@ -43,6 +46,23 @@ export default function Journal() {
         <Text style={styles.summary}>
           {surfed} surfed · {entries.length} ridden in all
         </Text>
+      )}
+
+      {__DEV__ && (
+        <View style={styles.devRow}>
+          <Pressable onPress={() => seedDemo()} hitSlop={8}>
+            <Text style={styles.devLink}>🌊 seed</Text>
+          </Pressable>
+          <Pressable onPress={() => clear()} hitSlop={8}>
+            <Text style={styles.devLink}>clear</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {entries.length > 0 && (
+        <View style={styles.heatmapWrap}>
+          <SwellHeatmap entries={entries} />
+        </View>
       )}
 
       {entries.length === 0 ? (
@@ -85,6 +105,9 @@ const styles = StyleSheet.create({
   back: { color: ocean.textDim, fontSize: 16, fontWeight: '600' },
   h1: { color: ocean.text, fontSize: 36, fontWeight: '800', letterSpacing: -0.5 },
   summary: { color: ocean.crest, fontSize: 16, fontWeight: '600', marginTop: 8 },
+  devRow: { flexDirection: 'row', gap: 16, marginTop: 10 },
+  devLink: { color: ocean.urge, fontSize: 12, fontWeight: '700' },
+  heatmapWrap: { marginTop: 22 },
   empty: { color: ocean.textDim, fontSize: 18, lineHeight: 26, marginTop: 32 },
   list: { marginTop: 28, gap: 4 },
   rowItem: {

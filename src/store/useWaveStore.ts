@@ -56,6 +56,7 @@ interface WaveState {
   addFutureNote: (text: string, origin: FutureNote['origin']) => void;
   removeFutureNote: (id: string) => void;
   setHydrated: (v: boolean) => void;
+  seedDemo: () => void;
   clear: () => void;
 }
 
@@ -130,6 +131,32 @@ export const useWaveStore = create<WaveState>()(
       removeFutureNote: (id) =>
         set((s) => ({ futureNotes: s.futureNotes.filter((n) => n.id !== id) })),
       setHydrated: (v) => set({ _hasHydrated: v }),
+      // Dev only: fill the journal with plausible waves so the dashboard can be
+      // judged full. Wired behind a __DEV__ button, never shipped.
+      seedDemo: () =>
+        set((s) => {
+          const urges: UrgeType[] = ['scroll', 'smoke', 'vape', 'drink', 'snack', 'shop', 'porn', 'weed', 'gamble'];
+          const DAY = 86400000;
+          const now = Date.now();
+          const gen: WaveEntry[] = [];
+          for (let i = 0; i < 48; i++) {
+            const daysAgo = Math.floor(Math.random() * 35);
+            const ts = now - daysAgo * DAY - Math.floor(Math.random() * 20) * 3600000;
+            const before = 5 + Math.floor(Math.random() * 6);
+            const drop = Math.floor(Math.random() * 6);
+            const after = Math.max(0, before - drop + (Math.random() < 0.18 ? 2 : 0));
+            gen.push({
+              id: `seed-${i}-${Math.round(Math.random() * 1e6)}`,
+              timestamp: ts,
+              urgeType: urges[Math.floor(Math.random() * urges.length)],
+              intensityBefore: before,
+              intensityAfter: after,
+              outcome: after <= before ? 'surfed' : 'wiped',
+              secondsRode: 60 + Math.floor(Math.random() * 40),
+            });
+          }
+          return { entries: [...gen, ...s.entries].sort((a, b) => b.timestamp - a.timestamp) };
+        }),
       clear: () => set({ entries: [] }),
     }),
     {
