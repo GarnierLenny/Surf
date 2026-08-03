@@ -1,7 +1,5 @@
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useReduceMotion } from '../hooks/useReduceMotion';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -16,17 +14,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useSharedValue,
   withSequence,
   withTiming,
   type EntryAnimationsValues,
   type ExitAnimationsValues,
+  type SharedValue,
 } from 'react-native-reanimated';
-import { DiveScene, SURFACE_DEPTH } from '../components/DiveScene';
-import { seaDepth, seaDirection, seaSurge } from '../lib/sea';
+import { useReduceMotion } from '../hooks/useReduceMotion';
+import { SURFACE_DEPTH } from './DiveScene';
 import { useWaveStore } from '../store/useWaveStore';
 import { ocean, URGE_TYPES, type UrgeType } from '../theme/ocean';
 import type { TimeBucket } from '../store/useWaveStore';
+
+type Props = {
+  depth: SharedValue<number>;
+  surge: SharedValue<number>;
+  direction: SharedValue<number>;
+  onSurface: () => void;
+};
 
 const REASONS = [
   'Reclaim my time',
@@ -54,7 +59,6 @@ const TIME_PHRASE: Record<TimeBucket, string> = {
   allday: 'all day long',
 };
 
-// The dive as a journey through the ocean's zones, sunlight down to the seabed.
 type Step =
   | 'welcome'
   | 'science'
@@ -79,20 +83,18 @@ const STEPS: Step[] = [
   'arrival',
 ];
 
-// Ink per step. Dark on the bright sky, light through the deep water, dark again
-// on the yellow seabed of the last step.
 type Scheme = { ink: string; inkDim: string; accent: string; line: string; inputBg: string };
 const SCHEMES: Scheme[] = [
-  { ink: '#0a2a3a', inkDim: '#35617a', accent: '#0e6f96', line: '#a9cfe0', inputBg: '#eef6fa' }, // sky
-  { ink: '#0a2a3a', inkDim: '#35617a', accent: '#0e7c99', line: '#8fbdd4', inputBg: '#e6f2f7' }, // surface
-  { ink: '#f2fbfe', inkDim: '#cfeaf4', accent: '#7fe6f2', line: 'rgba(255,255,255,0.35)', inputBg: 'rgba(4,24,36,0.45)' }, // upper twilight
-  { ink: '#eaf4fb', inkDim: '#b9d6e4', accent: '#6fddee', line: 'rgba(255,255,255,0.3)', inputBg: 'rgba(4,22,32,0.5)' }, // twilight
-  { ink: '#eaf4fb', inkDim: '#a9c6d6', accent: '#5ad1e6', line: 'rgba(255,255,255,0.26)', inputBg: 'rgba(4,20,30,0.5)' }, // twilight deep
-  { ink: '#eaf4fb', inkDim: '#9fbccc', accent: '#5ad1e6', line: 'rgba(255,255,255,0.22)', inputBg: 'rgba(5,18,28,0.55)' }, // pre-midnight
-  { ink: '#eaf4fb', inkDim: '#8fb0c6', accent: '#5ad1e6', line: '#1b4761', inputBg: '#0f2c40' }, // midnight
-  { ink: '#eaf4fb', inkDim: '#8fb0c6', accent: '#5ad1e6', line: '#163a50', inputBg: '#0d2636' }, // midnight deep
-  { ink: '#eaf4fb', inkDim: '#8fb0c6', accent: '#5ad1e6', line: '#12303f', inputBg: '#0b2230' }, // abyss
-  { ink: '#241704', inkDim: '#5a4522', accent: '#0e6f57', line: '#b8974e', inputBg: '#f0e2b0' }, // seabed
+  { ink: '#0a2a3a', inkDim: '#35617a', accent: '#0e6f96', line: '#a9cfe0', inputBg: '#eef6fa' },
+  { ink: '#0a2a3a', inkDim: '#35617a', accent: '#0e7c99', line: '#8fbdd4', inputBg: '#e6f2f7' },
+  { ink: '#f2fbfe', inkDim: '#cfeaf4', accent: '#7fe6f2', line: 'rgba(255,255,255,0.35)', inputBg: 'rgba(4,24,36,0.45)' },
+  { ink: '#eaf4fb', inkDim: '#b9d6e4', accent: '#6fddee', line: 'rgba(255,255,255,0.3)', inputBg: 'rgba(4,22,32,0.5)' },
+  { ink: '#eaf4fb', inkDim: '#a9c6d6', accent: '#5ad1e6', line: 'rgba(255,255,255,0.26)', inputBg: 'rgba(4,20,30,0.5)' },
+  { ink: '#eaf4fb', inkDim: '#9fbccc', accent: '#5ad1e6', line: 'rgba(255,255,255,0.22)', inputBg: 'rgba(5,18,28,0.55)' },
+  { ink: '#eaf4fb', inkDim: '#8fb0c6', accent: '#5ad1e6', line: '#1b4761', inputBg: '#0f2c40' },
+  { ink: '#eaf4fb', inkDim: '#8fb0c6', accent: '#5ad1e6', line: '#163a50', inputBg: '#0d2636' },
+  { ink: '#eaf4fb', inkDim: '#8fb0c6', accent: '#5ad1e6', line: '#12303f', inputBg: '#0b2230' },
+  { ink: '#241704', inkDim: '#5a4522', accent: '#0e6f57', line: '#b8974e', inputBg: '#f0e2b0' },
 ];
 
 function urgesSentence(urges: UrgeType[]) {
@@ -112,8 +114,7 @@ function hardestPhrase(timing: Partial<Record<UrgeType, TimeBucket[]>>) {
   return TIME_PHRASE[top];
 }
 
-export default function Onboarding() {
-  const router = useRouter();
+export function OnboardingFlow({ depth, surge, direction, onSurface }: Props) {
   const insets = useSafeAreaInsets();
 
   const selectedUrges = useWaveStore((s) => s.selectedUrges);
@@ -125,26 +126,21 @@ export default function Onboarding() {
   const setWhyText = useWaveStore((s) => s.setWhyText);
   const toggleUrgeTime = useWaveStore((s) => s.toggleUrgeTime);
   const addFutureNote = useWaveStore((s) => s.addFutureNote);
-  const setOnboarded = useWaveStore((s) => s.setOnboarded);
 
   const [index, setIndex] = useState(0);
   const [noteText, setNoteText] = useState('');
   const step = STEPS[index];
 
-  // Reduce Motion: soften the parallax and drop the wordless plunge.
   const reduceMotion = useReduceMotion();
-  const motionScale = reduceMotion ? 0.15 : 1;
 
-  // Drive the shared sea (the DiveScene lives in the root layout).
-  const depth = seaDepth;
-  const direction = seaDirection;
-  const surge = seaSurge;
-
-  // Start the journey at the sky.
+  // Start the journey at the sky: rise up to it from wherever the sea is (the
+  // surface, when the onboarding is replayed), never a jump.
   useEffect(() => {
-    depth.value = 0;
     surge.value = 0;
-  }, [depth, surge]);
+    direction.value = -1;
+    depth.value = withTiming(0, { duration: 1500, easing: Easing.inOut(Easing.cubic) });
+  }, [depth, direction, surge]);
+
   const [diving, setDiving] = useState(false);
   const divingRef = useRef(false);
   const [surfacing, setSurfacing] = useState(false);
@@ -181,7 +177,6 @@ export default function Onboarding() {
     [direction],
   );
 
-  // Between sections: a short wordless plunge, then the next card settles in.
   const go = useCallback(
     (delta: 1 | -1) => {
       if (divingRef.current) return;
@@ -193,7 +188,6 @@ export default function Onboarding() {
       );
       const d = STEPS.length > 1 ? target / (STEPS.length - 1) : 0;
 
-      // Reduce Motion: gentle crossfade, no plunge, no speed streaks.
       if (reduceMotion) {
         depth.value = withTiming(d, { duration: 420, easing: Easing.inOut(Easing.cubic) });
         setIndex(target);
@@ -219,24 +213,22 @@ export default function Onboarding() {
   const next = useCallback(() => go(1), [go]);
   const back = useCallback(() => go(-1), [go]);
 
-  // End of the journey: rise back up from the seabed to the surface, then hand
-  // off to the home (which sits at that exact surface depth), seamlessly.
+  // Rise from the seabed back to the surface, then hand off to the home.
   const surface = useCallback(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (noteText.trim().length > 0) {
-      addFutureNote(noteText, 'calm');
-    }
-    setOnboarded(true);
+    if (noteText.trim().length > 0) addFutureNote(noteText, 'calm');
     setSurfacing(true);
     direction.value = -1;
     depth.value = withTiming(SURFACE_DEPTH, { duration: 2600, easing: Easing.inOut(Easing.cubic) });
-    setTimeout(() => router.replace('/'), 2600);
-  }, [addFutureNote, depth, direction, noteText, router, setOnboarded]);
+    setTimeout(onSurface, 2600);
+  }, [addFutureNote, depth, direction, noteText, onSurface]);
 
   const skip = useCallback(() => {
-    setOnboarded(true);
-    router.replace('/');
-  }, [router, setOnboarded]);
+    setSurfacing(true);
+    direction.value = -1;
+    depth.value = withTiming(SURFACE_DEPTH, { duration: 1100, easing: Easing.inOut(Easing.cubic) });
+    setTimeout(onSurface, 1100);
+  }, [depth, direction, onSurface]);
 
   const hardest = hardestPhrase(urgeTiming);
   const whyLine = whyText.trim().length > 0
@@ -245,7 +237,6 @@ export default function Onboarding() {
       ? `You want to ${reasons[0].toLowerCase()}.`
       : '';
 
-  // Footer row: the primary action, with Back to its left from the second step on.
   const foot = (label: string, onPress: () => void) => (
     <View style={styles.footer}>
       {index > 0 && (
@@ -261,8 +252,6 @@ export default function Onboarding() {
 
   return (
     <View style={styles.root}>
-      <DiveScene depth={depth} surge={surge} direction={direction} motion={motionScale} />
-
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -274,16 +263,16 @@ export default function Onboarding() {
           ]}
         >
           {!surfacing && (
-          <Animated.View style={[styles.topRow, chromeStyle]}>
-            <View style={styles.progress}>
-              {STEPS.map((s, i) => (
-                <View key={s} style={[styles.seg, { backgroundColor: i <= index ? accent : line }]} />
-              ))}
-            </View>
-            <Pressable onPress={skip} hitSlop={12}>
-              <Text style={[styles.skip, { color: inkDim }]}>Skip</Text>
-            </Pressable>
-          </Animated.View>
+            <Animated.View style={[styles.topRow, chromeStyle]}>
+              <View style={styles.progress}>
+                {STEPS.map((s, i) => (
+                  <View key={s} style={[styles.seg, { backgroundColor: i <= index ? accent : line }]} />
+                ))}
+              </View>
+              <Pressable onPress={skip} hitSlop={12}>
+                <Text style={[styles.skip, { color: inkDim }]}>Skip</Text>
+              </Pressable>
+            </Animated.View>
           )}
 
           {!diving && !surfacing && (
@@ -518,7 +507,7 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ocean.bg, overflow: 'hidden' },
+  root: { flex: 1, overflow: 'hidden' },
   flex: { flex: 1 },
   content: { flex: 1, paddingHorizontal: 28 },
   stepWrap: { flex: 1 },
@@ -561,5 +550,4 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   backBtn: { paddingHorizontal: 14, justifyContent: 'center' },
   backBtnText: { fontSize: 16, fontWeight: '700' },
-  subtle: { fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 16 },
 });

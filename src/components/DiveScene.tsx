@@ -80,12 +80,15 @@ function swell(
   return p.detach();
 }
 
+// The sun sits here (fraction of width); the god rays radiate down from it.
+const SUN_X = 0.74;
+
 function Sky({ depth, clock, width, height, motion }: LayerProps) {
   const sunOpacity = useDerivedValue(() => band(depth.value, [0, 0.25, 0.4], [1, 1, 0]));
   const sunY = useDerivedValue(() => [
     { translateY: height * 0.2 - depth.value * height * SKY_PARALLAX * motion + Math.sin(clock.value * 0.0004) * 6 },
   ]);
-  const cx = width * 0.74;
+  const cx = width * SUN_X;
   return (
     <Group opacity={sunOpacity}>
       <Group transform={sunY}>
@@ -252,13 +255,15 @@ function Surface({ depth, clock, width, height }: LayerProps) {
   );
 }
 
-// Sun shafts cutting down through the water, shimmering, fading with depth.
+// Sun shafts fanning down from the sun's direction, shimmering, fading with
+// depth. `spread` is how far a shaft splays out at the bottom (negative = left of
+// the sun, positive = right), so all shafts radiate from the same point.
 const RAYS = [
-  { x: 0.16, w: 34, sway: 0.0007, phase: 0 },
-  { x: 0.38, w: 52, sway: 0.0009, phase: 1.5 },
-  { x: 0.6, w: 42, sway: 0.0006, phase: 3 },
-  { x: 0.82, w: 30, sway: 0.001, phase: 4.5 },
-  { x: 0.28, w: 24, sway: 0.0011, phase: 2.2 },
+  { spread: -1.15, w: 42, sway: 0.0007, phase: 0 },
+  { spread: -0.7, w: 34, sway: 0.0009, phase: 1.5 },
+  { spread: -0.35, w: 30, sway: 0.0006, phase: 3 },
+  { spread: 0.05, w: 46, sway: 0.001, phase: 4.5 },
+  { spread: 0.4, w: 28, sway: 0.0011, phase: 2.2 },
 ];
 
 function Beam({ clock, width, height, cfg }: LayerProps & { cfg: (typeof RAYS)[number] }) {
@@ -267,12 +272,14 @@ function Beam({ clock, width, height, cfg }: LayerProps & { cfg: (typeof RAYS)[n
     { translateX: Math.sin(clock.value * cfg.sway + cfg.phase) * 26 },
   ]);
   const path = useMemo(() => {
-    const topX = width * cfg.x;
+    const sunX = width * SUN_X;
+    const topX = sunX + cfg.spread * width * 0.12; // tight near the sun
+    const botX = sunX + cfg.spread * width * 0.85; // splayed out at depth
     const p = Skia.PathBuilder.Make();
-    p.moveTo(topX - cfg.w * 0.5, -40);
-    p.lineTo(topX + cfg.w * 0.5, -40);
-    p.lineTo(topX + cfg.w * 1.7, height);
-    p.lineTo(topX + cfg.w * 0.5, height);
+    p.moveTo(topX - cfg.w * 0.4, -40);
+    p.lineTo(topX + cfg.w * 0.4, -40);
+    p.lineTo(botX + cfg.w * 1.1, height);
+    p.lineTo(botX - cfg.w * 1.1, height);
     p.close();
     return p.detach();
   }, [width, height, cfg]);
@@ -290,7 +297,7 @@ function GodRays({ depth, clock, width, height, motion }: LayerProps) {
   return (
     <Group opacity={opacity}>
       {RAYS.map((cfg) => (
-        <Beam key={`ray-${cfg.x}`} depth={depth} clock={clock} width={width} height={height} motion={motion} cfg={cfg} />
+        <Beam key={`ray-${cfg.phase}`} depth={depth} clock={clock} width={width} height={height} motion={motion} cfg={cfg} />
       ))}
     </Group>
   );
@@ -298,15 +305,18 @@ function GodRays({ depth, clock, width, height, motion }: LayerProps) {
 
 // Fish drift UP as you descend (parallax): each rises out the top through its
 // depth band while a new species fades in from below.
+// `appear` is [in0, in1, out0, out1] on depth; a fish is centred (most visible)
+// around the middle of that band, so lower bands = fish higher up / earlier in
+// the dive. Bright reef fish live in the shallows, dark silhouettes in the deep.
 const FISH = [
-  { y: 0.55, size: 26, color: '#ffb15a', speed: 0.03, dir: 1, phase: 0, appear: [0.38, 0.5, 0.68, 0.8] },
-  { y: 0.6, size: 18, color: '#ffd27a', speed: 0.045, dir: -1, phase: 120, appear: [0.4, 0.52, 0.72, 0.84] },
-  { y: 0.5, size: 14, color: '#7fe3f0', speed: 0.06, dir: 1, phase: 300, appear: [0.44, 0.56, 0.74, 0.86] },
-  { y: 0.58, size: 30, color: '#3f6f86', speed: 0.022, dir: -1, phase: 80, appear: [0.58, 0.7, 0.9, 1] },
+  { y: 0.5, size: 24, color: '#ffb15a', speed: 0.03, dir: 1, phase: 0, appear: [0.18, 0.26, 0.4, 0.5] },
+  { y: 0.58, size: 17, color: '#ffd27a', speed: 0.045, dir: -1, phase: 120, appear: [0.22, 0.3, 0.46, 0.56] },
+  { y: 0.44, size: 14, color: '#7fe3f0', speed: 0.06, dir: 1, phase: 300, appear: [0.26, 0.36, 0.52, 0.62] },
+  { y: 0.62, size: 12, color: '#9fe8b0', speed: 0.07, dir: -1, phase: 900, appear: [0.3, 0.4, 0.56, 0.66] },
+  { y: 0.52, size: 20, color: '#5aa0b8', speed: 0.028, dir: 1, phase: 220, appear: [0.38, 0.5, 0.66, 0.78] },
+  { y: 0.58, size: 30, color: '#3f6f86', speed: 0.022, dir: -1, phase: 80, appear: [0.55, 0.68, 0.9, 1] },
   { y: 0.54, size: 20, color: '#2f5a72', speed: 0.035, dir: 1, phase: 500, appear: [0.6, 0.72, 0.92, 1] },
   { y: 0.6, size: 16, color: '#456f88', speed: 0.05, dir: -1, phase: 640, appear: [0.64, 0.76, 0.94, 1] },
-  { y: 0.52, size: 22, color: '#5aa0b8', speed: 0.028, dir: 1, phase: 220, appear: [0.5, 0.62, 0.82, 0.94] },
-  { y: 0.56, size: 12, color: '#9fe8b0', speed: 0.07, dir: -1, phase: 900, appear: [0.46, 0.58, 0.76, 0.88] },
 ];
 
 function Fish({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof FISH)[number] }) {

@@ -1,18 +1,29 @@
-import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { Easing, FadeIn, FadeOut, withTiming } from 'react-native-reanimated';
-import { DiveScene, SURFACE_DEPTH } from '../components/DiveScene';
-import { IntensityScale } from '../components/IntensityScale';
-import { useReduceMotion } from '../hooks/useReduceMotion';
-import { seaDepth, seaDirection, seaSurge } from '../lib/sea';
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeOut,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { ArrowRight, X } from 'lucide-react-native';
+import { SURFACE_DEPTH } from './DiveScene';
+import { IntensityScale } from './IntensityScale';
 import { useWaveStore, type Outcome } from '../store/useWaveStore';
 import { ocean, URGE_TYPES, type UrgeType } from '../theme/ocean';
 
+type Props = {
+  depth: SharedValue<number>;
+  onDone: () => void;
+};
+
 const RIDE_SECONDS = 90;
-const END_DEPTH = 0.92;
+// The dive lands fully on the seabed by the time the timer ends, so the
+// reflection sits on sand from the first frame (dark ink, immediately readable).
+const END_DEPTH = 1;
 
 const MICRO_TEXTS = [
   'Where do you feel it in your body?',
@@ -23,12 +34,16 @@ const MICRO_TEXTS = [
   'Deeper now. It’s quieter down here.',
 ];
 
+// The reflection lands on the seabed, like the last onboarding step: dark ink,
+// readable on the yellow sand.
+const SAND_INK = '#241704';
+const SAND_DIM = '#5a4522';
+const SAND_ACCENT = '#0e6f57';
+
 type Phase = 'diving' | 'strength' | 'now' | 'reveal' | 'temptation' | 'outcome';
 
-export default function WaveSession() {
-  const router = useRouter();
+export function RideFlow({ depth, onDone }: Props) {
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
   const addEntry = useWaveStore((s) => s.addEntry);
 
   const [phase, setPhase] = useState<Phase>('diving');
@@ -60,11 +75,11 @@ export default function WaveSession() {
     );
   }, []);
 
-  // Descend the shared sea from the surface to the calm deep over 90 seconds.
+  // Descend the sea from the surface to the calm deep over 90 seconds.
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    seaDepth.value = SURFACE_DEPTH;
-    seaDepth.value = withTiming(END_DEPTH, {
+    depth.value = SURFACE_DEPTH;
+    depth.value = withTiming(END_DEPTH, {
       duration: RIDE_SECONDS * 1000,
       easing: Easing.inOut(Easing.quad),
     });
@@ -84,14 +99,9 @@ export default function WaveSession() {
 
   const endEarly = useCallback(() => {
     clearTimers();
+    depth.value = withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.cubic) });
     setPhase('strength');
-  }, [clearTimers]);
-
-  const extend = useCallback(() => {
-    Haptics.selectionAsync();
-    total.current += 30;
-    setSecondsLeft((s) => s + 30);
-  }, []);
+  }, [clearTimers, depth]);
 
   const pickUrge = useCallback((u: UrgeType) => {
     Haptics.selectionAsync();
@@ -109,19 +119,13 @@ export default function WaveSession() {
         outcome,
         secondsRode: elapsed.current,
       });
-      router.back();
+      onDone();
     },
-    [addEntry, after, before, router, urge],
+    [addEntry, after, before, onDone, urge],
   );
 
   return (
     <View style={styles.root}>
-      <DiveScene
-        depth={seaDepth}
-        surge={seaSurge}
-        direction={seaDirection}
-        motion={reduceMotion ? 0.15 : 1}
-      />
       <View
         style={[
           styles.content,
@@ -130,8 +134,8 @@ export default function WaveSession() {
       >
         {phase === 'diving' && (
           <Animated.View style={styles.fill} exiting={FadeOut.duration(500)}>
-            <Pressable onPress={() => router.back()} hitSlop={12}>
-              <Text style={[styles.close, styles.shadow]}>Close</Text>
+            <Pressable onPress={onDone} hitSlop={16} style={styles.closeBtn}>
+              <X color={ocean.text} size={22} strokeWidth={2.2} />
             </Pressable>
             <View style={styles.spacer} />
             <Text style={[styles.timer, styles.shadow]}>{secondsLeft}</Text>
@@ -142,10 +146,8 @@ export default function WaveSession() {
             <Text style={[styles.micro, styles.shadow]}>{MICRO_TEXTS[microIdx]}</Text>
             <View style={{ height: 28 }} />
             <Pressable onPress={endEarly} style={styles.ghostCta}>
-              <Text style={styles.ghostCtaText}>The urge passed &rarr;</Text>
-            </Pressable>
-            <Pressable onPress={extend} hitSlop={10}>
-              <Text style={[styles.subtle, styles.shadow]}>still here · stay a little longer</Text>
+              <Text style={styles.ghostCtaText}>The urge passed</Text>
+              <ArrowRight color={ocean.crest} size={17} strokeWidth={2.4} />
             </Pressable>
           </Animated.View>
         )}
@@ -153,8 +155,8 @@ export default function WaveSession() {
         {phase === 'strength' && (
           <Animated.View style={styles.fill} entering={FadeIn.duration(500)}>
             <View style={styles.spacer} />
-            <Text style={[styles.kicker, styles.shadow]}>Looking back</Text>
-            <Text style={[styles.h1, styles.shadow]}>How strong was{'\n'}the pull?</Text>
+            <Text style={[styles.kicker, { color: SAND_ACCENT }]}>Looking back</Text>
+            <Text style={[styles.h1, { color: SAND_INK }]}>How strong was{'\n'}the pull?</Text>
             <View style={{ height: 40 }} />
             <IntensityScale value={before} onChange={setBefore} />
             <View style={styles.spacer} />
@@ -171,8 +173,8 @@ export default function WaveSession() {
         {phase === 'now' && (
           <Animated.View style={styles.fill} entering={FadeIn.duration(400)}>
             <View style={styles.spacer} />
-            <Text style={[styles.kicker, styles.shadow]}>Right now</Text>
-            <Text style={[styles.h1, styles.shadow]}>And where{'\n'}is it now?</Text>
+            <Text style={[styles.kicker, { color: SAND_ACCENT }]}>Right now</Text>
+            <Text style={[styles.h1, { color: SAND_INK }]}>And where{'\n'}is it now?</Text>
             <View style={{ height: 40 }} />
             <IntensityScale value={after} onChange={setAfter} />
             <View style={styles.spacer} />
@@ -189,10 +191,10 @@ export default function WaveSession() {
         {phase === 'reveal' && before !== null && after !== null && (
           <Animated.View style={styles.fill} entering={FadeIn.duration(500)}>
             <View style={styles.spacer} />
-            <Text style={[styles.revealBig, styles.shadow]}>
+            <Text style={[styles.revealBig, { color: SAND_INK }]}>
               You started at {before}.{'\n'}You’re at {after}.
             </Text>
-            <Text style={[styles.revealSub, styles.shadow]}>
+            <Text style={[styles.revealSub, { color: SAND_DIM }]}>
               {after < before
                 ? 'The wave passed. You didn’t.'
                 : after === before
@@ -209,8 +211,8 @@ export default function WaveSession() {
         {phase === 'temptation' && (
           <Animated.View style={styles.fill} entering={FadeIn.duration(400)}>
             <View style={styles.spacer} />
-            <Text style={[styles.kicker, styles.shadow]}>Name it</Text>
-            <Text style={[styles.h1, styles.shadow]}>What was{'\n'}pulling at you?</Text>
+            <Text style={[styles.kicker, { color: SAND_ACCENT }]}>Name it</Text>
+            <Text style={[styles.h1, { color: SAND_INK }]}>What was{'\n'}pulling at you?</Text>
             <View style={styles.chips}>
               {URGE_TYPES.map((u) => (
                 <Pressable key={u.key} style={styles.chip} onPress={() => pickUrge(u.key)}>
@@ -225,14 +227,14 @@ export default function WaveSession() {
         {phase === 'outcome' && (
           <Animated.View style={styles.fill} entering={FadeIn.duration(400)}>
             <View style={styles.spacer} />
-            <Text style={[styles.kicker, styles.shadow]}>Honestly</Text>
-            <Text style={[styles.h1, styles.shadow]}>Did you ride{'\n'}it out?</Text>
+            <Text style={[styles.kicker, { color: SAND_ACCENT }]}>Honestly</Text>
+            <Text style={[styles.h1, { color: SAND_INK }]}>Did you ride{'\n'}it out?</Text>
             <View style={styles.spacer} />
             <Pressable onPress={() => commit('surfed')} style={styles.cta}>
               <Text style={styles.ctaText}>I surfed it &#127754;</Text>
             </Pressable>
             <Pressable onPress={() => commit('wiped')} hitSlop={10}>
-              <Text style={[styles.subtle, styles.shadow]}>I gave in this time · no shame</Text>
+              <Text style={[styles.subtle, { color: SAND_DIM }]}>I gave in this time · no shame</Text>
             </Pressable>
           </Animated.View>
         )}
@@ -242,12 +244,12 @@ export default function WaveSession() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ocean.bg },
+  root: { flex: 1 },
   content: { flex: 1, paddingHorizontal: 28 },
   fill: { flex: 1 },
   spacer: { flex: 1 },
   shadow: { textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 1 } },
-  close: { color: ocean.text, fontSize: 15, fontWeight: '600' },
+  closeBtn: { alignSelf: 'flex-end', opacity: 0.45 },
   kicker: {
     color: ocean.crest,
     fontSize: 15,
@@ -266,12 +268,13 @@ const styles = StyleSheet.create({
   },
   breath: { color: ocean.crest, fontSize: 22, fontWeight: '600', textAlign: 'center', marginTop: 4 },
   micro: {
-    color: ocean.text,
-    fontSize: 26,
-    fontWeight: '600',
+    color: ocean.textDim,
+    fontSize: 20,
+    fontWeight: '500',
     textAlign: 'center',
-    lineHeight: 34,
-    letterSpacing: -0.3,
+    lineHeight: 28,
+    letterSpacing: -0.2,
+    opacity: 0.9,
   },
   revealBig: { color: ocean.text, fontSize: 44, fontWeight: '800', lineHeight: 50, letterSpacing: -0.6 },
   revealSub: { color: ocean.textDim, fontSize: 22, fontWeight: '600', lineHeight: 30, marginTop: 20 },
@@ -289,11 +292,11 @@ const styles = StyleSheet.create({
   ctaDisabled: { opacity: 0.3 },
   ctaText: { color: ocean.bgDeep, fontSize: 18, fontWeight: '800' },
   ghostCta: {
-    borderWidth: 1.5,
-    borderColor: ocean.crest,
-    borderRadius: 18,
-    paddingVertical: 18,
+    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   ghostCtaText: { color: ocean.crest, fontSize: 17, fontWeight: '700' },
   subtle: { color: ocean.textFaint, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 16 },

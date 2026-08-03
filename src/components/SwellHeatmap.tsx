@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { WaveEntry } from '../store/useWaveStore';
@@ -54,11 +55,11 @@ export function SwellHeatmap({ entries }: Props) {
     <View style={styles.card}>
       <View style={styles.nav}>
         <Pressable onPress={() => step(-1)} hitSlop={10}>
-          <Text style={styles.navArrow}>&larr;</Text>
+          <ChevronLeft color={ocean.textDim} size={20} strokeWidth={2.4} />
         </Pressable>
         <Text style={styles.month}>{monthLabel}</Text>
         <Pressable onPress={() => step(1)} hitSlop={10} disabled={atCurrentMonth}>
-          <Text style={[styles.navArrow, atCurrentMonth && styles.navArrowOff]}>&rarr;</Text>
+          <ChevronRight color={atCurrentMonth ? ocean.textFaint : ocean.textDim} size={20} strokeWidth={2.4} />
         </Pressable>
       </View>
 

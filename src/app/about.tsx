@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { ArrowRight, ChevronLeft } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ocean } from '../theme/ocean';
@@ -30,8 +31,9 @@ export default function About() {
         { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 40 },
       ]}
     >
-      <Pressable onPress={() => router.back()} hitSlop={12} style={{ marginBottom: 20 }}>
-        <Text style={styles.back}>&larr; Back</Text>
+      <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backRow}>
+        <ChevronLeft color={ocean.textDim} size={18} strokeWidth={2.2} />
+        <Text style={styles.back}>Back</Text>
       </Pressable>
 
       <Text style={styles.h1}>Why 90 seconds</Text>
@@ -56,7 +58,8 @@ export default function About() {
       </Text>
 
       <Pressable onPress={() => router.push('/support')} style={styles.tip}>
-        <Text style={styles.tipText}>Surf is free. Leave a tip if it helped &rarr;</Text>
+        <Text style={styles.tipText}>Surf is free. Leave a tip if it helped</Text>
+        <ArrowRight color={ocean.crest} size={16} strokeWidth={2.4} />
       </Pressable>
     </ScrollView>
   );
@@ -66,6 +69,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ocean.bg },
   content: { paddingHorizontal: 28 },
   back: { color: ocean.textDim, fontSize: 16, fontWeight: '600' },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 20 },
   h1: { color: ocean.text, fontSize: 36, fontWeight: '800', letterSpacing: -0.5 },
   lede: { color: ocean.textDim, fontSize: 18, lineHeight: 27, marginTop: 14 },
   list: { marginTop: 28, gap: 16 },
@@ -85,7 +89,10 @@ const styles = StyleSheet.create({
     borderColor: ocean.crest,
     borderRadius: 16,
     paddingVertical: 18,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   tipText: { color: ocean.crest, fontSize: 16, fontWeight: '700' },
 });

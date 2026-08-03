@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SwellHeatmap } from '../components/SwellHeatmap';
@@ -36,8 +37,9 @@ export default function Journal() {
       ]}
     >
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>&larr; Back</Text>
+        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backRow}>
+          <ChevronLeft color={ocean.textDim} size={18} strokeWidth={2.2} />
+          <Text style={styles.back}>Back</Text>
         </Pressable>
       </View>
 
@@ -103,6 +105,7 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: 28 },
   header: { flexDirection: 'row', marginBottom: 20 },
   back: { color: ocean.textDim, fontSize: 16, fontWeight: '600' },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   h1: { color: ocean.text, fontSize: 36, fontWeight: '800', letterSpacing: -0.5 },
   summary: { color: ocean.crest, fontSize: 16, fontWeight: '600', marginTop: 8 },
   devRow: { flexDirection: 'row', gap: 16, marginTop: 10 },
