@@ -5,6 +5,9 @@ import type { UrgeType } from '../theme/ocean';
 
 export type Outcome = 'surfed' | 'wiped';
 
+// When an urge tends to hit hardest, used later to time gentle check-ins.
+export type TimeBucket = 'morning' | 'midday' | 'evening' | 'late' | 'allday';
+
 export interface WaveEntry {
   id: string;
   timestamp: number;
@@ -15,14 +18,49 @@ export interface WaveEntry {
   secondsRode: number;
 }
 
+// A message the user leaves for the moment an urge peaks. `calm` notes are
+// written in a settled state (onboarding, later editable) and resurface at the
+// crest of a hard wave; `crisis` notes are captured mid-urge as ammo for next time.
+export interface FutureNote {
+  id: string;
+  timestamp: number;
+  text: string;
+  origin: 'calm' | 'crisis';
+}
+
 interface WaveState {
   entries: WaveEntry[];
   lastUrge: UrgeType;
   hasOnboarded: boolean;
+  // Cosmetics: which wave theme is active, and whether the user is a Supporter
+  // (set from the RevenueCat entitlement once purchases are wired).
+  activeThemeId: string;
+  isSupporter: boolean;
+  // Onboarding answers (all optional to fill; onboarding is skippable).
+  selectedUrges: UrgeType[];
+  reasons: string[];
+  whyText: string;
+  urgeTiming: Partial<Record<UrgeType, TimeBucket[]>>;
+  futureNotes: FutureNote[];
+  _hasHydrated: boolean;
+
   addEntry: (e: Omit<WaveEntry, 'id' | 'timestamp'>) => WaveEntry;
   setLastUrge: (u: UrgeType) => void;
   setOnboarded: (v: boolean) => void;
+  setActiveTheme: (id: string) => void;
+  setSupporter: (v: boolean) => void;
+  toggleUrge: (u: UrgeType) => void;
+  toggleReason: (r: string) => void;
+  setWhyText: (t: string) => void;
+  toggleUrgeTime: (u: UrgeType, b: TimeBucket) => void;
+  addFutureNote: (text: string, origin: FutureNote['origin']) => void;
+  removeFutureNote: (id: string) => void;
+  setHydrated: (v: boolean) => void;
   clear: () => void;
+}
+
+function makeId() {
+  return `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
 }
 
 export const useWaveStore = create<WaveState>()(
@@ -31,10 +69,19 @@ export const useWaveStore = create<WaveState>()(
       entries: [],
       lastUrge: 'scroll',
       hasOnboarded: false,
+      activeThemeId: 'night-sea',
+      isSupporter: false,
+      selectedUrges: [],
+      reasons: [],
+      whyText: '',
+      urgeTiming: {},
+      futureNotes: [],
+      _hasHydrated: false,
+
       addEntry: (e) => {
         const entry: WaveEntry = {
           ...e,
-          id: `${Date.now()}-${Math.round(Math.random() * 1e6)}`,
+          id: makeId(),
           timestamp: Date.now(),
         };
         set((s) => ({ entries: [entry, ...s.entries], lastUrge: e.urgeType }));
@@ -42,6 +89,47 @@ export const useWaveStore = create<WaveState>()(
       },
       setLastUrge: (u) => set({ lastUrge: u }),
       setOnboarded: (v) => set({ hasOnboarded: v }),
+      setActiveTheme: (id) => set({ activeThemeId: id }),
+      setSupporter: (v) => set({ isSupporter: v }),
+      toggleUrge: (u) =>
+        set((s) => ({
+          selectedUrges: s.selectedUrges.includes(u)
+            ? s.selectedUrges.filter((x) => x !== u)
+            : [...s.selectedUrges, u],
+        })),
+      toggleReason: (r) =>
+        set((s) => ({
+          reasons: s.reasons.includes(r)
+            ? s.reasons.filter((x) => x !== r)
+            : [...s.reasons, r],
+        })),
+      setWhyText: (t) => set({ whyText: t }),
+      // Multi-select time slots per urge. "All day" is exclusive: it clears the
+      // specific slots, and picking a specific slot clears "All day".
+      toggleUrgeTime: (u, b) =>
+        set((s) => {
+          // Guard against stale single-value data from before this was a list.
+          const existing = s.urgeTiming[u];
+          const cur = Array.isArray(existing) ? existing : [];
+          let next: TimeBucket[];
+          if (b === 'allday') {
+            next = cur.includes('allday') ? [] : ['allday'];
+          } else {
+            const base = cur.filter((x) => x !== 'allday');
+            next = base.includes(b) ? base.filter((x) => x !== b) : [...base, b];
+          }
+          return { urgeTiming: { ...s.urgeTiming, [u]: next } };
+        }),
+      addFutureNote: (text, origin) =>
+        set((s) => ({
+          futureNotes: [
+            { id: makeId(), timestamp: Date.now(), text: text.trim(), origin },
+            ...s.futureNotes,
+          ],
+        })),
+      removeFutureNote: (id) =>
+        set((s) => ({ futureNotes: s.futureNotes.filter((n) => n.id !== id) })),
+      setHydrated: (v) => set({ _hasHydrated: v }),
       clear: () => set({ entries: [] }),
     }),
     {
@@ -51,7 +139,17 @@ export const useWaveStore = create<WaveState>()(
         entries: s.entries,
         lastUrge: s.lastUrge,
         hasOnboarded: s.hasOnboarded,
+        activeThemeId: s.activeThemeId,
+        isSupporter: s.isSupporter,
+        selectedUrges: s.selectedUrges,
+        reasons: s.reasons,
+        whyText: s.whyText,
+        urgeTiming: s.urgeTiming,
+        futureNotes: s.futureNotes,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHydrated(true);
+      },
     },
   ),
 );

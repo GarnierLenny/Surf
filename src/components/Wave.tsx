@@ -17,7 +17,8 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { ocean } from '../theme/ocean';
+import { useWaveStore } from '../store/useWaveStore';
+import { themeById } from '../theme/cosmetics';
 
 type Props = {
   // 0 at session start, 1 at the end. Drives the water receding.
@@ -36,7 +37,7 @@ function buildWave(
   phaseShift: number,
 ) {
   'worklet';
-  const p = Skia.Path.Make();
+  const p = Skia.PathBuilder.Make();
   const levelY = height * (1 - levelFrac);
   const steps = 48;
   p.moveTo(0, height);
@@ -52,12 +53,13 @@ function buildWave(
   }
   p.lineTo(width, height);
   p.close();
-  return p;
+  return p.detach();
 }
 
 export function Wave({ progress }: Props) {
   const { width, height } = useWindowDimensions();
   const clock = useSharedValue(0);
+  const theme = themeById(useWaveStore((s) => s.activeThemeId));
 
   useEffect(() => {
     clock.value = withRepeat(
@@ -91,14 +93,14 @@ export function Wave({ progress }: Props) {
           <LinearGradient
             start={vec(0, height * 0.2)}
             end={vec(0, height)}
-            colors={[ocean.crest, ocean.waveBottom]}
+            colors={[theme.crest, theme.waveBottom]}
           />
         </Path>
         <Path path={frontPath}>
           <LinearGradient
             start={vec(0, height * 0.25)}
             end={vec(0, height)}
-            colors={[ocean.waveTop, ocean.waveBottom]}
+            colors={[theme.waveTop, theme.waveBottom]}
           />
         </Path>
       </Group>

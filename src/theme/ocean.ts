@@ -19,8 +19,12 @@ export const URGE_TYPES = [
   { key: 'scroll', label: 'Scroll' },
   { key: 'smoke', label: 'Smoke' },
   { key: 'vape', label: 'Vape' },
+  { key: 'drink', label: 'Drink' },
   { key: 'snack', label: 'Snack' },
   { key: 'shop', label: 'Shop' },
+  { key: 'porn', label: 'Porn' },
+  { key: 'weed', label: 'Weed' },
+  { key: 'gamble', label: 'Bet' },
   { key: 'custom', label: 'Other' },
 ] as const;
 

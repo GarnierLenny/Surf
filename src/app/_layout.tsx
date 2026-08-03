@@ -23,12 +23,14 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         <Stack.Screen
           name="wave"
           options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
         />
         <Stack.Screen name="journal" />
         <Stack.Screen name="about" />
+        <Stack.Screen name="themes" />
       </Stack>
     </SafeAreaProvider>
   );

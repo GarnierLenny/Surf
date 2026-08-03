@@ -1,0 +1,777 @@
+import {
+  BlurMask,
+  Canvas,
+  Circle,
+  Group,
+  LinearGradient,
+  Path,
+  Rect,
+  Skia,
+  useClock,
+  vec,
+} from '@shopify/react-native-skia';
+import { useMemo } from 'react';
+import { StyleSheet, useWindowDimensions } from 'react-native';
+import {
+  Extrapolation,
+  interpolate,
+  interpolateColor,
+  useDerivedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+
+// The dive scene. Two shared values drive everything: `depth` (0 = sky, 1 =
+// seabed, moved by the onboarding step) and a free-running `clock` (ms) for
+// ambient motion. Each layer fades in over the depth band where it belongs, so
+// the world changes as you descend: sky -> surface -> open water -> sand.
+
+// Darkens earlier and holds near-black, so the midnight zone is a long, deep
+// stretch before the seabed appears at the very bottom.
+const GRAD_STOPS = [0, 0.2, 0.4, 0.62, 1];
+const GRAD_TOP = ['#57a6db', '#8fc6e6', '#2c86a0', '#0a3648', '#040d16'];
+const GRAD_BOTTOM = ['#dcebf0', '#57a0c2', '#0e3a4e', '#051520', '#02080e'];
+
+// How far each layer travels vertically per unit of depth (in screen-heights).
+// Bigger = a more violent plunge per step. Sky rockets away; sea life rushes up.
+const SKY_PARALLAX = 9;
+const SEA_PARALLAX = 8;
+// Wind hangs lower and drifts up gently, so it lingers into the second step
+// instead of rocketing away with the rest of the sky.
+const WIND_PARALLAX = 3;
+
+// clamped interpolate, callable from worklets
+function band(v: number, input: number[], output: number[]) {
+  'worklet';
+  return interpolate(v, input, output, Extrapolation.CLAMP);
+}
+
+// One filled swell: a wavy top edge closed down to the bottom of the screen.
+// Two summed sines at different rates give an overlapping, non-repeating crest.
+function swell(
+  width: number,
+  height: number,
+  y: number,
+  amp: number,
+  freq: number,
+  phase: number,
+  t: number,
+  speed: number,
+) {
+  'worklet';
+  const p = Skia.PathBuilder.Make();
+  const steps = 42;
+  p.moveTo(0, y);
+  for (let i = 0; i <= steps; i++) {
+    const fx = i / steps;
+    const x = fx * width;
+    const yy =
+      y +
+      Math.sin(fx * Math.PI * freq + t * speed + phase) * amp +
+      Math.sin(fx * Math.PI * freq * 0.5 - t * speed * 0.7 + phase) * amp * 0.45;
+    p.lineTo(x, yy);
+  }
+  p.lineTo(width, height);
+  p.lineTo(0, height);
+  p.close();
+  return p.detach();
+}
+
+function Sky({ depth, clock, width, height, motion }: LayerProps) {
+  const sunOpacity = useDerivedValue(() => band(depth.value, [0, 0.25, 0.4], [1, 1, 0]));
+  const sunY = useDerivedValue(() => [
+    { translateY: height * 0.2 - depth.value * height * SKY_PARALLAX * motion + Math.sin(clock.value * 0.0004) * 6 },
+  ]);
+  const cx = width * 0.74;
+  return (
+    <Group opacity={sunOpacity}>
+      <Group transform={sunY}>
+        <Circle cx={cx} cy={0} r={40} color="#fff6d8">
+          <BlurMask blur={20} style="normal" />
+        </Circle>
+        <Circle cx={cx} cy={0} r={30} color="#fff2c0" />
+      </Group>
+    </Group>
+  );
+}
+
+// Flat, low-poly clouds (angular silhouettes, no blur).
+const CLOUDS = [
+  { y: 0.13, s: 1.15, op: 0.95, speed: 0.006, phase: 40 },
+  { y: 0.23, s: 0.85, op: 0.8, speed: 0.009, phase: 260 },
+  { y: 0.31, s: 1.35, op: 0.6, speed: 0.004, phase: 520 },
+  { y: 0.09, s: 0.7, op: 0.75, speed: 0.011, phase: 700 },
+];
+
+function Cloud({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof CLOUDS)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, [0, 0.22, 0.4], [cfg.op, cfg.op, 0]));
+  const transform = useDerivedValue(() => {
+    const span = width + 280;
+    const x = ((clock.value * cfg.speed + cfg.phase) % span) - 220;
+    return [{ translateX: x }, { translateY: height * cfg.y - depth.value * height * SKY_PARALLAX * motion }, { scale: cfg.s }];
+  });
+  const path = useMemo(() => {
+    const p = Skia.PathBuilder.Make();
+    // flat bottom, angular bumped top
+    p.moveTo(0, 22);
+    p.lineTo(10, 8);
+    p.lineTo(26, 2);
+    p.lineTo(40, 9);
+    p.lineTo(54, 0);
+    p.lineTo(70, 7);
+    p.lineTo(84, 22);
+    p.close();
+    return p.detach();
+  }, []);
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={path} color="#ffffff" />
+      <Path path={path} color="rgba(180,210,230,0.5)" style="stroke" strokeWidth={1} />
+    </Group>
+  );
+}
+
+const BIRDS = [
+  { y: 0.18, size: 11, speed: 0.05, phase: 0 },
+  { y: 0.22, size: 8, speed: 0.06, phase: 180 },
+  { y: 0.15, size: 9, speed: 0.045, phase: 420 },
+];
+
+function Bird({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof BIRDS)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, [0, 0.18, 0.32], [0.75, 0.75, 0]));
+  const path = useDerivedValue(() => {
+    const flap = 5 + Math.sin(clock.value * 0.008 + cfg.phase) * 4;
+    const s = cfg.size;
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(-s, 0);
+    p.quadTo(-s * 0.4, -flap, 0, 0);
+    p.quadTo(s * 0.4, -flap, s, 0);
+    return p.detach();
+  });
+  const transform = useDerivedValue(() => {
+    const span = width + 80;
+    const x = ((clock.value * cfg.speed + cfg.phase * 3) % span) - 40;
+    const y = height * cfg.y - depth.value * height * SKY_PARALLAX * motion + Math.sin(clock.value * 0.001 + cfg.phase) * 10;
+    return [{ translateX: x }, { translateY: y }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={path} style="stroke" strokeWidth={2} strokeCap="round" strokeJoin="round" color="#26435c" />
+    </Group>
+  );
+}
+
+// Wind gusts streaking fast across the sky (visible on the surface steps).
+const WINDS = [
+  { y: 0.42, len: 90, w: 2, speed: 0.09, phase: 0, op: 0.5 },
+  { y: 0.55, len: 130, w: 2.5, speed: 0.12, phase: 200, op: 0.4 },
+  { y: 0.68, len: 70, w: 1.5, speed: 0.1, phase: 420, op: 0.45 },
+  { y: 0.48, len: 110, w: 2, speed: 0.14, phase: 640, op: 0.35 },
+  { y: 0.78, len: 80, w: 1.5, speed: 0.11, phase: 300, op: 0.4 },
+];
+
+function Wind({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof WINDS)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, [0, 0.14, 0.28], [cfg.op, cfg.op, 0]));
+  const transform = useDerivedValue(() => {
+    const span = width + cfg.len + 140;
+    const x = ((clock.value * cfg.speed + cfg.phase) % span) - cfg.len - 70;
+    const y = height * cfg.y - depth.value * height * WIND_PARALLAX * motion;
+    return [{ translateX: x }, { translateY: y }];
+  });
+  // A travelling ripple runs along the streak, so the gust undulates as it drifts.
+  const path = useDerivedValue(() => {
+    const p = Skia.PathBuilder.Make();
+    const steps = 12;
+    const t = clock.value;
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps;
+      const x = fx * cfg.len;
+      // No end-pinning: every point (ends included) rides the travelling wave,
+      // so the whole streak serpents rather than flapping about fixed tips.
+      const y = Math.sin(fx * Math.PI * 1.6 + t * 0.0035 + cfg.phase) * 1.3;
+      if (i === 0) p.moveTo(x, y);
+      else p.lineTo(x, y);
+    }
+    return p.detach();
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={path} style="stroke" strokeWidth={cfg.w} strokeCap="round" color="rgba(255,255,255,0.55)" />
+    </Group>
+  );
+}
+
+// The water surface: layered overlapping swells in real water colors, rising up
+// and off the top as you dive past it.
+function Surface({ depth, clock, width, height }: LayerProps) {
+  const opacity = useDerivedValue(() => band(depth.value, [0.08, 0.22, 0.4, 0.54], [0, 1, 1, 0]));
+  // Rises high and early, so by the urges step (~depth 0.22) the surface has
+  // already swept above the content instead of cutting through the chips.
+  const surfaceY = useDerivedValue(() => band(depth.value, [0.08, 0.28], [height * 0.95, -300]));
+
+  const backSwell = useDerivedValue(() =>
+    swell(width, height, surfaceY.value - 12, 17, 5, 0.0, clock.value, 0.0016),
+  );
+  const midSwell = useDerivedValue(() =>
+    swell(width, height, surfaceY.value + 2, 12, 3.5, 1.3, clock.value, 0.0022),
+  );
+  const frontSwell = useDerivedValue(() =>
+    swell(width, height, surfaceY.value + 16, 9, 6.5, 2.4, clock.value, 0.0029),
+  );
+  const foam = useDerivedValue(() => {
+    const y = surfaceY.value + 16;
+    const p = Skia.PathBuilder.Make();
+    const steps = 42;
+    p.moveTo(0, y);
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps;
+      const x = fx * width;
+      const yy =
+        y +
+        Math.sin(fx * Math.PI * 6.5 + clock.value * 0.0029 + 2.4) * 9 +
+        Math.sin(fx * Math.PI * 3.25 - clock.value * 0.002 + 2.4) * 4;
+      p.lineTo(x, yy);
+    }
+    return p.detach();
+  });
+  const gStart = useDerivedValue(() => vec(0, surfaceY.value));
+  const gEnd = useDerivedValue(() => vec(0, height));
+
+  return (
+    <Group opacity={opacity}>
+      <Path path={backSwell} color="rgba(120,200,222,0.55)" />
+      <Path path={midSwell} color="rgba(58,150,175,0.9)" />
+      <Path path={frontSwell}>
+        <LinearGradient start={gStart} end={gEnd} colors={['#2c86a0', '#0c3648']} />
+      </Path>
+      <Path path={foam} style="stroke" strokeWidth={3} strokeCap="round" color="rgba(236,250,255,0.85)" />
+    </Group>
+  );
+}
+
+// Sun shafts cutting down through the water, shimmering, fading with depth.
+const RAYS = [
+  { x: 0.16, w: 34, sway: 0.0007, phase: 0 },
+  { x: 0.38, w: 52, sway: 0.0009, phase: 1.5 },
+  { x: 0.6, w: 42, sway: 0.0006, phase: 3 },
+  { x: 0.82, w: 30, sway: 0.001, phase: 4.5 },
+  { x: 0.28, w: 24, sway: 0.0011, phase: 2.2 },
+];
+
+function Beam({ clock, width, height, cfg }: LayerProps & { cfg: (typeof RAYS)[number] }) {
+  const opacity = useDerivedValue(() => 0.1 + 0.14 * (0.5 + 0.5 * Math.sin(clock.value * 0.0009 + cfg.phase * 2)));
+  const transform = useDerivedValue(() => [
+    { translateX: Math.sin(clock.value * cfg.sway + cfg.phase) * 26 },
+  ]);
+  const path = useMemo(() => {
+    const topX = width * cfg.x;
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(topX - cfg.w * 0.5, -40);
+    p.lineTo(topX + cfg.w * 0.5, -40);
+    p.lineTo(topX + cfg.w * 1.7, height);
+    p.lineTo(topX + cfg.w * 0.5, height);
+    p.close();
+    return p.detach();
+  }, [width, height, cfg]);
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={path} color="#d4f0ff">
+        <BlurMask blur={20} style="normal" />
+      </Path>
+    </Group>
+  );
+}
+
+function GodRays({ depth, clock, width, height, motion }: LayerProps) {
+  const opacity = useDerivedValue(() => band(depth.value, [0.26, 0.42, 0.6, 0.76], [0, 1, 0.4, 0]));
+  return (
+    <Group opacity={opacity}>
+      {RAYS.map((cfg) => (
+        <Beam key={`ray-${cfg.x}`} depth={depth} clock={clock} width={width} height={height} motion={motion} cfg={cfg} />
+      ))}
+    </Group>
+  );
+}
+
+// Fish drift UP as you descend (parallax): each rises out the top through its
+// depth band while a new species fades in from below.
+const FISH = [
+  { y: 0.55, size: 26, color: '#ffb15a', speed: 0.03, dir: 1, phase: 0, appear: [0.38, 0.5, 0.68, 0.8] },
+  { y: 0.6, size: 18, color: '#ffd27a', speed: 0.045, dir: -1, phase: 120, appear: [0.4, 0.52, 0.72, 0.84] },
+  { y: 0.5, size: 14, color: '#7fe3f0', speed: 0.06, dir: 1, phase: 300, appear: [0.44, 0.56, 0.74, 0.86] },
+  { y: 0.58, size: 30, color: '#3f6f86', speed: 0.022, dir: -1, phase: 80, appear: [0.58, 0.7, 0.9, 1] },
+  { y: 0.54, size: 20, color: '#2f5a72', speed: 0.035, dir: 1, phase: 500, appear: [0.6, 0.72, 0.92, 1] },
+  { y: 0.6, size: 16, color: '#456f88', speed: 0.05, dir: -1, phase: 640, appear: [0.64, 0.76, 0.94, 1] },
+  { y: 0.52, size: 22, color: '#5aa0b8', speed: 0.028, dir: 1, phase: 220, appear: [0.5, 0.62, 0.82, 0.94] },
+  { y: 0.56, size: 12, color: '#9fe8b0', speed: 0.07, dir: -1, phase: 900, appear: [0.46, 0.58, 0.76, 0.88] },
+];
+
+function Fish({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof FISH)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, cfg.appear, [0, 1, 1, 0]));
+  const path = useMemo(() => {
+    const s = cfg.size;
+    const p = Skia.PathBuilder.Make();
+    p.addOval(Skia.XYWHRect(-s * 0.5, -s * 0.3, s, s * 0.6));
+    p.moveTo(-s * 0.4, 0);
+    p.lineTo(-s * 0.8, -s * 0.35);
+    p.lineTo(-s * 0.8, s * 0.35);
+    p.close();
+    return p.detach();
+  }, [cfg.size]);
+  const transform = useDerivedValue(() => {
+    const span = width + cfg.size * 3;
+    const p = (clock.value * cfg.speed + cfg.phase) % span;
+    const x = cfg.dir > 0 ? p - cfg.size * 1.5 : width - p + cfg.size * 1.5;
+    // parallax: centre of the appear band sits at cfg.y; below it the fish is
+    // lower, past it the fish has risen up and out.
+    const dCenter = (cfg.appear[1] + cfg.appear[2]) / 2;
+    const rise = (dCenter - depth.value) * height * SEA_PARALLAX * motion;
+    const y = height * cfg.y + rise + Math.sin(clock.value * 0.002 + cfg.phase) * 7;
+    return [{ translateX: x }, { translateY: y }, { scaleX: cfg.dir }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={path} color={cfg.color} />
+      <Circle cx={cfg.size * 0.28} cy={-cfg.size * 0.05} r={1.6} color="#0b1a22" />
+    </Group>
+  );
+}
+
+const BUBBLES = [
+  { x: 0.2, r: 3, speed: 0.03, wobble: 10, phase: 0 },
+  { x: 0.35, r: 2, speed: 0.045, wobble: 8, phase: 300 },
+  { x: 0.5, r: 4, speed: 0.025, wobble: 14, phase: 600 },
+  { x: 0.62, r: 2.5, speed: 0.05, wobble: 9, phase: 150 },
+  { x: 0.78, r: 3.5, speed: 0.035, wobble: 12, phase: 450 },
+  { x: 0.28, r: 2, speed: 0.055, wobble: 7, phase: 800 },
+  { x: 0.7, r: 3, speed: 0.03, wobble: 11, phase: 950 },
+  { x: 0.45, r: 2.5, speed: 0.042, wobble: 9, phase: 1100 },
+  { x: 0.86, r: 2, speed: 0.048, wobble: 8, phase: 260 },
+  { x: 0.15, r: 3, speed: 0.033, wobble: 13, phase: 720 },
+];
+
+function Bubble({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof BUBBLES)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, [0.42, 0.55, 1], [0, 0.55, 0.55]));
+  const transform = useDerivedValue(() => {
+    const total = height + 60;
+    // Modulo includes the depth term so bubbles rush up as you dive and wrap
+    // back in from below, keeping the column full at every depth.
+    const y =
+      height +
+      30 -
+      ((clock.value * cfg.speed + cfg.phase + depth.value * height * SEA_PARALLAX * motion) % total);
+    const x = width * cfg.x + Math.sin(clock.value * 0.003 + cfg.phase) * cfg.wobble;
+    return [{ translateX: x }, { translateY: y }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Circle cx={0} cy={0} r={cfg.r} style="stroke" strokeWidth={1.2} color="rgba(255,255,255,0.6)" />
+    </Group>
+  );
+}
+
+// Jellyfish drift and pulse in the twilight/midnight zones.
+const JELLIES = [
+  { x: 0.25, size: 46, color: 'rgba(184,150,232,0.5)', drift: 0.0009, phase: 0, appear: [0.42, 0.55, 0.72, 0.85] },
+  { x: 0.72, size: 34, color: 'rgba(150,202,236,0.5)', drift: 0.0011, phase: 2, appear: [0.5, 0.62, 0.8, 0.92] },
+  { x: 0.5, size: 56, color: 'rgba(202,160,224,0.42)', drift: 0.0007, phase: 4, appear: [0.56, 0.68, 0.86, 0.97] },
+];
+
+function Jelly({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof JELLIES)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, cfg.appear, [0, 0.85, 0.85, 0]));
+  const bell = useMemo(() => {
+    const s = cfg.size;
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(-s * 0.5, 0);
+    p.quadTo(-s * 0.55, -s * 0.8, 0, -s * 0.8);
+    p.quadTo(s * 0.55, -s * 0.8, s * 0.5, 0);
+    p.quadTo(s * 0.33, s * 0.1, s * 0.16, 0);
+    p.quadTo(s * 0.08, s * 0.1, 0, 0);
+    p.quadTo(-s * 0.08, s * 0.1, -s * 0.16, 0);
+    p.quadTo(-s * 0.33, s * 0.1, -s * 0.5, 0);
+    p.close();
+    return p.detach();
+  }, [cfg.size]);
+  const tentacles = useDerivedValue(() => {
+    const s = cfg.size;
+    const t = clock.value;
+    const p = Skia.PathBuilder.Make();
+    for (let i = -2; i <= 2; i++) {
+      const bx = i * s * 0.15;
+      p.moveTo(bx, 0);
+      p.quadTo(bx + Math.sin(t * 0.003 + i + cfg.phase) * 6, s * 0.5, bx + Math.sin(t * 0.002 + i) * 9, s * 0.95);
+    }
+    return p.detach();
+  });
+  const transform = useDerivedValue(() => {
+    const pulse = 1 + Math.sin(clock.value * 0.002 + cfg.phase) * 0.12;
+    const dCenter = (cfg.appear[1] + cfg.appear[2]) / 2;
+    const rise = (dCenter - depth.value) * height * SEA_PARALLAX * motion;
+    const x = width * cfg.x + Math.sin(clock.value * cfg.drift + cfg.phase) * 22;
+    const y = height * 0.5 + rise + Math.sin(clock.value * 0.0012 + cfg.phase) * 14;
+    return [{ translateX: x }, { translateY: y }, { scaleY: pulse }, { scaleX: 2 - pulse }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={tentacles} style="stroke" strokeWidth={2} strokeCap="round" color={cfg.color} />
+      <Path path={bell} color={cfg.color}>
+        <BlurMask blur={4} style="normal" />
+      </Path>
+    </Group>
+  );
+}
+
+// Bioluminescent plankton: tiny glowing specks that twinkle in the deep.
+const GLOW = Array.from({ length: 16 }, (_, i) => ({
+  x: (i * 0.0417 + 0.05) % 1,
+  y: (i * 0.137 + 0.08) % 1,
+  r: 1.2 + (i % 3) * 0.9,
+  phase: i * 0.9,
+  tw: 0.0016 + (i % 4) * 0.0008,
+}));
+
+function Glow({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof GLOW)[number] }) {
+  const opacity = useDerivedValue(() => {
+    const dband = band(depth.value, [0.55, 0.68, 0.95, 1], [0, 1, 1, 0.3]);
+    const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(clock.value * cfg.tw + cfg.phase));
+    return dband * twinkle;
+  });
+  const transform = useDerivedValue(() => {
+    const rise = (0.8 - depth.value) * height * 4.5 * motion;
+    const drift = Math.sin(clock.value * 0.0006 + cfg.phase) * 10;
+    return [{ translateX: width * cfg.x + drift }, { translateY: height * cfg.y + rise }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Circle cx={0} cy={0} r={cfg.r} color="#8ffce0" />
+    </Group>
+  );
+}
+
+// A shoal of tiny fish moving as one shimmering cluster (twilight zone).
+const SHOAL_OFFSETS = [
+  { ox: 0, oy: 0 }, { ox: 16, oy: -8 }, { ox: 30, oy: 4 }, { ox: 44, oy: -6 },
+  { ox: 12, oy: 12 }, { ox: 28, oy: -14 }, { ox: 50, oy: 8 }, { ox: 60, oy: -4 },
+  { ox: 8, oy: -18 }, { ox: 40, oy: 16 }, { ox: 56, oy: -16 }, { ox: 20, oy: 20 },
+  { ox: 68, oy: 6 }, { ox: 36, oy: -2 },
+];
+const SHOALS = [
+  { y: 0.48, size: 10, color: 'rgba(178,226,240,0.9)', speed: 0.022, dir: 1, phase: 0, appear: [0.4, 0.52, 0.68, 0.8] },
+  { y: 0.62, size: 8, color: 'rgba(150,210,228,0.8)', speed: 0.03, dir: -1, phase: 400, appear: [0.46, 0.58, 0.74, 0.86] },
+];
+
+function Shoal({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof SHOALS)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, cfg.appear, [0, 0.85, 0.85, 0]));
+  const fishPath = useDerivedValue(() => {
+    const p = Skia.PathBuilder.Make();
+    const t = clock.value;
+    const s = cfg.size;
+    for (let k = 0; k < SHOAL_OFFSETS.length; k++) {
+      const o = SHOAL_OFFSETS[k];
+      const cx = o.ox;
+      const cy = o.oy + Math.sin(t * 0.004 + k) * 3;
+      // little fish: oval body + a forked-ish tail, pointing +x
+      p.addOval(Skia.XYWHRect(cx - s * 0.55, cy - s * 0.32, s * 1.1, s * 0.64));
+      p.moveTo(cx - s * 0.45, cy);
+      p.lineTo(cx - s * 1.05, cy - s * 0.5);
+      p.lineTo(cx - s * 1.05, cy + s * 0.5);
+      p.close();
+    }
+    return p.detach();
+  });
+  const transform = useDerivedValue(() => {
+    const span = width + 200;
+    const prog = (clock.value * cfg.speed + cfg.phase) % span;
+    const x = cfg.dir > 0 ? prog - 90 : width - prog + 90;
+    const dCenter = (cfg.appear[1] + cfg.appear[2]) / 2;
+    const rise = (dCenter - depth.value) * height * SEA_PARALLAX * motion;
+    const y = height * cfg.y + rise;
+    return [{ translateX: x }, { translateY: y }, { scaleX: cfg.dir }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={fishPath} color={cfg.color} />
+    </Group>
+  );
+}
+
+// A whale silhouette drifting through the abyss: huge, slow, a shadow that sells
+// the depth. Gentler parallax so it lingers across the deep steps.
+const WHALES = [
+  { y: 0.52, size: 0.42, color: 'rgba(24,58,78,0.72)', speed: 0.006, dir: 1, phase: 120, appear: [0.72, 0.82, 0.94, 1] },
+];
+
+function Whale({ depth, clock, width, height, motion, cfg }: LayerProps & { cfg: (typeof WHALES)[number] }) {
+  const opacity = useDerivedValue(() => band(depth.value, cfg.appear, [0, 0.7, 0.7, 0]));
+  const body = useMemo(() => {
+    const s = width * cfg.size;
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(s * 0.9, 0);
+    p.quadTo(s * 0.9, -s * 0.4, s * 0.2, -s * 0.4);
+    p.quadTo(-s * 0.6, -s * 0.34, -s * 0.95, -s * 0.12);
+    p.lineTo(-s * 1.28, -s * 0.34);
+    p.quadTo(-s * 1.05, 0, -s * 1.28, s * 0.34);
+    p.lineTo(-s * 0.95, s * 0.12);
+    p.quadTo(-s * 0.6, s * 0.38, s * 0.2, s * 0.44);
+    p.quadTo(s * 0.9, s * 0.46, s * 0.9, 0);
+    p.close();
+    // pectoral fin
+    p.moveTo(s * 0.1, s * 0.3);
+    p.quadTo(-s * 0.1, s * 0.72, -s * 0.35, s * 0.6);
+    p.quadTo(-s * 0.12, s * 0.42, s * 0.1, s * 0.3);
+    p.close();
+    return p.detach();
+  }, [width, cfg.size]);
+  const transform = useDerivedValue(() => {
+    const s = width * cfg.size;
+    const span = width + s * 3.2;
+    const prog = (clock.value * cfg.speed + cfg.phase) % span;
+    const x = cfg.dir > 0 ? prog - s * 1.6 : width - prog + s * 1.6;
+    const dCenter = (cfg.appear[1] + cfg.appear[2]) / 2;
+    const rise = (dCenter - depth.value) * height * 3 * motion;
+    const y = height * cfg.y + rise + Math.sin(clock.value * 0.0006 + cfg.phase) * 12;
+    return [{ translateX: x }, { translateY: y }, { scaleX: cfg.dir }];
+  });
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={body} color={cfg.color} />
+    </Group>
+  );
+}
+
+const ALGAE = [
+  { x: 0.1, h: 96, phase: 0, color: '#2f9e6a' },
+  { x: 0.18, h: 62, phase: 200, color: '#37b277' },
+  { x: 0.84, h: 104, phase: 400, color: '#2f9e6a' },
+  { x: 0.92, h: 72, phase: 600, color: '#3fbc82' },
+  { x: 0.5, h: 52, phase: 800, color: '#37b277' },
+];
+
+function Algae({ clock, seabedY, width, cfg }: SeabedChildProps & { cfg: (typeof ALGAE)[number] }) {
+  const path = useDerivedValue(() => {
+    const sway = Math.sin(clock.value * 0.0018 + cfg.phase) * 12;
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(0, 0);
+    p.quadTo(sway * 0.5, -cfg.h * 0.55, sway, -cfg.h);
+    return p.detach();
+  });
+  const transform = useDerivedValue(() => [{ translateX: width * cfg.x }, { translateY: seabedY.value + 6 }]);
+  return (
+    <Group transform={transform}>
+      <Path path={path} style="stroke" strokeWidth={6} strokeCap="round" color={cfg.color} />
+    </Group>
+  );
+}
+
+const CORALS = [
+  { x: 0.3, s: 1, color: '#e0745a' },
+  { x: 0.66, s: 1.2, color: '#d95f7a' },
+  { x: 0.44, s: 0.8, color: '#e88a4a' },
+];
+
+function Coral({ clock, seabedY, width, cfg }: SeabedChildProps & { cfg: (typeof CORALS)[number] }) {
+  const staticPath = useMemo(() => {
+    const p = Skia.PathBuilder.Make();
+    const s = 26 * cfg.s;
+    p.moveTo(0, 0);
+    p.lineTo(0, -s);
+    p.moveTo(0, -s * 0.5);
+    p.lineTo(-s * 0.6, -s * 1.1);
+    p.moveTo(0, -s * 0.6);
+    p.lineTo(s * 0.6, -s * 1.2);
+    p.moveTo(0, -s * 0.85);
+    p.lineTo(-s * 0.3, -s * 1.4);
+    return p.detach();
+  }, [cfg.s]);
+  const transform = useDerivedValue(() => {
+    const sway = Math.sin(clock.value * 0.0015 + cfg.x * 10) * 0.04;
+    return [{ translateX: width * cfg.x }, { translateY: seabedY.value + 4 }, { rotate: sway }];
+  });
+  return (
+    <Group transform={transform}>
+      <Path
+        path={staticPath}
+        style="stroke"
+        strokeWidth={5 * cfg.s}
+        strokeCap="round"
+        strokeJoin="round"
+        color={cfg.color}
+      />
+    </Group>
+  );
+}
+
+function Seabed({ depth, clock, width, height }: LayerProps) {
+  const opacity = useDerivedValue(() => band(depth.value, [0.9, 0.97, 1], [0, 1, 1]));
+  // Only surfaces on the final step, and sits high so all the copy rests on sand.
+  const topY = useDerivedValue(() => band(depth.value, [0.9, 1], [height + 120, height * 0.16]));
+  const sand = useDerivedValue(() => {
+    const y = topY.value;
+    const p = Skia.PathBuilder.Make();
+    const steps = 14;
+    p.moveTo(0, y + 14);
+    for (let i = 0; i <= steps; i++) {
+      const x = (i / steps) * width;
+      const yy = y + Math.sin((i / steps) * Math.PI * 3) * 10;
+      p.lineTo(x, yy);
+    }
+    p.lineTo(width, height);
+    p.lineTo(0, height);
+    p.close();
+    return p.detach();
+  });
+  const sandStart = useDerivedValue(() => vec(0, topY.value - 10));
+  const sandEnd = useMemo(() => vec(0, height), [height]);
+  return (
+    <Group opacity={opacity}>
+      {ALGAE.map((cfg) => (
+        <Algae key={`al-${cfg.x}`} clock={clock} seabedY={topY} width={width} cfg={cfg} />
+      ))}
+      {CORALS.map((cfg) => (
+        <Coral key={`co-${cfg.x}`} clock={clock} seabedY={topY} width={width} cfg={cfg} />
+      ))}
+      <Path path={sand}>
+        <LinearGradient start={sandStart} end={sandEnd} colors={['#e8c878', '#c79a4e']} />
+      </Path>
+    </Group>
+  );
+}
+
+// Vertical speed streaks, only visible during the between-section dive `surge`.
+// They rush the way the world moves past you: upward while diving, down while
+// surfacing (direction < 0).
+const STREAKS = [
+  { x: 0.1, len: 60, w: 2, speed: 1.1, phase: 0 },
+  { x: 0.22, len: 90, w: 2.5, speed: 1.4, phase: 130 },
+  { x: 0.34, len: 50, w: 1.5, speed: 1.0, phase: 260 },
+  { x: 0.46, len: 110, w: 3, speed: 1.6, phase: 60 },
+  { x: 0.56, len: 70, w: 2, speed: 1.2, phase: 300 },
+  { x: 0.66, len: 95, w: 2.5, speed: 1.5, phase: 180 },
+  { x: 0.78, len: 55, w: 1.5, speed: 1.1, phase: 90 },
+  { x: 0.88, len: 100, w: 3, speed: 1.7, phase: 240 },
+  { x: 0.16, len: 80, w: 2, speed: 1.3, phase: 350 },
+  { x: 0.72, len: 65, w: 2, speed: 1.2, phase: 400 },
+];
+
+function Streak({
+  surge,
+  direction,
+  clock,
+  width,
+  height,
+  cfg,
+}: {
+  surge: SharedValue<number>;
+  direction: SharedValue<number>;
+  clock: SharedValue<number>;
+  width: number;
+  height: number;
+  cfg: (typeof STREAKS)[number];
+}) {
+  const opacity = useDerivedValue(() => surge.value * 0.35);
+  const transform = useDerivedValue(() => {
+    const total = height + cfg.len + 60;
+    const base = (clock.value * cfg.speed + cfg.phase * 40) % total;
+    const y = direction.value >= 0 ? height + 30 - base : base - cfg.len - 30;
+    return [{ translateX: width * cfg.x }, { translateY: y }];
+  });
+  const path = useMemo(() => {
+    const p = Skia.PathBuilder.Make();
+    p.moveTo(0, 0);
+    p.lineTo(0, cfg.len);
+    return p.detach();
+  }, [cfg.len]);
+  return (
+    <Group opacity={opacity} transform={transform}>
+      <Path path={path} style="stroke" strokeWidth={cfg.w} strokeCap="round" color="#dbf3ff" />
+    </Group>
+  );
+}
+
+type LayerProps = {
+  depth: SharedValue<number>;
+  clock: SharedValue<number>;
+  width: number;
+  height: number;
+  // Parallax scale: 1 = full plunge, ~0.15 when Reduce Motion is on.
+  motion: number;
+};
+
+type SeabedChildProps = {
+  clock: SharedValue<number>;
+  seabedY: SharedValue<number>;
+  width: number;
+};
+
+export function DiveScene({
+  depth,
+  surge,
+  direction,
+  motion,
+}: {
+  depth: SharedValue<number>;
+  surge: SharedValue<number>;
+  direction: SharedValue<number>;
+  motion: number;
+}) {
+  const { width, height } = useWindowDimensions();
+  const clock = useClock();
+
+  const gradTop = useDerivedValue(() => interpolateColor(depth.value, GRAD_STOPS, GRAD_TOP));
+  const gradBottom = useDerivedValue(() => interpolateColor(depth.value, GRAD_STOPS, GRAD_BOTTOM));
+  const colors = useDerivedValue(() => [gradTop.value, gradBottom.value]);
+  const end = useMemo(() => vec(0, height), [height]);
+
+  const layer: LayerProps = { depth, clock, width, height, motion };
+
+  return (
+    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Rect x={0} y={0} width={width} height={height}>
+        <LinearGradient start={vec(0, 0)} end={end} colors={colors} />
+      </Rect>
+
+      <Sky {...layer} />
+      {CLOUDS.map((cfg) => (
+        <Cloud key={`cl-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      {BIRDS.map((cfg) => (
+        <Bird key={`bi-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      {WINDS.map((cfg) => (
+        <Wind key={`wi-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      <Surface {...layer} />
+      <GodRays {...layer} />
+      {WHALES.map((cfg) => (
+        <Whale key={`wh-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      {FISH.map((cfg) => (
+        <Fish key={`fi-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      {SHOALS.map((cfg) => (
+        <Shoal key={`sh-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      {JELLIES.map((cfg) => (
+        <Jelly key={`je-${cfg.x}`} {...layer} cfg={cfg} />
+      ))}
+      {BUBBLES.map((cfg) => (
+        <Bubble key={`bu-${cfg.phase}`} {...layer} cfg={cfg} />
+      ))}
+      {GLOW.map((cfg, i) => (
+        <Glow key={`gl-${i}`} {...layer} cfg={cfg} />
+      ))}
+      <Seabed {...layer} />
+
+      {STREAKS.map((cfg) => (
+        <Streak
+          key={`st-${cfg.x}`}
+          surge={surge}
+          direction={direction}
+          clock={clock}
+          width={width}
+          height={height}
+          cfg={cfg}
+        />
+      ))}
+    </Canvas>
+  );
+}
