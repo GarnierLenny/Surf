@@ -24,8 +24,8 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="journal" />
-        <Stack.Screen name="about" />
         <Stack.Screen name="themes" />
+        <Stack.Screen name="settings" />
       </Stack>
     </SafeAreaProvider>
   );
