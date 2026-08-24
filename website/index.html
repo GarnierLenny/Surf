@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surf: Urge Surfing · Ride the urge. It passes in 90 seconds.</title>
+<meta name="description" content="Urge surfing, in your pocket. Every craving is a wave: it rises, peaks, and passes in about 90 seconds. Surf is a free iPhone app that helps you breathe through it. No account, no streaks.">
+<link rel="canonical" href="https://surfurge.com/">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<meta name="theme-color" content="#4f9bc6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Surf: Urge Surfing">
+<meta property="og:title" content="Surf: Urge Surfing">
+<meta property="og:description" content="Ride the urge. It passes in 90 seconds. A free iPhone app for urge surfing: no account, no streaks, nothing to break.">
+<meta property="og:url" content="https://surfurge.com/">
+<meta property="og:image" content="https://surfurge.com/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Surf: Urge Surfing","operatingSystem":"iOS","applicationCategory":"HealthApplication","description":"Urge surfing in your pocket. A free app that helps you ride out cravings: one tap starts a 90 second wave, you breathe with the water while the urge crests and passes. No account, no streaks.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://surfurge.com/","installUrl":"https://apps.apple.com/app/id6797871509"}
+</script>
+<style>
+  :root {
+    --ink-day: #062230;
+    --ink-day-soft: #12455c;
+    --ink-night: #eaf4fb;
+    --ink-night-soft: #9fc0d4;
+    --crest: #5ad1e6;
+    --urge-night: #e8615a;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: auto; overflow-x: clip; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: #03101a;
+    overflow-x: clip;
+  }
+
+  /* ============ fixed scene ============ */
+  #bg { position: fixed; inset: 0; z-index: 0; }
+  #skyfx { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  #sun { position: absolute; border-radius: 50%;
+    background: radial-gradient(circle, #fff7db 0%, #fdf0c2 46%, rgba(253,240,194,0) 72%);
+    animation: sunbob 9s ease-in-out infinite; }
+  @keyframes sunbob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(7px) } }
+  /* god rays: baked once into a background image, only transforms are animated
+     -> pure GPU compositing, no per-frame SVG filter, no blend mode (both were
+     causing scroll repaint flashes). */
+  #raysWrap { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.25s linear; }
+  .raylayer { position: absolute; inset: -12%; background-size: 100% 100%; background-repeat: no-repeat; will-change: transform; animation: raydrift 16s ease-in-out infinite; }
+  .raylayer.b { animation: raydrift2 23s ease-in-out infinite; opacity: 0.68; }
+  @keyframes raydrift  { 0%,100% { transform: translateX(-3%) } 50% { transform: translateX(3%) } }
+  @keyframes raydrift2 { 0%,100% { transform: translateX(2.4%) } 50% { transform: translateX(-2.4%) } }
+
+  .gull { position: absolute; opacity: 0.34; animation: drift linear infinite; }
+  @keyframes drift { from { transform: translateX(-12vw) } to { transform: translateX(112vw) } }
+
+  #sea { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  #wordmark { position: fixed; z-index: 2; pointer-events: none;
+    opacity: 0; transform: translateY(26px); transition: opacity 1.6s ease, transform 1.9s cubic-bezier(.22,.8,.36,1); }
+  #wordmark.in { opacity: 1; transform: translateY(0); }
+  .undul { animation: undul 8s ease-in-out infinite; }
+  @keyframes undul {
+    0%,100% { transform: translateX(0) skewX(0deg) }
+    30% { transform: translateX(2.5px) skewX(0.7deg) }
+    65% { transform: translateX(-2.5px) skewX(-0.8deg) }
+  }
+  #foam { position: fixed; left: 0; width: 100vw; z-index: 3; pointer-events: none; }
+  #bubbles { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+  .bub { position: absolute; bottom: -3vh; border-radius: 50%;
+    border: 1px solid rgba(159,220,236,0.4);
+    animation: rise linear forwards; }
+  @keyframes rise {
+    0% { transform: translateY(0) translateX(0); opacity: 0 }
+    8% { opacity: 0.5 }
+    88% { opacity: 0.5 }
+    100% { transform: translateY(-112vh) translateX(18px); opacity: 0 }
+  }
+
+  #sand { position: fixed; left: 0; right: 0; bottom: 0; height: 100vh; z-index: 3;
+    transform: translateY(102%); pointer-events: none; }
+  #sand svg { display: block; width: 100%; height: 100%; }
+  .reefbit { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); transition: transform 0.9s cubic-bezier(.2,1.4,.4,1); }
+  .reefbit.in { transform: scale(1); }
+  .spark { animation: twinkle ease-in-out infinite; }
+  @keyframes twinkle { 0%,100% { opacity: 0.12 } 50% { opacity: 0.7 } }
+
+  /* ============ chrome ============ */
+  #brand { position: fixed; top: 26px; left: 30px; z-index: 10; display: flex; align-items: center; gap: 12px;
+    text-decoration: none; }
+  #brand img { width: 36px; height: 36px; border-radius: 9px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+  #brand span { font-size: 16px; font-weight: 700; letter-spacing: 0.5px; color: var(--ink-day); transition: color 0.8s; }
+  body.deep #brand span { color: var(--ink-night); }
+
+  #soundToggle { position: fixed; top: 26px; right: 30px; z-index: 10;
+    display: flex; align-items: center; gap: 9px;
+    font-family: var(--mono); font-size: 12px; letter-spacing: 2px;
+    color: var(--ink-day-soft); background: rgba(255,255,255,0.16);
+    border: 1px solid rgba(6,34,48,0.22); border-radius: 999px; padding: 9px 16px;
+    cursor: pointer; transition: color 0.8s, border-color 0.8s, background 0.8s; }
+  #soundToggle:hover { background: rgba(255,255,255,0.28); }
+  body.deep #soundToggle { color: var(--ink-night-soft); border-color: rgba(90,209,230,0.3); background: rgba(6,22,32,0.35); }
+  #soundToggle .bars { display: flex; gap: 2.5px; align-items: flex-end; height: 12px; }
+  #soundToggle .bars i { width: 2.5px; background: currentColor; border-radius: 2px; height: 4px; }
+  #soundToggle.on .bars i { animation: eq 1.1s ease-in-out infinite; }
+  #soundToggle.on .bars i:nth-child(2) { animation-delay: 0.2s } #soundToggle.on .bars i:nth-child(3) { animation-delay: 0.45s }
+  @keyframes eq { 0%,100% { height: 4px } 50% { height: 12px } }
+
+  #gauge { position: fixed; right: 30px; top: 50%; transform: translateY(-50%); z-index: 9;
+    opacity: 0; transition: opacity 0.9s; pointer-events: none; }
+  #gauge.vis { opacity: 1; }
+  #hint { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 9;
+    white-space: nowrap; font-family: var(--mono); font-size: 13px; letter-spacing: 2.5px; color: #dff0f7;
+    text-shadow: 0 1px 10px rgba(4,24,36,0.5);
+    transition: opacity 0.7s; animation: hintbob 2.6s ease-in-out infinite; }
+  @keyframes hintbob { 0%,100% { margin-bottom: 0 } 50% { margin-bottom: 7px } }
+
+  /* ============ content flow ============ */
+  main { position: relative; z-index: 5; }
+  section { position: relative; }
+
+  #hero { height: 100vh; }
+  #hero .copy { position: absolute; left: 7vw; top: 16vh; max-width: 540px; }
+  .kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 4px; color: var(--ink-day-soft); margin-bottom: 22px; }
+  #hero h1 { font-size: clamp(44px, 4.6vw, 68px); font-weight: 800; letter-spacing: -1.5px; color: var(--ink-day); line-height: 1.06; }
+  #hero .sub { margin-top: 20px; font-size: clamp(16px, 1.35vw, 20px); line-height: 1.55; color: var(--ink-day-soft); font-weight: 500; max-width: 460px; }
+  #hero .sub b { color: var(--ink-day); }
+  .store { display: inline-block; margin-top: 32px; transition: transform 0.25s ease, filter 0.25s ease; }
+  .store:hover { transform: translateY(-2px); filter: drop-shadow(0 14px 30px rgba(4,24,36,0.4)); }
+  .store img { height: 56px; display: block; }
+  .micro { margin-top: 16px; font-family: var(--mono); font-size: 12px; letter-spacing: 2.5px; color: var(--ink-day-soft); }
+
+  .pal { min-height: 115vh; display: flex; align-items: center; justify-content: center; padding: 12vh 7vw; }
+  .card { max-width: 660px; text-align: center; opacity: 0; transform: translateY(46px); transition: opacity 1.1s ease, transform 1.1s cubic-bezier(.22,.8,.36,1); }
+  .card.in { opacity: 1; transform: none; }
+  .card .kicker { color: var(--ink-night-soft); opacity: 0.75; }
+  .card h2 { font-size: clamp(34px, 3.4vw, 50px); font-weight: 800; letter-spacing: -1px; color: var(--ink-night); line-height: 1.14; }
+  .card p { margin-top: 22px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.62; color: var(--ink-night-soft); font-weight: 500; }
+  .card p b { color: var(--ink-night); font-weight: 700; }
+  .card .u { color: var(--urge-night); font-weight: 700; }
+  .card .c { color: var(--crest); font-weight: 700; }
+
+  #curveWrap { margin-top: 38px; }
+  #curveWrap svg, #shrinkWrap svg { width: 100%; max-width: 560px; height: auto; overflow: visible; }
+  #shrinkWrap { margin-top: 34px; }
+
+  /* the real app, in a bezel */
+  #phone { margin: 44px auto 0; width: 260px; height: 528px; border-radius: 44px; position: relative; overflow: hidden;
+    border: 2px solid rgba(90,209,230,0.4);
+    background: #061620;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 60px rgba(90,209,230,0.14); }
+  #phone video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* bottom (on sand) */
+  #bottom { min-height: 130vh; padding: 58vh 7vw 0; display: flex; justify-content: center; align-items: flex-start; }
+  #bottom .card2 { text-align: center; max-width: 640px; opacity: 0; transform: translateY(40px); transition: opacity 1.2s ease, transform 1.2s ease; }
+  #bottom .card2.in { opacity: 1; transform: none; }
+  #bottom .bk { font-family: var(--mono); font-size: 13px; letter-spacing: 4px; color: #8a6229; margin-bottom: 20px; }
+  #bottom h2 { font-size: clamp(38px, 3.8vw, 58px); font-weight: 800; letter-spacing: -1px; color: #33230d; }
+  #bottom .bp { margin-top: 16px; font-size: clamp(17px, 1.4vw, 21px); color: #64481e; font-weight: 600; }
+  #bottom .store { filter: drop-shadow(0 12px 30px rgba(42,28,8,0.35)); }
+  #bottom .micro { color: #7d5c2a; }
+  #bottom footer { margin-top: 8vh; padding-bottom: 6vh; font-family: var(--mono); font-size: 11.5px; letter-spacing: 2px; color: #8a6a35; }
+
+  @media (max-width: 820px) {
+    #gauge { display: none; }
+    #brand { left: 18px; }
+    #brand span { display: none; }
+    #soundToggle { right: 18px; }
+    #hero .copy { left: 7vw; right: 7vw; top: 11vh; max-width: none; }
+    #hero .sub { max-width: 100%; }
+    #hero h1 { font-size: 42px; }
+    .store img { height: 50px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gull, #sun, #hint, .undul, .spark, #beams polygon, #soundToggle.on .bars i { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg"></div>
+<div id="skyfx">
+  <div id="sun"></div>
+</div>
+<div id="raysWrap"><div id="raysA" class="raylayer"></div><div id="raysB" class="raylayer b"></div></div>
+<svg id="sea"></svg>
+<div id="bubbles"></div>
+<div id="wordmark"></div>
+<svg id="foam"></svg>
+<div id="sand"></div>
+
+<a id="brand" href="#" aria-label="Surf">
+  <img src="assets/icon.png" alt="Surf app icon"><span>Surf</span>
+</a>
+<button id="soundToggle" aria-pressed="false" aria-label="Toggle ocean sound">
+  <span class="bars"><i></i><i></i><i></i></span> SOUND
+</button>
+<svg id="gauge" width="54" height="380" viewBox="0 0 54 380"></svg>
+<div id="hint">Why 90 seconds works ↓</div>
+
+<main>
+  <section id="hero">
+    <div class="copy">
+      <div class="kicker">SURF: URGE SURFING</div>
+      <h1>Ride the urge.</h1>
+      <p class="sub">Every craving is a wave: it rises, peaks, and passes in about <b>90 seconds</b>. Surf is a free iPhone app that helps you breathe through the worst of it.</p>
+      <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener">
+        <img src="assets/appstore-badge.svg" alt="Download on the App Store">
+      </a>
+      <div class="micro">FREE · NO ACCOUNT · NO STREAKS</div>
+    </div>
+  </section>
+
+  <section id="plunge" style="height:70vh"></section>
+
+  <section class="pal" id="science">
+    <div class="card">
+      <div class="kicker">THE SCIENCE</div>
+      <h2>A craving has a shelf life.</h2>
+      <p>When an urge hits, it's a chemical wave: adrenaline, dopamine, cortisol. Your body releases it, burns it, and clears it in about <b>90 seconds</b>. Past that, a craving only survives if you keep feeding it. It rises, it peaks (the worst ~20 seconds), and it always falls. Your body can't hold the chemistry any longer.</p>
+      <div id="curveWrap">
+        <svg viewBox="0 0 560 240">
+          <defs>
+            <linearGradient id="cvf" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2f8fa8" stop-opacity="0.4"/><stop offset="1" stop-color="#0e3c52" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <line x1="10" y1="196" x2="550" y2="196" stroke="#1b4761" stroke-width="1.2" stroke-dasharray="3 7"/>
+          <path id="curveFill" d="M 12 196 C 90 196 140 190 175 110 S 220 46 236 46 S 292 118 334 160 S 452 196 500 196 L 548 196 L 548 196 L 12 196 Z" fill="url(#cvf)" opacity="0"/>
+          <path id="curve" d="M 12 196 C 90 196 140 190 175 110 S 220 46 236 46 S 292 118 334 160 S 452 196 500 196 L 548 196" fill="none" stroke="#5ad1e6" stroke-width="3" stroke-linecap="round"/>
+          <circle id="curvePk" cx="236" cy="46" r="6.5" fill="#e8615a" opacity="0"/>
+          <text x="26" y="226" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="2" fill="#4d6b7e">0S</text>
+          <text x="545" y="226" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="2" fill="#5ad1e6">~90S · GONE</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="pal" id="why">
+    <div class="card">
+      <div class="kicker">WHY RIDING WORKS</div>
+      <h2>Fighting it feeds it.</h2>
+      <p>Push a craving away and it pushes back. Psychologists call it the white bear effect: <b>suppression rehearses the thought</b>. Attention is oxygen.</p>
+      <p>Watching does the opposite. Ride the wave out instead of fighting it, and your brain unlearns a little of the alarm. <b>Every wave you ride shrinks the next one.</b></p>
+      <div id="shrinkWrap">
+        <svg viewBox="0 0 560 160">
+          <defs>
+            <linearGradient id="shf" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#2f8fa8" stop-opacity="0.45"/><stop offset="1" stop-color="#0e3c52" stop-opacity="0.03"/>
+            </linearGradient>
+          </defs>
+          <path id="shrink" d="M 8 126 C 40 126 55 42 76 42 C 97 42 110 126 132 126 C 158 126 170 66 190 66 C 210 66 222 126 244 126 C 268 126 278 84 296 84 C 314 84 324 126 344 126 C 366 126 374 98 390 98 C 406 98 414 126 432 126 C 450 126 456 110 470 110 C 484 110 490 126 504 126 L 548 126" fill="none" stroke="#5ad1e6" stroke-width="3" stroke-linecap="round"/>
+          <line x1="8" y1="126" x2="548" y2="126" stroke="#1b4761" stroke-width="1.2" stroke-dasharray="3 7"/>
+          <text x="76" y="150" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" letter-spacing="2" fill="#4d6b7e">WAVE 1</text>
+          <text x="470" y="150" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" letter-spacing="2" fill="#5ad1e6">WAVE 5</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="pal" id="app">
+    <div class="card">
+      <div class="kicker">THE APP</div>
+      <h2>One tap. One wave.<br>90 seconds.</h2>
+      <p>No login, no setup. Tap, and breathe with the water while the urge crests and passes. It never says resist. It says: <b>you don't have to push it away</b>.</p>
+      <div id="phone">
+        <video src="assets/preview.mp4" autoplay muted loop playsinline preload="metadata"></video>
+      </div>
+    </div>
+  </section>
+
+  <section class="pal" id="stance">
+    <div class="card">
+      <div class="kicker">NOT ANOTHER HABIT APP</div>
+      <h2>No streaks. No points.<br>Nothing to break.</h2>
+      <p>A streak resets you to zero the moment you slip, and calls it motivation. That's the slot machine again. Surf will never ping you, guilt you, or score you. <b>The only number we want going down is how often you need us.</b></p>
+    </div>
+  </section>
+
+  <section class="pal" id="free">
+    <div class="card">
+      <div class="kicker">WHY IT'S FREE, FOREVER</div>
+      <h2>Because money<br>can't be the wall.</h2>
+      <p>The worst moment of your night is the wrong time to hit a paywall. So everything that helps in a crisis is free: the wave, the breath, the reef. <b>No account, no trial, no ads.</b></p>
+      <p><b>Deep</b>, a one-time unlock for extras like weather, themes and sounds, keeps the lights on. The lifeline is never behind it. We'd rather you trust us than owe us.</p>
+    </div>
+  </section>
+
+  <section class="pal" id="reef">
+    <div class="card">
+      <div class="kicker">THE REEF</div>
+      <h2>Every wave you ride<br>plants life.</h2>
+      <p>Each urge you outlast adds one piece of life to your seabed. A fixed sequence, never a jackpot. <b>Nothing resets. Nothing dies.</b> It only grows.</p>
+    </div>
+  </section>
+
+  <section id="bottom">
+    <div class="card2">
+      <div class="bk">THE BOTTOM</div>
+      <h2>You made it to the bottom.</h2>
+      <p class="bp">The urge passed. It always does.</p>
+      <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener" style="margin-top:36px">
+        <img src="assets/appstore-badge.svg" alt="Download on the App Store" style="height:58px">
+      </a>
+      <div class="micro">FREE · NO ACCOUNT · NO STREAKS</div>
+      <footer>© 2026 SURF · MADE TO BE PUT DOWN</footer>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const vh = () => window.innerHeight;
+const vw = () => window.innerWidth;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const band = (x, [a, b, c, e], [v0, v1, v2, v3] = [0, 1, 1, 0]) =>
+  x < a ? v0 : x < b ? lerp(v0, v1, (x - a) / (b - a)) : x < c ? lerp(v1, v2, (x - b) / (c - b)) : x < e ? lerp(v2, v3, (x - c) / (e - c)) : v3;
+
+function hx(h) { return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
+function mix(h1, h2, t) {
+  const a = hx(h1), b = hx(h2);
+  return '#' + a.map((v,i)=>Math.round(lerp(v,b[i],t)).toString(16).padStart(2,'0')).join('');
+}
+// piecewise gradient sampling, straight from the app (DiveScene GRAD_*)
+const GRAD_STOPS = [0, 0.2, 0.4, 0.62, 1];
+const GRAD_TOP = ['#57a6db', '#6db4dd', '#2c86a0', '#0a3648', '#040d16'];
+const GRAD_BOT = ['#dcebf0', '#d6eaf2', '#0e3a4e', '#051520', '#02080e'];
+function sampleG(cols, t) {
+  t = clamp(t, 0, 1);
+  for (let i = 1; i < GRAD_STOPS.length; i++) {
+    if (t <= GRAD_STOPS[i]) {
+      return mix(cols[i-1], cols[i], (t - GRAD_STOPS[i-1]) / (GRAD_STOPS[i] - GRAD_STOPS[i-1]));
+    }
+  }
+  return cols[cols.length - 1];
+}
+
+/* ============ the moving surface (the app's two-sine foam) ============ */
+const WL_REST = 0.62;
+let seaT = 2.4; // shared phase, advanced in the ticker: waves travel right to left
+function seaY(xPx) {
+  const fx = xPx / vw();
+  return 9 * Math.sin(fx * Math.PI * 2.2 + seaT) + 4.05 * Math.sin(fx * Math.PI * 1.1 - seaT * 0.7 + 2.4);
+}
+
+/* ============ the wordmark: every slide-10 layer, clips animated ============ */
+let letterEls = [], wmClipAbove = null, wmClipBelow = null, wmLines = [], wmGlints = [], wmLeft = 0, wmW = 0, wmWaterY = 0;
+function buildWordmark() {
+  const el = document.getElementById('wordmark');
+  const small = vw() < 820;
+  wmW = small ? Math.min(vw() * 0.92, 620) : Math.min(vw() * 0.52, 880);
+  wmLeft = small ? (vw() - wmW) / 2 : vw() - wmW - vw() * 0.05;
+  const weight = 500, gapEm = 0.02;
+  const c = document.createElement('canvas').getContext('2d');
+  const chars = 'SURF'.split('');
+  c.font = `${weight} 100px "Helvetica Neue"`;
+  const pw = chars.map(ch => c.measureText(ch).width);
+  const probe = pw.reduce((a,b)=>a+b,0) + 100 * gapEm * 3;
+  const fs = Math.min(310, (wmW * 0.97) / (probe / 100));
+  c.font = `${weight} ${fs}px "Helvetica Neue"`;
+  const ws = chars.map(ch => c.measureText(ch).width);
+  const gap = fs * gapEm;
+  const total = ws.reduce((a,b)=>a+b,0) + gap * 3;
+  let cursor = (wmW - total) / 2;
+  const glyphs = chars.map((ch,i)=>{ const g={ch,x:cursor}; cursor+=ws[i]+gap; return g; });
+
+  const padTop = fs * 0.34, baseline = padTop + fs * 0.78;
+  const waterY = baseline - fs * 0.36;
+  wmWaterY = waterY;
+  const h = baseline + fs * 0.55;
+  const t = (fill, dy=0) => `<g>${glyphs.map((g,i)=>
+    `<g class="wl wl-${i}"><text x="${g.x.toFixed(1)}" y="${(baseline+dy).toFixed(1)}" font-family="'Helvetica Neue',-apple-system,sans-serif" font-size="${fs.toFixed(1)}" font-weight="${weight}" fill="${fill}">${g.ch}</text></g>`).join('')}</g>`;
+
+  el.style.left = wmLeft + 'px';
+  el.style.width = wmW + 'px';
+  el.dataset.waterY = waterY;
+  el.innerHTML = `
+  <svg width="${wmW}" height="${h}" viewBox="0 0 ${wmW} ${h}" style="display:block; overflow:visible">
+    <defs>
+      <filter id="w-xd" x="-15%" y="-15%" width="130%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.007 0.028" numOctaves="1" seed="8" result="n"/>
+        <feComponentTransfer in="n" result="nx"><feFuncG type="linear" slope="0" intercept="0.5"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="nx" scale="15" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="w-xdS" x="-15%" y="-15%" width="130%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.008 0.026" numOctaves="1" seed="3" result="n"/>
+        <feComponentTransfer in="n" result="nx"><feFuncG type="linear" slope="0" intercept="0.5"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="nx" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="w-deep" x="-20%" y="-20%" width="140%" height="150%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.022" numOctaves="1" seed="5" result="n"/>
+        <feComponentTransfer in="n" result="nx"><feFuncG type="linear" slope="0" intercept="0.5"/></feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="nx" scale="22" xChannelSelector="R" yChannelSelector="G" result="d"/>
+        <feGaussianBlur in="d" stdDeviation="2.6"/>
+      </filter>
+      <filter id="w-cau" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="turbulence" baseFrequency="0.022 0.05" numOctaves="2" seed="4"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.86  0 0 0 0 0.93  0 0 0 7 -3.1"/>
+      </filter>
+      <linearGradient id="w-sub" x1="0" y1="${waterY}" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#7fe0ee"/><stop offset="1" stop-color="#1f6684"/>
+      </linearGradient>
+      <linearGradient id="w-top" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9edf6"/>
+      </linearGradient>
+      <linearGradient id="w-fadeL" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#2f8fa8" stop-opacity="0"/>
+        <stop offset="0.16" stop-color="#2f8fa8" stop-opacity="0.16"/>
+        <stop offset="0.84" stop-color="#2f8fa8" stop-opacity="0.16"/>
+        <stop offset="1" stop-color="#2f8fa8" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="w-disg" x1="0" y1="${waterY}" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#6e6e6e"/>
+      </linearGradient>
+      <mask id="w-dis"><rect x="0" y="-60" width="${wmW}" height="${h+120}" fill="url(#w-disg)"/></mask>
+      <linearGradient id="w-vfade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff"/>
+        <stop offset="${(waterY / h).toFixed(2)}" stop-color="#fff"/>
+        <stop offset="1" stop-color="#000"/>
+      </linearGradient>
+      <mask id="w-vmask"><rect x="0" y="0" width="${wmW}" height="${h}" fill="url(#w-vfade)"/></mask>
+      <linearGradient id="w-caug" x1="0" y1="${waterY}" x2="0" y2="${waterY + fs * 0.55}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
+      </linearGradient>
+      <mask id="w-caum"><rect x="0" y="0" width="${wmW}" height="${h}" fill="url(#w-caug)"/></mask>
+      <linearGradient id="w-reflg" x1="0" y1="${waterY}" x2="0" y2="${waterY + fs * 0.34}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/>
+      </linearGradient>
+      <mask id="w-reflm"><rect x="0" y="0" width="${wmW}" height="${h}" fill="url(#w-reflg)"/></mask>
+      <clipPath id="w-above"><path id="w-abovep" d=""/></clipPath>
+      <clipPath id="w-below"><path id="w-belowp" d=""/></clipPath>
+    </defs>
+    <g clip-path="url(#w-below)" mask="url(#w-vmask)"><rect x="0" y="0" width="${wmW}" height="${h}" fill="url(#w-fadeL)"/></g>
+    <g clip-path="url(#w-below)" mask="url(#w-caum)" opacity="0.14"><rect x="0" y="${(waterY-10).toFixed(0)}" width="${wmW}" height="${(fs*0.7).toFixed(0)}" filter="url(#w-cau)"/></g>
+    <g clip-path="url(#w-below)"><g class="undul"><g filter="url(#w-deep)" opacity="0.38" transform="translate(0 14)">${t('#1f6684')}</g></g></g>
+    <g clip-path="url(#w-below)" mask="url(#w-dis)"><g class="undul"><g filter="url(#w-xd)" opacity="0.95">${t('url(#w-sub)', 4)}</g></g></g>
+    <g clip-path="url(#w-below)" mask="url(#w-reflm)"><g transform="translate(0 ${(waterY * 1.45).toFixed(1)}) scale(1 -0.45)" filter="url(#w-xdS)" opacity="0.16">${t('#dff3fa')}</g></g>
+    <g clip-path="url(#w-above)" style="filter: drop-shadow(0 5px 14px rgba(6,34,48,0.25))">${t('url(#w-top)')}</g>
+  </svg>`;
+  letterEls = [0,1,2,3].map(i => Array.from(el.querySelectorAll('.wl-' + i)));
+  wmClipAbove = el.querySelector('#w-abovep');
+  wmClipBelow = el.querySelector('#w-belowp');
+  updateWmClips();
+}
+function updateWmClips() {
+  if (!wmClipAbove) return;
+  let d = `M 0 ${(wmWaterY + seaY(wmLeft)).toFixed(1)}`;
+  for (let x = 10; x <= wmW; x += 10) d += ` L ${x} ${(wmWaterY + seaY(wmLeft + x)).toFixed(1)}`;
+  wmClipAbove.setAttribute('d', d + ` L ${wmW} -200 L 0 -200 Z`);
+  wmClipBelow.setAttribute('d', d + ` L ${wmW} 4000 L 0 4000 Z`);
+}
+
+/* ============ foam: halo + crisp line + glints, redrawn each frame ============ */
+let foamHalo = null, foamCrisp = null, foamEcho = null, glintEls = [];
+function buildFoam() {
+  const f = document.getElementById('foam');
+  const W = vw();
+  f.setAttribute('viewBox', `0 0 ${W} 72`);
+  f.setAttribute('width', W); f.setAttribute('height', 72);
+  let glints = '';
+  for (let i = 0; i < 9; i++) {
+    glints += `<ellipse class="glint" rx="${5 + (i%3)*3}" ry="1.4" fill="#eaf4fb" opacity="${(0.3 + (i%2)*0.25).toFixed(2)}"/>`;
+  }
+  f.innerHTML = `
+    <defs><filter id="f-glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <path id="f-halo" fill="none" stroke="#bfe8f2" stroke-opacity="0.35" stroke-width="13" stroke-linecap="round" filter="url(#f-glow)"/>
+    <path id="f-crisp" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="4" stroke-linecap="round"/>
+    <path id="f-echo" fill="none" stroke="#5ad1e6" stroke-opacity="0.18" stroke-width="1.6"/>
+    ${glints}`;
+  foamHalo = f.querySelector('#f-halo'); foamCrisp = f.querySelector('#f-crisp'); foamEcho = f.querySelector('#f-echo');
+  glintEls = Array.from(f.querySelectorAll('.glint'));
+  updateFoam();
+}
+function updateFoam() {
+  if (!foamHalo) return;
+  const W = vw();
+  let d = `M 0 ${(34 + seaY(0)).toFixed(1)}`;
+  for (let x = 12; x <= W; x += 12) d += ` L ${x} ${(34 + seaY(x)).toFixed(1)}`;
+  foamHalo.setAttribute('d', d);
+  foamCrisp.setAttribute('d', d);
+  let e = `M 0 ${(41 + seaY(0)).toFixed(1)}`;
+  for (let x = 12; x <= W; x += 12) e += ` L ${x} ${(41 + seaY(x)).toFixed(1)}`;
+  foamEcho.setAttribute('d', e);
+  glintEls.forEach((g, i) => {
+    const gx = W * (0.06 + i * 0.11);
+    g.setAttribute('cx', gx.toFixed(0));
+    g.setAttribute('cy', (33 + seaY(gx)).toFixed(1));
+  });
+}
+
+/* ============ sky: sun, beams (the app's RAYS), gulls ============ */
+function buildSky() {
+  const sun = document.getElementById('sun');
+  const small = vw() < 820;
+  const sd = Math.min(vw(), 1600) * (small ? 0.24 : 0.1) + 60;
+  const sunX = vw() * (small ? 0.74 : 0.86), sunY = vh() * (small ? 0.075 : 0.1);
+  sun.style.width = sun.style.height = sd + 'px';
+  sun.style.left = (sunX - sd/2) + 'px';
+  sun.style.top = (sunY - sd/2) + 'px';
+
+  document.querySelectorAll('.gull').forEach(g => g.remove());
+  [{y:0.14,s:24,d:95,dl:-30,o:0.34},{y:0.2,s:16,d:120,dl:-70,o:0.26},{y:0.09,s:19,d:80,dl:-55,o:0.3}].forEach(g => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    el.classList.add('gull');
+    el.setAttribute('width', g.s*2); el.setAttribute('height', g.s);
+    el.setAttribute('viewBox', `0 0 ${g.s*2} ${g.s}`);
+    el.style.top = (vh()*g.y)+'px'; el.style.left='0';
+    el.style.opacity = g.o;
+    el.style.animationDuration = g.d+'s'; el.style.animationDelay = g.dl+'s';
+    el.innerHTML = `<path d="M 2 ${g.s*0.8} Q ${g.s*0.55} ${g.s*0.15} ${g.s} ${g.s*0.72} Q ${g.s*1.45} ${g.s*0.15} ${g.s*2-2} ${g.s*0.8}" fill="none" stroke="#28576f" stroke-width="${(g.s*0.13).toFixed(1)}" stroke-linecap="round"/>`;
+    document.getElementById('skyfx').appendChild(el);
+  });
+}
+
+/* ============ underwater sun shafts: clipped below the moving waterline ==== */
+function raysSVG(W, H, sunX, seed, scale, blur) {
+  const RAYS = [
+    { spread: -1.3,  w: 30, o: 0.34 }, { spread: -0.9, w: 20, o: 0.24 },
+    { spread: -0.5,  w: 36, o: 0.38 }, { spread: -0.18, w: 16, o: 0.20 },
+    { spread: 0.14,  w: 42, o: 0.40 }, { spread: 0.48,  w: 24, o: 0.28 },
+    { spread: 0.85,  w: 30, o: 0.24 },
+  ];
+  const shafts = RAYS.map(b => {
+    const tx = sunX + b.spread * W * 0.02, bx = sunX + b.spread * W * 0.95;
+    return `<polygon points='${(tx - b.w*0.12).toFixed(0)},-180 ${(tx + b.w*0.12).toFixed(0)},-180 ${(bx + b.w*1.7).toFixed(0)},${H+90} ${(bx - b.w*1.7).toFixed(0)},${H+90}' fill='url(%23bg)' opacity='${b.o}'/>`;
+  }).join('');
+  return `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}'>`
+    + `<defs><linearGradient id='bg' x1='0' y1='0' x2='0' y2='1'>`
+    + `<stop offset='0' stop-color='%23eaf7ff' stop-opacity='0.62'/>`
+    + `<stop offset='0.55' stop-color='%23cfeeff' stop-opacity='0.34'/>`
+    + `<stop offset='1' stop-color='%23bfe8f2' stop-opacity='0'/></linearGradient>`
+    + `<filter id='fx' x='-35%' y='-20%' width='170%' height='150%' color-interpolation-filters='sRGB'>`
+    + `<feTurbulence type='fractalNoise' baseFrequency='0.0045 0.018' numOctaves='2' seed='${seed}' result='n'/>`
+    + `<feDisplacementMap in='SourceGraphic' in2='n' scale='${scale}' xChannelSelector='R' yChannelSelector='G' result='d'/>`
+    + `<feGaussianBlur in='d' stdDeviation='${blur}'/></filter></defs>`
+    + `<g filter='url(%23fx)'>${shafts}</g></svg>`;
+}
+function buildRays() {
+  const W = vw(), H = vh(), small = W < 820;
+  const sunX = W * (small ? 0.74 : 0.86);
+  const enc = s => `url("data:image/svg+xml,${s.replace(/#/g, '%23').replace(/"/g, "'")}")`;
+  document.getElementById('raysA').style.backgroundImage = enc(raysSVG(W, H, sunX, 4, 78, 13));
+  document.getElementById('raysB').style.backgroundImage = enc(raysSVG(W, H, sunX, 11, 96, 19));
+}
+function updateRaysClip() {
+  if (!raysClipP) return;
+  const W = vw(), H = vh();
+  if (wlPxCur < -20) {
+    raysClipP.setAttribute('d', `M 0 -40 L ${W} -40 L ${W} ${H+40} L 0 ${H+40} Z`);
+    return;
+  }
+  let d = `M 0 ${(wlPxCur + seaY(0)).toFixed(1)}`;
+  for (let x = 16; x <= W; x += 16) d += ` L ${x} ${(wlPxCur + seaY(x)).toFixed(1)}`;
+  raysClipP.setAttribute('d', d + ` L ${W} ${H+40} L 0 ${H+40} Z`);
+}
+
+/* ============ the sea: every creature from DiveScene, verbatim configs ==== */
+const FISH = [
+  { y: 0.5, size: 24, color: '#ffb15a', speed: 0.03, dir: 1, phase: 0, appear: [0.18, 0.26, 0.4, 0.5] },
+  { y: 0.58, size: 17, color: '#ffd27a', speed: 0.045, dir: -1, phase: 120, appear: [0.22, 0.3, 0.46, 0.56] },
+  { y: 0.44, size: 14, color: '#7fe3f0', speed: 0.06, dir: 1, phase: 300, appear: [0.26, 0.36, 0.52, 0.62] },
+  { y: 0.62, size: 12, color: '#9fe8b0', speed: 0.07, dir: -1, phase: 900, appear: [0.3, 0.4, 0.56, 0.66] },
+  { y: 0.52, size: 20, color: '#5aa0b8', speed: 0.028, dir: 1, phase: 220, appear: [0.38, 0.5, 0.66, 0.78] },
+  { y: 0.58, size: 30, color: '#3f6f86', speed: 0.022, dir: -1, phase: 80, appear: [0.55, 0.68, 0.9, 1] },
+  { y: 0.54, size: 20, color: '#2f5a72', speed: 0.035, dir: 1, phase: 500, appear: [0.6, 0.72, 0.92, 1] },
+  { y: 0.6, size: 16, color: '#456f88', speed: 0.05, dir: -1, phase: 640, appear: [0.64, 0.76, 0.94, 1] },
+];
+const DOLPHINS = [
+  { y: 0.42, size: 74, speed: 0.06, dir: 1, phase: 60, appear: [0.1, 0.16, 0.34, 0.44] },
+  { y: 0.52, size: 56, speed: 0.055, dir: 1, phase: 520, appear: [0.12, 0.2, 0.38, 0.48] },
+];
+const ABUBBLES = [
+  { x: 0.2, r: 3, speed: 0.03, wobble: 10, phase: 0 },
+  { x: 0.35, r: 2, speed: 0.045, wobble: 8, phase: 300 },
+  { x: 0.5, r: 4, speed: 0.025, wobble: 14, phase: 600 },
+  { x: 0.62, r: 2.5, speed: 0.05, wobble: 9, phase: 150 },
+  { x: 0.78, r: 3.5, speed: 0.035, wobble: 12, phase: 450 },
+  { x: 0.28, r: 2, speed: 0.055, wobble: 7, phase: 800 },
+  { x: 0.7, r: 3, speed: 0.03, wobble: 11, phase: 950 },
+  { x: 0.45, r: 2.5, speed: 0.042, wobble: 9, phase: 1100 },
+  { x: 0.86, r: 2, speed: 0.048, wobble: 8, phase: 260 },
+  { x: 0.15, r: 3, speed: 0.033, wobble: 13, phase: 720 },
+];
+const JELLIES = [
+  { x: 0.25, size: 46, color: 'rgba(184,150,232,0.5)', drift: 0.55, phase: 0, appear: [0.42, 0.55, 0.72, 0.85] },
+  { x: 0.72, size: 34, color: 'rgba(150,202,236,0.5)', drift: 0.66, phase: 2, appear: [0.5, 0.62, 0.8, 0.92] },
+  { x: 0.5, size: 56, color: 'rgba(202,160,224,0.42)', drift: 0.42, phase: 4, appear: [0.56, 0.68, 0.86, 0.97] },
+];
+const GLOWS = Array.from({ length: 16 }, (_, i) => ({
+  x: (i * 0.0417 + 0.05) % 1, y: (i * 0.137 + 0.08) % 1,
+  r: 1.2 + (i % 3) * 0.9, phase: i * 0.9, tw: 0.96 + (i % 4) * 0.5,
+}));
+const SHOAL_OFFSETS = [
+  {ox:0,oy:0},{ox:16,oy:-8},{ox:30,oy:4},{ox:44,oy:-6},{ox:12,oy:12},{ox:28,oy:-14},{ox:50,oy:8},
+  {ox:60,oy:-4},{ox:8,oy:-18},{ox:40,oy:16},{ox:56,oy:-16},{ox:20,oy:20},{ox:68,oy:6},{ox:36,oy:-2},
+];
+const SHOALS = [
+  { y: 0.48, size: 10, color: 'rgba(178,226,240,0.9)', speed: 0.022, dir: 1, phase: 0, appear: [0.4, 0.52, 0.68, 0.8] },
+  { y: 0.62, size: 8, color: 'rgba(150,210,228,0.8)', speed: 0.03, dir: -1, phase: 400, appear: [0.46, 0.58, 0.74, 0.86] },
+];
+const BAITBALL = { x: 0.5, y: 0.5, r: 62, n: 16, size: 7, phase: 0, appear: [0.32, 0.44, 0.6, 0.7] };
+const WHALE = { y: 0.52, size: 0.42, color: 'rgba(24,58,78,0.72)', speed: 0.006, phase: 120, appear: [0.72, 0.82, 0.94, 1] };
+const PAR = 420; // vh of parallax rise per depth unit
+
+let seaNodes = null;
+function fishMarkup(s, color) {
+  return `<ellipse cx="0" cy="0" rx="${s*0.5}" ry="${s*0.3}" fill="${color}"/>
+    <path d="M ${-s*0.42} 0 L ${-s*0.85} ${-s*0.34} L ${-s*0.64} 0 L ${-s*0.85} ${s*0.34} Z" fill="${color}"/>
+    <path d="M ${-s*0.05} ${-s*0.26} L ${s*0.14} ${-s*0.52} L ${s*0.26} ${-s*0.24} Z" fill="${color}"/>
+    <circle cx="${s*0.28}" cy="${-s*0.05}" r="1.6" fill="#0b1a22"/>`;
+}
+function dolphinMarkup(s) {
+  return `<path d="M ${s*0.56} ${-s*0.01} Q ${s*0.4} ${-s*0.14} ${s*0.12} ${-s*0.16} L ${s*0.02} ${-s*0.36} Q ${-s*0.08} ${-s*0.22} ${-s*0.16} ${-s*0.15} Q ${-s*0.38} ${-s*0.1} ${-s*0.5} ${-s*0.03} L ${-s*0.64} ${-s*0.18} Q ${-s*0.56} ${-s*0.01} ${-s*0.64} ${s*0.14} L ${-s*0.48} ${s*0.04} Q ${-s*0.2} ${s*0.15} ${s*0.1} ${s*0.15} Q ${s*0.38} ${s*0.12} ${s*0.56} ${-s*0.01} Z M ${s*0.16} ${s*0.06} Q ${s*0.05} ${s*0.3} ${-s*0.06} ${s*0.34} Q ${s*0.02} ${s*0.16} ${s*0.1} ${s*0.05} Z" fill="#7fb2d0"/>
+    <circle cx="${s*0.34}" cy="${-s*0.05}" r="1.8" fill="#0b1a22"/>`;
+}
+function buildSea() {
+  const sea = document.getElementById('sea');
+  sea.setAttribute('viewBox', `0 0 ${vw()} ${vh()}`);
+  sea.setAttribute('width', vw()); sea.setAttribute('height', vh());
+  let m = '';
+  FISH.forEach((f, i) => { m += `<g id="fish-${i}" opacity="0">${fishMarkup(f.size, f.color)}</g>`; });
+  DOLPHINS.forEach((d, i) => { m += `<g id="dol-${i}" opacity="0">${dolphinMarkup(d.size)}</g>`; });
+  ABUBBLES.forEach((b, i) => { m += `<circle id="abub-${i}" r="${b.r}" fill="none" stroke="rgba(190,230,242,0.55)" stroke-width="1.2" opacity="0"/>`; });
+  JELLIES.forEach((j, i) => {
+    const s = j.size;
+    m += `<g id="jelly-${i}" opacity="0">
+      <path id="jtent-${i}" fill="none" stroke="${j.color}" stroke-width="2" stroke-linecap="round" d=""/>
+      <path d="M ${-s*0.5} 0 Q ${-s*0.55} ${-s*0.8} 0 ${-s*0.8} Q ${s*0.55} ${-s*0.8} ${s*0.5} 0 Q ${s*0.33} ${s*0.1} ${s*0.16} 0 Q ${s*0.08} ${s*0.1} 0 0 Q ${-s*0.08} ${s*0.1} ${-s*0.16} 0 Q ${-s*0.33} ${s*0.1} ${-s*0.5} 0 Z" fill="${j.color}" style="filter: blur(3px)"/>
+    </g>`;
+  });
+  GLOWS.forEach((g, i) => { m += `<circle id="glow-${i}" r="${g.r}" fill="#9fe8de" opacity="0"/>`; });
+  SHOALS.forEach((s, i) => { m += `<path id="shoal-${i}" fill="${s.color}" opacity="0" d=""/>`; });
+  m += `<path id="bait" fill="rgba(196,226,238,0.9)" opacity="0" d=""/>`;
+  const ws = vw() * WHALE.size;
+  m += `<g id="whale" opacity="0"><path d="M ${ws*0.9} 0 Q ${ws*0.9} ${-ws*0.4} ${ws*0.2} ${-ws*0.4} Q ${-ws*0.6} ${-ws*0.34} ${-ws*0.95} ${-ws*0.12} L ${-ws*1.28} ${-ws*0.34} Q ${-ws*1.05} 0 ${-ws*1.28} ${ws*0.34} L ${-ws*0.95} ${ws*0.12} Q ${-ws*0.6} ${ws*0.38} ${ws*0.2} ${ws*0.44} Q ${ws*0.9} ${ws*0.46} ${ws*0.9} 0 Z" fill="${WHALE.color}"/></g>`;
+  sea.innerHTML = m;
+  seaNodes = {
+    fish: FISH.map((_, i) => document.getElementById('fish-' + i)),
+    dol: DOLPHINS.map((_, i) => document.getElementById('dol-' + i)),
+    abub: ABUBBLES.map((_, i) => document.getElementById('abub-' + i)),
+    jelly: JELLIES.map((_, i) => document.getElementById('jelly-' + i)),
+    jtent: JELLIES.map((_, i) => document.getElementById('jtent-' + i)),
+    glow: GLOWS.map((_, i) => document.getElementById('glow-' + i)),
+    shoal: SHOALS.map((_, i) => document.getElementById('shoal-' + i)),
+    bait: document.getElementById('bait'),
+    whale: document.getElementById('whale'),
+  };
+}
+let dn = 0; // normalized dive depth 0..1
+function tickSea(ts) {
+  if (!seaNodes) return;
+  const W = vw(), H = vh();
+  const rise = cfg => ((cfg.appear[1] + cfg.appear[2]) / 2 - dn) * PAR / 100 * H;
+  FISH.forEach((f, i) => {
+    const el = seaNodes.fish[i];
+    const o = band(dn, f.appear);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const span = W + f.size * 3;
+    const p = (ts * f.speed + f.phase) % span;
+    const x = f.dir > 0 ? p - f.size * 1.5 : W - p + f.size * 1.5;
+    const y = H * f.y + rise(f) + Math.sin(ts * 0.002 + f.phase) * 7;
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${f.dir} 1)`);
+  });
+  DOLPHINS.forEach((d, i) => {
+    const el = seaNodes.dol[i];
+    const o = band(dn, d.appear, [0, 0.95, 0.95, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const span = W + d.size * 4;
+    const p = (ts * d.speed + d.phase * 4) % span;
+    const x = p - d.size * 2;
+    const y = H * d.y + rise(d) + Math.sin(ts * 0.0016 + d.phase) * 16;
+    const pitch = Math.cos(ts * 0.0016 + d.phase) * 7;
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${pitch.toFixed(1)})`);
+  });
+  ABUBBLES.forEach((b, i) => {
+    const el = seaNodes.abub[i];
+    const o = band(dn, [0.06, 0.16, 0.96, 1], [0, 0.55, 0.55, 0.4]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const total = H + 60;
+    const y = H + 30 - ((ts * b.speed * 3 + b.phase + dn * PAR / 100 * H) % total);
+    const x = W * b.x + Math.sin(ts * 0.003 + b.phase) * b.wobble;
+    el.setAttribute('cx', x.toFixed(1)); el.setAttribute('cy', y.toFixed(1));
+  });
+  JELLIES.forEach((j, i) => {
+    const el = seaNodes.jelly[i];
+    const o = band(dn, j.appear, [0, 0.85, 0.85, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const s = j.size;
+    const pulse = 1 + Math.sin(ts * 0.002 + j.phase) * 0.12;
+    const x = W * j.x + Math.sin(ts * 0.001 * j.drift + j.phase) * 22;
+    const y = H * 0.5 + rise(j) + Math.sin(ts * 0.0012 + j.phase) * 14;
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(2 - pulse).toFixed(3)} ${pulse.toFixed(3)})`);
+    let td = '';
+    for (let k = -2; k <= 2; k++) {
+      const bx = k * s * 0.15;
+      td += `M ${bx} 0 Q ${(bx + Math.sin(ts*0.003 + k + j.phase) * 6).toFixed(1)} ${s*0.5} ${(bx + Math.sin(ts*0.002 + k) * 9).toFixed(1)} ${s*0.95} `;
+    }
+    seaNodes.jtent[i].setAttribute('d', td);
+  });
+  GLOWS.forEach((g, i) => {
+    const el = seaNodes.glow[i];
+    const dband = band(dn, [0.55, 0.68, 0.95, 1], [0, 1, 1, 0.3]);
+    const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ts * 0.001 * g.tw + g.phase));
+    el.setAttribute('opacity', (dband * tw * 0.8).toFixed(2));
+    if (dband <= 0.01) return;
+    el.setAttribute('cx', (W * g.x).toFixed(0));
+    el.setAttribute('cy', (H * g.y + (0.75 - dn) * PAR / 100 * H * 0.4).toFixed(0));
+  });
+  SHOALS.forEach((s, i) => {
+    const el = seaNodes.shoal[i];
+    const o = band(dn, s.appear, [0, 0.85, 0.85, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const span = W + 200;
+    const p = (ts * s.speed + s.phase) % span;
+    const x = s.dir > 0 ? p - 90 : W - p + 90;
+    const y = H * s.y + rise(s);
+    let d = '';
+    const sz = s.size;
+    for (let k = 0; k < SHOAL_OFFSETS.length; k++) {
+      const off = SHOAL_OFFSETS[k];
+      const cx = off.ox * s.dir, cy = off.oy + Math.sin(ts * 0.004 + k) * 3;
+      d += `M ${cx-sz*0.55*s.dir} ${cy-sz*0.32} a ${sz*0.55} ${sz*0.32} 0 1 0 ${0.01} 0 `;
+      d += `M ${cx - sz*0.45*s.dir} ${cy} L ${cx - sz*1.05*s.dir} ${cy - sz*0.5} L ${cx - sz*1.05*s.dir} ${cy + sz*0.5} Z `;
+    }
+    el.setAttribute('d', d);
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  });
+  {
+    const el = seaNodes.bait;
+    const dband = band(dn, BAITBALL.appear, [0, 0.9, 0.9, 0]);
+    const shimmer = 0.72 + 0.28 * Math.sin(ts * 0.0014);
+    el.setAttribute('opacity', (dband * shimmer).toFixed(2));
+    if (dband > 0.01) {
+      const s = BAITBALL.size;
+      let d = '';
+      for (let k = 0; k < BAITBALL.n; k++) {
+        const a = ts * 0.0011 + (k / BAITBALL.n) * Math.PI * 2 + Math.sin(ts * 0.0009 + k * 2.1) * 0.18;
+        const rx = BAITBALL.r * (1 + Math.sin(ts * 0.0007 + k) * 0.14);
+        const ry = BAITBALL.r * 0.58 * (1 + Math.cos(ts * 0.0008 + k * 1.7) * 0.14);
+        const cx = Math.cos(a) * rx, cy = Math.sin(a) * ry;
+        const tx = -Math.sin(a) * rx, ty = Math.cos(a) * ry;
+        const len = Math.hypot(tx, ty) || 1;
+        const dx = tx / len * s, dy = ty / len * s;
+        const px = -dy * 0.38, py = dx * 0.38;
+        d += `M ${(cx+dx).toFixed(1)} ${(cy+dy).toFixed(1)} L ${(cx+px).toFixed(1)} ${(cy+py).toFixed(1)} L ${(cx-dx*1.1).toFixed(1)} ${(cy-dy*1.1).toFixed(1)} L ${(cx-px).toFixed(1)} ${(cy-py).toFixed(1)} Z `;
+      }
+      el.setAttribute('d', d);
+      const x = W * BAITBALL.x + Math.sin(ts * 0.0003) * W * 0.16;
+      const y = H * BAITBALL.y + rise(BAITBALL) + Math.sin(ts * 0.0005) * 18;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    }
+  }
+  {
+    const el = seaNodes.whale;
+    const o = band(dn, WHALE.appear, [0, 0.7, 0.7, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o > 0.01) {
+      const ws = W * WHALE.size;
+      const span = W + ws * 3;
+      const p = (ts * WHALE.speed + WHALE.phase) % span;
+      const x = p - ws * 1.5;
+      const y = H * WHALE.y + rise(WHALE) + Math.sin(ts * 0.0004) * 10;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    }
+  }
+}
+
+/* ============ sand + reef: the ceremony, richer ============ */
+function buildSand() {
+  const s = document.getElementById('sand');
+  const W = 1200, H = Math.round(1200 * vh() / vw());
+  const my = Math.round(H * 0.2);
+  const dy = my - 150;
+  const mound = `M 0 ${172+dy} Q ${W*0.22} ${128+dy} ${W*0.45} ${158+dy} T ${W*0.78} ${148+dy} T ${W} ${162+dy} L ${W} ${H} L 0 ${H} Z`;
+  const bit = (x, inner, i) => `<g class="reefbit" style="transition-delay:${i*0.1}s"><g transform="translate(${x} 0)">${inner}</g></g>`;
+  let sparks = '';
+  for (let i = 0; i < 14; i++) {
+    sparks += `<circle class="spark" cx="${(80 + i * 84) % W}" cy="${60 + (i * 37) % 80 + dy}" r="${1.4 + (i % 3)}" fill="#9fe8de" style="animation-duration:${(2.4 + (i % 5) * 0.7).toFixed(1)}s; animation-delay:${(i * 0.4).toFixed(1)}s"/>`;
+  }
+  s.innerHTML = `
+  <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="sandg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#eac36e"/><stop offset="0.45" stop-color="#d8a852"/><stop offset="1" stop-color="#8f6a2c"/>
+      </linearGradient>
+      <radialGradient id="ctaGlow" cx="0.5" cy="0.42" r="0.5">
+        <stop offset="0" stop-color="#ffe4a0" stop-opacity="0.34"/><stop offset="1" stop-color="#ffe4a0" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    ${sparks}
+    <path d="${mound}" fill="url(#sandg)"/>
+    <rect x="0" y="${my}" width="${W}" height="${H-my}" fill="url(#ctaGlow)"/>
+    <g transform="translate(0 ${dy})">
+    ${bit(70, `<path d="M -14 152 Q -20 140 -10 132 Q 0 140 -2 152 Z" fill="#8b98a4"/><path d="M -8 132 L -8 108 M -18 116 L 2 116 M -8 104 a 7 7 0 1 0 0.01 0" stroke="#8b98a4" stroke-width="5" fill="none"/>`, 0)}
+    ${bit(165, `<path d="M 0 160 Q -14 112 4 76 M 12 160 Q 4 116 20 84 M -10 160 Q -24 124 -18 96" stroke="#3f9d6b" stroke-width="6" fill="none" stroke-linecap="round"/>`, 1)}
+    ${bit(300, `<path d="M 0 160 L 0 112 M 0 112 L -26 78 M 0 112 L 24 84 M 0 136 L -20 112 M 0 128 L 18 106" stroke="#e884a8" stroke-width="7" fill="none" stroke-linecap="round"/>`, 2)}
+    ${bit(420, `<path d="M -20 160 A 20 20 0 0 1 20 160 Z" fill="#e3d3b0"/><path d="M 0 160 L 0 142 M -10 160 L -6 144 M 10 160 L 6 144" stroke="#b3a284" stroke-width="3"/>`, 3)}
+    ${bit(530, `${[-0.4,-0.2,0,0.2,0.4].map(t=>`<path d="M ${t*54} 156 Q ${t*64} 112 ${t*72} 88" stroke="#e8a65a" stroke-width="5.5" fill="none" stroke-linecap="round"/>`).join('')}`, 4)}
+    ${bit(645, `<path d="${(()=>{let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5;const r=i%2?11:26;p+=`${i?'L':'M'} ${(Math.cos(a)*r).toFixed(1)} ${(136+Math.sin(a)*r).toFixed(1)} `;}return p+'Z';})()}" fill="#e8615a" opacity="0.92"/>`, 5)}
+    ${bit(760, `<path d="M 0 160 C -16 138 -14 118 2 106 C 16 96 18 82 8 74 C 0 68 -10 70 -12 80 M 8 74 a 6 6 0 1 1 6 8" stroke="#e8a65a" stroke-width="6" fill="none" stroke-linecap="round"/>`, 6)}
+    ${bit(870, `<ellipse cx="0" cy="128" rx="18" ry="12" fill="#ff8a4a"/><path d="M -6 118 L -6 138 M 6 119 L 6 137" stroke="#fff" stroke-width="4"/><path d="M -16 128 L -30 118 L -30 138 Z" fill="#ff8a4a"/><circle cx="10" cy="125" r="2" fill="#0b1a22"/>`, 7)}
+    ${bit(975, `<path d="M 0 160 Q -16 118 2 80 M 14 160 Q 6 122 24 92" stroke="#7fc8b9" stroke-width="5.5" fill="none" stroke-linecap="round"/>`, 8)}
+    ${bit(1065, `<path d="M -18 152 Q -18 118 0 112 Q 18 118 18 152 Z" fill="#b48ac9" opacity="0.9"/>${[-12,-4,4,12].map(x=>`<path d="M ${x} 150 Q ${x + (x<0?-7:7)} 162 ${x + (x<0?-3:3)} 172" stroke="#b48ac9" stroke-width="4.5" fill="none" stroke-linecap="round"/>`).join('')}<circle cx="-6" cy="128" r="2.6" fill="#2a1a35"/><circle cx="6" cy="128" r="2.6" fill="#2a1a35"/>`, 9)}
+    ${bit(1150, `<ellipse cx="0" cy="150" rx="19" ry="12" fill="#c9503b"/>
+      <path d="M -15 148 q -14 -8 -20 2 M 15 148 q 14 -8 20 2 M -12 158 l -12 8 M 12 158 l 12 8 M -6 160 l -9 10 M 6 160 l 9 10" stroke="#c9503b" stroke-width="3.5" fill="none"/>
+      <circle cx="-5" cy="139" r="2.8" fill="#f7ecd7"/><circle cx="5" cy="139" r="2.8" fill="#f7ecd7"/>`, 10)}
+    </g>
+  </svg>`;
+}
+
+/* ============ depth gauge ============ */
+function buildGauge() {
+  const g = document.getElementById('gauge');
+  let rows = '';
+  for (let m2 = 0; m2 <= 40; m2 += 10) {
+    const y = 14 + m2/40 * 340;
+    rows += `<line x1="30" y1="${y}" x2="40" y2="${y}" stroke="#7d97a8" stroke-width="1.4" opacity="0.7"/>
+      <text x="24" y="${y+4}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#7d97a8" opacity="0.85">${m2 === 0 ? '0m' : '-' + m2}</text>`;
+  }
+  g.innerHTML = `<line x1="35" y1="14" x2="35" y2="354" stroke="#7d97a8" stroke-width="1.4" opacity="0.5"/>${rows}
+    <circle id="gdot" cx="35" cy="14" r="4.5" fill="#5ad1e6"/>
+    <circle id="gdot2" cx="35" cy="14" r="9" fill="none" stroke="#5ad1e6" stroke-opacity="0.4" stroke-width="1.4"/>`;
+}
+
+/* ============ audio (mirrors src/lib/sound.ts) ============ */
+const A = { ready:false, on:false, surface:null, deep:null, music:null, bubbles:[], timer:null };
+function audioInit() {
+  if (A.ready) return;
+  const mk = (src, loop, vol) => { const a = new Audio('assets/audio/' + src); a.loop = loop; a.volume = vol; return a; };
+  A.surface = mk('ocean-surface.m4a', true, 0.16);
+  A.deep = mk('ocean-deep.m4a', true, 0);
+  A.music = mk('home-music.m4a', true, 0.3);
+  for (let i = 1; i <= 6; i++) A.bubbles.push(mk(`bubble-${i}.m4a`, false, 0.2));
+  A.ready = true;
+}
+function bubbleLoop() {
+  if (A.timer) clearTimeout(A.timer);
+  const gap = 2600 + Math.random() * 6200;
+  A.timer = setTimeout(() => {
+    if (A.on && dn > 0.1) {
+      const p = A.bubbles[Math.floor(Math.random() * A.bubbles.length)];
+      p.volume = 0.12 + Math.random() * 0.22;
+      p.currentTime = 0; p.play().catch(()=>{});
+    }
+    if (A.on) bubbleLoop();
+  }, gap);
+}
+const tgl = document.getElementById('soundToggle');
+tgl.addEventListener('click', () => {
+  audioInit();
+  A.on = !A.on;
+  tgl.classList.toggle('on', A.on);
+  tgl.setAttribute('aria-pressed', String(A.on));
+  if (A.on) {
+    A.surface.play().catch(()=>{}); A.deep.play().catch(()=>{}); A.music.play().catch(()=>{});
+    bubbleLoop();
+  } else {
+    [A.surface, A.deep, A.music].forEach(a => a && a.pause());
+    if (A.timer) clearTimeout(A.timer);
+  }
+  try { localStorage.setItem('surf-sound', A.on ? '1' : '0'); } catch(e) {}
+});
+
+/* ============ scroll orchestration ============ */
+const bg = document.getElementById('bg');
+const wm = document.getElementById('wordmark');
+const foam = document.getElementById('foam');
+const skyfx = document.getElementById('skyfx');
+const sand = document.getElementById('sand');
+const hint = document.getElementById('hint');
+const gauge = document.getElementById('gauge');
+
+let d = 0; // scroll depth in vh
+let wlPxCur = 0.62 * 800;
+function render() {
+  dn = clamp((d - 40) / 800, 0, 1);
+  const sweepP = smooth(clamp((d - 40) / 130, 0, 1));
+  const wlTop = lerp(WL_REST * 100, -55, sweepP);
+
+  const topC = sampleG(GRAD_TOP, dn * 0.92 + 0.06);
+  const botC = sampleG(GRAD_BOT, clamp(dn * 0.92 + 0.2, 0, 1));
+  // one continuous formula: the sky stops collapse to 0% as the water rises,
+  // so there is no branch switch (and no colour jump) as the line leaves the top.
+  const wl = clamp(wlTop, -20, 100);
+  const skyMix = smooth(clamp(dn * 3, 0, 1));
+  const sky0 = mix('#4f9bc6', '#0a3648', skyMix), sky1 = mix('#8dc3e0', '#0e3a4e', skyMix);
+  const wTop = mix('#40a2bc', topC, smooth(clamp(dn * 2, 0, 1)));
+  const wBot = mix('#0c3346', botC, smooth(clamp(dn * 1.6, 0, 1)));
+  bg.style.background = `linear-gradient(180deg, ${sky0} 0%, ${sky1} ${Math.max(0, wl - 0.4).toFixed(2)}%, ${wTop} ${Math.max(0, wl).toFixed(2)}%, ${wBot} 100%)`;
+
+  const wlPx = wlTop / 100 * vh();
+  wlPxCur = wlPx;
+  foam.style.top = (wlPx - 34) + 'px';
+  const wy = parseFloat(wm.dataset.waterY || '0');
+  wm.style.top = (wlPx - wy) + 'px';
+
+  // the water rises fast; the sun lingers, then fades as the line overtakes it
+  skyfx.style.transform = `translateY(${(-sweepP * 14).toFixed(2)}vh)`;
+  skyfx.style.opacity = String(clamp((wlTop - 2) / 16, 0, 1));
+  const rw = document.getElementById('raysWrap');
+  rw.style.opacity = String(band(dn, [0.1, 0.18, 0.4, 0.62], [0, 1, 1, 0]));
+  rw.style.transform = `translateY(${(-d * 0.04).toFixed(1)}px) rotate(${(dn * 3.5).toFixed(2)}deg)`;
+
+  const st = smooth(clamp((d - 790) / 95, 0, 1));
+  sand.style.transform = `translateY(${(1 - st) * 102}%)`;
+  if (st > 0.5) sand.querySelectorAll('.reefbit').forEach(b => b.classList.add('in'));
+
+  hint.style.opacity = String(1 - clamp((d - 14) / 26, 0, 1));
+  gauge.classList.toggle('vis', d > 42);
+  document.body.classList.toggle('deep', d > 120);
+  const gd = clamp((d - 40) / 850, 0, 1);
+  const gy = 14 + gd * 340;
+  const dot = document.getElementById('gdot'), dot2 = document.getElementById('gdot2');
+  if (dot) { dot.setAttribute('cy', gy); dot2.setAttribute('cy', gy); }
+
+  if (A.on && A.ready) {
+    const t = clamp(dn * 2.2, 0, 1);
+    A.surface.volume = 0.16 * (1 - t);
+    A.deep.volume = 0.32 * t;
+    const mv = 0.3 * clamp(1 - t * 2.6, 0, 1);
+    A.music.volume = mv;
+    if (mv <= 0.005 && !A.music.paused) A.music.pause();
+    else if (mv > 0.005 && A.music.paused) A.music.play().catch(()=>{});
+  }
+}
+
+/* main ticker: surface motion (30fps), letters bob, creatures */
+let last = 0, lastSurf = 0;
+function tick(now) {
+  if (!reduced) {
+    seaT += Math.min(50, now - (last || now)) * 0.00085; // waves travel right to left
+    if (now - lastSurf > 33) {
+      lastSurf = now;
+      if (d < 200) { updateFoam(); updateWmClips(); }
+      if (letterEls.length && d < 200) {
+        const tt = now / 1000;
+        for (let i = 0; i < 4; i++) {
+          const dy = Math.sin(tt * 0.85 + 1.2 + i * 0.85) * 7;
+          const tr = `translate(0 ${dy.toFixed(1)})`;
+          letterEls[i].forEach(g => g.setAttribute('transform', tr));
+        }
+      }
+      tickSea(now);
+    }
+    last = now;
+  }
+  requestAnimationFrame(tick);
+}
+
+/* extra ambient bubbles (DOM spawner on top of the app's columns) */
+let bubTimer = null;
+function spawnBub() {
+  if (dn > 0.08 && d < 800 && !reduced) {
+    const host = document.getElementById('bubbles');
+    if (host.childElementCount < 26) {
+      const b = document.createElement('div');
+      b.className = 'bub';
+      const s = 3 + Math.random() * 7;
+      b.style.width = b.style.height = s + 'px';
+      b.style.left = (Math.random() * 100) + 'vw';
+      b.style.animationDuration = (8 + Math.random() * 8) + 's';
+      b.addEventListener('animationend', () => b.remove());
+      host.appendChild(b);
+    }
+  }
+  bubTimer = setTimeout(spawnBub, 300 + Math.random() * 500);
+}
+
+/* science curve draws with scroll */
+const curve = document.getElementById('curve');
+const curveLen = curve.getTotalLength();
+curve.style.strokeDasharray = curveLen;
+curve.style.strokeDashoffset = curveLen;
+const shrinkP = document.getElementById('shrink');
+const shrinkLen = shrinkP.getTotalLength();
+shrinkP.style.strokeDasharray = shrinkLen;
+shrinkP.style.strokeDashoffset = shrinkLen;
+const science = document.getElementById('science');
+const whyS = document.getElementById('why');
+function drawCurve() {
+  let r = science.getBoundingClientRect();
+  let p = clamp(1 - (r.top + r.height * 0.25) / vh(), 0, 1);
+  curve.style.strokeDashoffset = String(curveLen * (1 - p));
+  document.getElementById('curvePk').setAttribute('opacity', p > 0.45 ? '1' : '0');
+  document.getElementById('curveFill').setAttribute('opacity', String(p * 0.9));
+  r = whyS.getBoundingClientRect();
+  p = clamp(1 - (r.top + r.height * 0.25) / vh(), 0, 1);
+  shrinkP.style.strokeDashoffset = String(shrinkLen * (1 - p));
+}
+
+/* reveals */
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) e.target.classList.add('in');
+}), { threshold: 0.3 });
+document.querySelectorAll('.card, .card2').forEach(el => io.observe(el));
+
+/* wire up */
+function rebuild() { buildWordmark(); buildFoam(); buildSky(); buildRays(); buildSea(); buildSand(); render(); }
+buildGauge(); rebuild();
+let rT = null;
+addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(rebuild, 180); });
+addEventListener('scroll', () => { d = scrollY / vh() * 100; render(); drawCurve(); }, { passive: true });
+requestAnimationFrame(tick);
+spawnBub();
+setTimeout(() => document.getElementById('wordmark').classList.add('in'), 700);
+render(); drawCurve();
+
+/* debug: ?fix=N freezes the page at depth N (vh) without scrolling */
+const fix = new URLSearchParams(location.search).get('fix');
+if (fix) {
+  const N = parseFloat(fix);
+  requestAnimationFrame(() => {
+    d = N;
+    const wme = document.getElementById('wordmark');
+    wme.style.transition = 'none'; wme.classList.add('in');
+    document.querySelector('main').style.transform = `translateY(${-N}vh)`;
+    document.querySelectorAll('.card, .card2').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.top < vh() * 0.92 && r.bottom > 0) el.classList.add('in');
+    });
+    document.querySelectorAll('.reefbit').forEach(b => { b.style.transition = 'none'; if (N > 800) b.style.transform = 'scale(1)'; });
+    render(); tickSea(performance.now() + N * 40); drawCurve();
+    const r = science.getBoundingClientRect();
+    const p = clamp(1 - (r.top + r.height * 0.25) / vh(), 0, 1);
+    curve.style.strokeDashoffset = String(curveLen * (1 - p));
+    const r2 = whyS.getBoundingClientRect();
+    const p2 = clamp(1 - (r2.top + r2.height * 0.25) / vh(), 0, 1);
+    shrinkP.style.strokeDashoffset = String(shrinkLen * (1 - p2));
+  });
+}
+</script>
+</body>
+</html>

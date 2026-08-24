@@ -15,9 +15,11 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { ArrowRight, X } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { REEF_CAP, SURFACE_DEPTH } from './DiveScene';
 import { IntensityScale } from './IntensityScale';
+import { CloseOrb } from './CloseOrb';
+import { LungBar } from './LungBar';
 import { useWaveStore, type Outcome } from '../store/useWaveStore';
 import { ocean, URGE_TYPES, type UrgeType } from '../theme/ocean';
 
@@ -38,14 +40,11 @@ const RIDE_SECONDS = 90;
 // reflection sits on sand from the first frame (dark ink, immediately readable).
 const END_DEPTH = 1;
 // Breath-driven descent, like a diver's buoyancy: you float up a little on the
-// inhale and sink on the exhale. The longer exhale wins, so every cycle nets
-// downward and ~9 breaths carry you from the surface to the seabed. No numeric
-// timer: the descent itself is the clock.
-const BREATH_CYCLES = 9;
-const NET_PER_CYCLE = (END_DEPTH - SURFACE_DEPTH) / BREATH_CYCLES;
+// inhale and sink on the exhale, so every cycle nets downward. The pace is the
+// user's own (Settings); the net-per-cycle is derived from it so the breaths
+// always carry you from the surface to the seabed in exactly the ride time.
+// No numeric timer: the descent itself is the clock.
 const LIFT = 0.01;
-// Inner height (px) of the lung pacer bar; the fill is this * breath fraction.
-const LUNG_FILL_H = 166;
 
 const MICRO_TEXTS = [
   'Where do you feel it in your body?',
@@ -80,6 +79,14 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
   const { width: winW } = useWindowDimensions();
   const addEntry = useWaveStore((s) => s.addEntry);
   const waveNo = useWaveStore((s) => s.entries.length) + 1;
+  // The user's own breathing pace (Settings), frozen for the whole ride. The
+  // descent step adapts so any pace still lands on the seabed at ride's end.
+  const inMs = useRef(useWaveStore.getState().breathInSec * 1000);
+  const outMs = useRef(useWaveStore.getState().breathOutSec * 1000);
+  const netPerCycle = useRef(
+    (END_DEPTH - SURFACE_DEPTH) /
+      Math.max(1, (RIDE_SECONDS * 1000) / (inMs.current + outMs.current)),
+  );
 
   const [phase, setPhase] = useState<Phase>('diving');
   const [before, setBefore] = useState<number | null>(null);
@@ -100,10 +107,6 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
   // The pacer bar fills as you inhale (fraction 1 = full lungs) and drains as you
   // exhale (0.15). The rising fill is the breath cue, clearer than words.
   const breathFill = useSharedValue(0.15);
-  const fillStyle = useAnimatedStyle(() => ({
-    height: breathFill.value * LUNG_FILL_H,
-    opacity: 0.8 + breathFill.value * 0.2,
-  }));
 
   const clearTimers = useCallback(() => {
     if (tick.current) clearInterval(tick.current);
@@ -121,23 +124,23 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
         // Still water on the inhale: no filaments while you float back up.
         breathAmp.value = 0;
-        breathFill.value = withTiming(1, { duration: 4000, easing: Easing.inOut(Easing.sin) });
+        breathFill.value = withTiming(1, { duration: inMs.current, easing: Easing.inOut(Easing.sin) });
         depth.value = withTiming(Math.max(0, baseD.current - LIFT), {
-          duration: 4000,
+          duration: inMs.current,
           easing: Easing.inOut(Easing.sin),
         });
-        breathTimer.current = setTimeout(() => runBreath('out'), 4000);
+        breathTimer.current = setTimeout(() => runBreath('out'), inMs.current);
       } else {
         // Sinking: the water glides up past you, filaments with it.
         breathDir.value = 1;
         breathAmp.value = 1;
         breathT.value = 0;
-        breathT.value = withTiming(1, { duration: 6000, easing: Easing.linear });
-        breathFill.value = withTiming(0.15, { duration: 6000, easing: Easing.inOut(Easing.sin) });
-        const target = Math.min(END_DEPTH, baseD.current + NET_PER_CYCLE);
-        depth.value = withTiming(target, { duration: 6000, easing: Easing.inOut(Easing.sin) });
+        breathT.value = withTiming(1, { duration: outMs.current, easing: Easing.linear });
+        breathFill.value = withTiming(0.15, { duration: outMs.current, easing: Easing.inOut(Easing.sin) });
+        const target = Math.min(END_DEPTH, baseD.current + netPerCycle.current);
+        depth.value = withTiming(target, { duration: outMs.current, easing: Easing.inOut(Easing.sin) });
         baseD.current = target;
-        breathTimer.current = setTimeout(() => runBreath('in'), 6000);
+        breathTimer.current = setTimeout(() => runBreath('in'), outMs.current);
       }
     },
     [depth, breathT, breathDir, breathAmp, breathFill],
@@ -241,14 +244,10 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
       >
         {phase === 'diving' && (
           <Animated.View style={styles.fill} exiting={FadeOut.duration(500)}>
-            <Pressable onPress={onDone} hitSlop={16} style={styles.closeBtn}>
-              <X color={ocean.text} size={22} strokeWidth={2.2} />
-            </Pressable>
+            <CloseOrb onPress={onDone} style={styles.closeBtn} />
             <View style={styles.spacer} />
             <View style={styles.breathBlock}>
-              <View style={styles.lung}>
-                <Animated.View style={[styles.lungFill, fillStyle]} />
-              </View>
+              <LungBar fill={breathFill} />
               <Text style={[styles.breathLabel, styles.shadow]}>
                 {breath === 'in' ? 'Breathe in' : 'Breathe out'}
               </Text>
@@ -378,7 +377,7 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
             <Text style={[styles.h1, { color: SAND_INK }]}>Did you ride{'\n'}it out?</Text>
             <View style={styles.spacer} />
             <Pressable onPress={() => commit('surfed')} style={styles.cta}>
-              <Text style={styles.ctaText}>I surfed it &#127754;</Text>
+              <Text style={styles.ctaText}>I surfed it</Text>
             </Pressable>
             <Pressable onPress={() => commit('wiped')} hitSlop={10}>
               <Text style={[styles.subtle, { color: SAND_DIM }]}>I gave in this time · no shame</Text>
@@ -483,7 +482,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   spacer: { flex: 1 },
   shadow: { textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 1 } },
-  closeBtn: { alignSelf: 'flex-end', opacity: 0.45 },
+  closeBtn: { alignSelf: 'flex-end', opacity: 0.75 },
   kicker: {
     color: ocean.crest,
     fontSize: 15,
@@ -529,21 +528,6 @@ const styles = StyleSheet.create({
     color: SAND_INK,
   },
   breathBlock: { alignItems: 'center', gap: 20 },
-  lung: {
-    width: 52,
-    height: 182,
-    borderRadius: 26,
-    borderWidth: 2,
-    borderColor: ocean.crest,
-    padding: 6,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  lungFill: {
-    width: '100%',
-    borderRadius: 20,
-    backgroundColor: ocean.crest,
-  },
   breathLabel: { color: ocean.crest, fontSize: 16, fontWeight: '600', letterSpacing: 0.5 },
   micro: {
     color: ocean.textDim,

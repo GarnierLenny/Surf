@@ -16,6 +16,8 @@ export interface WaveEntry {
   intensityAfter: number;
   outcome: Outcome;
   secondsRode: number;
+  // Optional afterthought, written from the journal's entry detail.
+  note?: string;
 }
 
 // A message the user leaves for the moment an urge peaks. `calm` notes are
@@ -36,6 +38,12 @@ interface WaveState {
   // (set from the RevenueCat entitlement once purchases are wired).
   activeThemeId: string;
   isSupporter: boolean;
+  // Ocean ambience on/off. On by default; always follows the mute switch too.
+  soundEnabled: boolean;
+  // Breathing pace for the ride, in seconds. Free for everyone: pacing the
+  // breath is part of the help, never a paid extra.
+  breathInSec: number;
+  breathOutSec: number;
   // Onboarding answers (all optional to fill; onboarding is skippable).
   selectedUrges: UrgeType[];
   reasons: string[];
@@ -45,10 +53,13 @@ interface WaveState {
   _hasHydrated: boolean;
 
   addEntry: (e: Omit<WaveEntry, 'id' | 'timestamp'>) => WaveEntry;
+  setEntryNote: (id: string, note: string) => void;
   setLastUrge: (u: UrgeType) => void;
   setOnboarded: (v: boolean) => void;
   setActiveTheme: (id: string) => void;
   setSupporter: (v: boolean) => void;
+  setSoundEnabled: (v: boolean) => void;
+  setBreathPace: (inSec: number, outSec: number) => void;
   toggleUrge: (u: UrgeType) => void;
   toggleReason: (r: string) => void;
   setWhyText: (t: string) => void;
@@ -72,6 +83,9 @@ export const useWaveStore = create<WaveState>()(
       hasOnboarded: false,
       activeThemeId: 'night-sea',
       isSupporter: false,
+      soundEnabled: true,
+      breathInSec: 4,
+      breathOutSec: 6,
       selectedUrges: [],
       reasons: [],
       whyText: '',
@@ -88,10 +102,18 @@ export const useWaveStore = create<WaveState>()(
         set((s) => ({ entries: [entry, ...s.entries], lastUrge: e.urgeType }));
         return entry;
       },
+      setEntryNote: (id, note) =>
+        set((s) => ({
+          entries: s.entries.map((e) =>
+            e.id === id ? { ...e, note: note.trim() || undefined } : e,
+          ),
+        })),
       setLastUrge: (u) => set({ lastUrge: u }),
       setOnboarded: (v) => set({ hasOnboarded: v }),
       setActiveTheme: (id) => set({ activeThemeId: id }),
       setSupporter: (v) => set({ isSupporter: v }),
+      setSoundEnabled: (v) => set({ soundEnabled: v }),
+      setBreathPace: (inSec, outSec) => set({ breathInSec: inSec, breathOutSec: outSec }),
       toggleUrge: (u) =>
         set((s) => ({
           selectedUrges: s.selectedUrges.includes(u)
@@ -168,6 +190,9 @@ export const useWaveStore = create<WaveState>()(
         hasOnboarded: s.hasOnboarded,
         activeThemeId: s.activeThemeId,
         isSupporter: s.isSupporter,
+        soundEnabled: s.soundEnabled,
+        breathInSec: s.breathInSec,
+        breathOutSec: s.breathOutSec,
         selectedUrges: s.selectedUrges,
         reasons: s.reasons,
         whyText: s.whyText,

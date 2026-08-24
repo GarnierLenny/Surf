@@ -1,6 +1,5 @@
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   Pressable,
@@ -16,6 +15,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { CloseOrb } from './CloseOrb';
 import { ocean } from '../theme/ocean';
 
 type Props = {
@@ -118,13 +118,7 @@ export function AboutFlow({ depth, onClose }: Props) {
       </Animated.ScrollView>
 
       {/* close, floating over the pages */}
-      <Pressable
-        onPress={onClose}
-        hitSlop={14}
-        style={[styles.close, { top: insets.top + 16 }]}
-      >
-        <X color={ocean.text} size={24} strokeWidth={2.2} />
-      </Pressable>
+      <CloseOrb onPress={onClose} style={[styles.close, { top: insets.top + 12 }]} />
 
       {/* page dots */}
       <View style={[styles.dots, { bottom: insets.bottom + 28 }]} pointerEvents="none">

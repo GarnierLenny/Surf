@@ -121,10 +121,11 @@ function LegendDot({ color, label, bordered }: { color: string; label: string; b
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: ocean.surface,
+    // Translucent glass: the living sea stays visible through the calendar.
+    backgroundColor: 'rgba(15,44,64,0.72)',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: ocean.surfaceLine,
+    borderColor: 'rgba(27,71,97,0.8)',
     padding: 16,
   },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },

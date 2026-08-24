@@ -495,7 +495,7 @@ export function OnboardingFlow({ depth, surge, direction, onSurface }: Props) {
                     Come back up to the surface. That’s where you’ll ride, whenever an urge comes.
                   </Text>
                   <View style={styles.spacer} />
-                  {foot('Rise to the surface 🌊', surface)}
+                  {foot('Rise to the surface', surface)}
                 </>
               )}
             </Animated.View>

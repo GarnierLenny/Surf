@@ -8,13 +8,13 @@
     "scheme": "surf",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.garnierlenny.surf",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
+      "package": "com.garnierlenny.surf",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -36,7 +36,8 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -46,6 +47,11 @@
       "router": {},
       "eas": {
         "projectId": "3d784cdf-6112-469c-ae25-573bdd576fc8"
+      },
+      "revenueCat": {
+        "iosApiKey": "appl_DIEQMgKAUNBZaYHPfYwlguzUfQE",
+        "androidApiKey": "",
+        "entitlementId": "Surf Pro"
       }
     },
     "owner": "lenny00"

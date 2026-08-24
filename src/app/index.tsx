@@ -1,24 +1,31 @@
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   FadeIn,
   FadeOut,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { ArrowDown, BookOpen, Brush, Settings } from 'lucide-react-native';
 import { AboutFlow } from '../components/AboutFlow';
 import { DiveScene, SURFACE_DEPTH } from '../components/DiveScene';
+import { beginRide, endRide, setDepthProvider, setOnHome, setSoundEnabled } from '../lib/sound';
+import { JournalFlow } from '../components/JournalFlow';
 import { OnboardingFlow } from '../components/OnboardingFlow';
 import { RideFlow } from '../components/RideFlow';
-import { Wordmark } from '../components/Wordmark';
+import { SettingsFlow } from '../components/SettingsFlow';
+import { ThemesFlow } from '../components/ThemesFlow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useWaveStore } from '../store/useWaveStore';
 import { ocean } from '../theme/ocean';
+
+// Deep ink for the surface icons: they sit on the bright sky, near the sun.
+const ICON_INK = '#0d3247';
 
 // The whole experience lives on one screen over one persistent sea: onboarding,
 // the calm surface (home), and the ride are layers that cross-fade. The canvas
@@ -26,10 +33,12 @@ import { ocean } from '../theme/ocean';
 export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const reduceMotion = useReduceMotion();
   const hasOnboarded = useWaveStore((s) => s.hasOnboarded);
   const hasHydrated = useWaveStore((s) => s._hasHydrated);
   const setOnboarded = useWaveStore((s) => s.setOnboarded);
+  const soundEnabled = useWaveStore((s) => s.soundEnabled);
 
   const depth = useSharedValue(SURFACE_DEPTH);
   const surge = useSharedValue(0);
@@ -42,21 +51,69 @@ export default function Home() {
   // during the reveal ceremony.
   const reefCount = useWaveStore((s) => s.entries.length);
   const sprout = useSharedValue(0);
+  // Master visibility for the "SURF" wordmark: only shown on the home surface,
+  // so depth crossing the surface band during onboarding never flashes it in.
+  const wordmark = useSharedValue(0);
 
-  // What sits on top of the sea right now: the calm surface, a ride, or the
-  // science deep-dive. All are layers over the same canvas.
-  const [mode, setMode] = useState<'surface' | 'ride' | 'about'>('surface');
+  // What sits on top of the sea right now: the calm surface, a ride, the
+  // science deep-dive, the journal, or the settings. All are layers over the
+  // same canvas: nothing ever leaves the sea.
+  const [mode, setMode] = useState<
+    'surface' | 'ride' | 'about' | 'journal' | 'settings' | 'themes'
+  >('surface');
+
+  const onHome = hasHydrated && hasOnboarded && mode === 'surface';
+
+  // Keep the wordmark's (shader-heavy) subtree mounted only around the home:
+  // mount at once on arrival, unmount shortly after leaving so its 200ms fade
+  // finishes first. Rides and other layers then never pay for it.
+  const [wordmarkMounted, setWordmarkMounted] = useState(onHome);
+  useEffect(() => {
+    if (onHome) {
+      setWordmarkMounted(true);
+      return;
+    }
+    const id = setTimeout(() => setWordmarkMounted(false), 400);
+    return () => clearTimeout(id);
+  }, [onHome]);
 
   // Whenever we come back to rest on the surface (after onboarding, a ride, or
   // the deep-dive), rise the sea gently back up.
   useEffect(() => {
-    if (hasHydrated && hasOnboarded && mode === 'surface') {
+    if (onHome) {
       surge.value = 0;
       breathAmp.value = 0;
       sprout.value = 0;
       depth.value = withTiming(SURFACE_DEPTH, { duration: 1600, easing: Easing.inOut(Easing.cubic) });
     }
-  }, [hasHydrated, hasOnboarded, mode, depth, surge, breathAmp, sprout]);
+    // Fade the wordmark in only once we settle on home; hide it at once when we
+    // leave, before any depth animation can sweep the surface band.
+    wordmark.value = onHome
+      ? withDelay(500, withTiming(1, { duration: 700 }))
+      : withTiming(0, { duration: 200 });
+  }, [onHome, depth, surge, breathAmp, sprout, wordmark]);
+
+  // Let the ambience follow the shared sea's depth everywhere: sky (quiet) ->
+  // surface (full) -> deep (muffled), across onboarding, home, ride and about.
+  useEffect(() => {
+    setDepthProvider(() => depth.value);
+  }, [depth]);
+
+  // Apply the persisted sound preference once we know it.
+  useEffect(() => {
+    if (hasHydrated) setSoundEnabled(soundEnabled);
+  }, [hasHydrated, soundEnabled]);
+
+  // A ride adds a slow diminishing on top of the depth-driven ambience; every
+  // other scene rests at full. The gentle piano only plays on the resting home.
+  useEffect(() => {
+    if (mode === 'ride') beginRide();
+    else endRide();
+  }, [mode]);
+
+  useEffect(() => {
+    setOnHome(onHome);
+  }, [onHome]);
 
   if (!hasHydrated) return null;
 
@@ -77,6 +134,8 @@ export default function Home() {
         breathAmp={breathAmp}
         reefCount={reefCount}
         sprout={sprout}
+        wordmark={wordmark}
+        showWordmark={wordmarkMounted}
       />
 
       {!hasOnboarded ? (
@@ -113,6 +172,33 @@ export default function Home() {
         >
           <AboutFlow depth={depth} onClose={() => setMode('surface')} />
         </Animated.View>
+      ) : mode === 'journal' ? (
+        <Animated.View
+          key="journal"
+          style={StyleSheet.absoluteFill}
+          entering={FadeIn.duration(500)}
+          exiting={FadeOut.duration(400)}
+        >
+          <JournalFlow depth={depth} onClose={() => setMode('surface')} />
+        </Animated.View>
+      ) : mode === 'settings' ? (
+        <Animated.View
+          key="settings"
+          style={StyleSheet.absoluteFill}
+          entering={FadeIn.duration(500)}
+          exiting={FadeOut.duration(400)}
+        >
+          <SettingsFlow depth={depth} onClose={() => setMode('surface')} />
+        </Animated.View>
+      ) : mode === 'themes' ? (
+        <Animated.View
+          key="themes"
+          style={StyleSheet.absoluteFill}
+          entering={FadeIn.duration(500)}
+          exiting={FadeOut.duration(400)}
+        >
+          <ThemesFlow depth={depth} onClose={() => setMode('surface')} />
+        </Animated.View>
       ) : (
         <Animated.View
           key="surface"
@@ -121,26 +207,49 @@ export default function Home() {
           exiting={FadeOut.duration(400)}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={ride} />
-          <Wordmark />
           <View
             style={[styles.overlay, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 18 }]}
             pointerEvents="box-none"
           >
+            {/* dark ink: these only exist over the sunlit surface sky, and they
+                stay readable even when they cross the sun */}
             <View style={styles.top} pointerEvents="box-none">
               <View style={styles.icons}>
-                <Pressable onPress={() => router.push('/themes')} hitSlop={12}>
-                  <Brush color={ocean.text} size={23} strokeWidth={2.2} />
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setMode('themes');
+                  }}
+                  hitSlop={12}
+                >
+                  <Brush color={ICON_INK} size={23} strokeWidth={2.2} />
                 </Pressable>
-                <Pressable onPress={() => router.push('/journal')} hitSlop={12}>
-                  <BookOpen color={ocean.text} size={23} strokeWidth={2.2} />
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setMode('journal');
+                  }}
+                  hitSlop={12}
+                >
+                  <BookOpen color={ICON_INK} size={23} strokeWidth={2.2} />
                 </Pressable>
-                <Pressable onPress={() => router.push('/settings')} hitSlop={12}>
-                  <Settings color={ocean.text} size={23} strokeWidth={2.2} />
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setMode('settings');
+                  }}
+                  hitSlop={12}
+                >
+                  <Settings color={ICON_INK} size={23} strokeWidth={2.2} />
                 </Pressable>
               </View>
             </View>
 
-            <View style={styles.center} pointerEvents="none">
+            {/* pushed below the wordmark's submerged letters */}
+            <View
+              style={[styles.center, { transform: [{ translateY: height * 0.1 }] }]}
+              pointerEvents="none"
+            >
               <Text style={[styles.inviteBig, styles.shadow]}>Ride a wave</Text>
               <Text style={[styles.inviteSub, styles.shadow]}>tap anywhere · 90 seconds</Text>
             </View>

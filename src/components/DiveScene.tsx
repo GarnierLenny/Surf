@@ -4,19 +4,25 @@ import {
   Circle,
   Group,
   LinearGradient,
+  matchFont,
+  Paint,
   Path,
   Rect,
+  rect,
+  RuntimeShader,
   Skia,
+  Text as SkText,
   useClock,
   vec,
 } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import {
   Extrapolation,
   interpolate,
   interpolateColor,
   useDerivedValue,
+  useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
 
@@ -32,8 +38,10 @@ import {
 export const SURFACE_DEPTH = 0.16;
 
 const GRAD_STOPS = [0, 0.2, 0.4, 0.62, 1];
-const GRAD_TOP = ['#57a6db', '#8fc6e6', '#2c86a0', '#0a3648', '#040d16'];
-const GRAD_BOTTOM = ['#dcebf0', '#57a0c2', '#0e3a4e', '#051520', '#02080e'];
+// At the surface band the sky lightens toward the horizon (like the app icon):
+// deep blue up top, near-white haze right above the waterline.
+const GRAD_TOP = ['#57a6db', '#6db4dd', '#2c86a0', '#0a3648', '#040d16'];
+const GRAD_BOTTOM = ['#dcebf0', '#d6eaf2', '#0e3a4e', '#051520', '#02080e'];
 
 // How far each layer travels vertically per unit of depth (in screen-heights).
 // Bigger = a more violent plunge per step. Sky rockets away; sea life rushes up.
@@ -81,12 +89,15 @@ function swell(
 }
 
 // The sun sits here (fraction of width); the god rays radiate down from it.
-const SUN_X = 0.74;
+const SUN_X = 0.86;
 
 function Sky({ depth, clock, width, height, motion }: LayerProps) {
   const sunOpacity = useDerivedValue(() => band(depth.value, [0, 0.25, 0.4], [1, 1, 0]));
+  // The sun has its own gentle parallax (not the full sky plunge), so it stays
+  // in the top-right corner through the whole surface band: visible on the
+  // home screen and the onboarding alike, sliding up and fading as you dive.
   const sunY = useDerivedValue(() => [
-    { translateY: height * 0.2 - depth.value * height * SKY_PARALLAX * motion + Math.sin(clock.value * 0.0004) * 6 },
+    { translateY: height * (0.18 - depth.value * 0.44 * motion) + Math.sin(clock.value * 0.0004) * 6 },
   ]);
   const cx = width * SUN_X;
   return (
@@ -218,47 +229,250 @@ export function surfaceScreenY(depth: number, height: number) {
 // The water surface: layered overlapping swells in real water colors, rising up
 // and off the top as you dive past it.
 function Surface({ depth, clock, width, height }: LayerProps) {
-  const opacity = useDerivedValue(() => band(depth.value, [0.06, 0.16, 0.4, 0.54], [0, 1, 1, 0]));
+  // Full opacity must be reached ABOVE the resting depth (0.16): the ride's
+  // inhale lifts the sea to ~0.15, and a ramp ending at 0.16 made the surface
+  // and its foam dip to ~90% on every breath: a visible flash on the white line.
+  const opacity = useDerivedValue(() => band(depth.value, [0.05, 0.13, 0.4, 0.54], [0, 1, 1, 0]));
   // Rises high and early, so by the urges step (~depth 0.22) the surface has
   // already swept above the content instead of cutting through the chips.
   const surfaceY = useDerivedValue(() => surfaceScreenY(depth.value, height));
 
+  // One long, calm swell (like the app icon), with two quieter layers behind it
+  // for a touch of parallax depth.
   const backSwell = useDerivedValue(() =>
-    swell(width, height, surfaceY.value - 12, 17, 5, 0.0, clock.value, 0.0016),
+    swell(width, height, surfaceY.value - 10, 8, 2.0, 0.0, clock.value, 0.0012),
   );
   const midSwell = useDerivedValue(() =>
-    swell(width, height, surfaceY.value + 2, 12, 3.5, 1.3, clock.value, 0.0022),
+    swell(width, height, surfaceY.value - 2, 7, 1.6, 1.3, clock.value, 0.0016),
   );
   const frontSwell = useDerivedValue(() =>
-    swell(width, height, surfaceY.value + 16, 9, 6.5, 2.4, clock.value, 0.0029),
+    swell(width, height, surfaceY.value + 6, 9, 2.2, 2.4, clock.value, 0.0019),
   );
-  const foam = useDerivedValue(() => {
-    const y = surfaceY.value + 16;
-    const p = Skia.PathBuilder.Make();
-    const steps = 42;
-    p.moveTo(0, y);
-    for (let i = 0; i <= steps; i++) {
-      const fx = i / steps;
-      const x = fx * width;
-      const yy =
-        y +
-        Math.sin(fx * Math.PI * 6.5 + clock.value * 0.0029 + 2.4) * 9 +
-        Math.sin(fx * Math.PI * 3.25 - clock.value * 0.002 + 2.4) * 4;
-      p.lineTo(x, yy);
-    }
-    return p.detach();
-  });
+  // The foam rides the front crest exactly: same edge formula as swell().
   const gStart = useDerivedValue(() => vec(0, surfaceY.value));
   const gEnd = useDerivedValue(() => vec(0, height));
 
   return (
     <Group opacity={opacity}>
-      <Path path={backSwell} color="rgba(120,200,222,0.55)" />
-      <Path path={midSwell} color="rgba(58,150,175,0.9)" />
+      <Path path={backSwell} color="rgba(127,224,238,0.35)" />
+      <Path path={midSwell} color="rgba(47,143,168,0.9)" />
       <Path path={frontSwell}>
-        <LinearGradient start={gStart} end={gEnd} colors={['#2c86a0', '#0c3648']} />
+        <LinearGradient
+          start={gStart}
+          end={gEnd}
+          colors={['#2f8fa8', '#14526b', '#072435']}
+          positions={[0, 0.45, 1]}
+        />
       </Path>
-      <Path path={foam} style="stroke" strokeWidth={3} strokeCap="round" color="rgba(236,250,255,0.85)" />
+    </Group>
+  );
+}
+
+// The foam line rides the front crest exactly (same edge formula as swell()).
+// A separate layer so the Wordmark can slide between the sea and its foam: the
+// letters pierce the surface, the foam passes in front of them.
+function SurfaceFoam({ depth, clock, width, height }: LayerProps) {
+  const opacity = useDerivedValue(() => band(depth.value, [0.05, 0.13, 0.4, 0.54], [0, 1, 1, 0]));
+  const surfaceY = useDerivedValue(() => surfaceScreenY(depth.value, height));
+  const foam = useDerivedValue(() => {
+    const y = surfaceY.value + 6;
+    const p = Skia.PathBuilder.Make();
+    const steps = 42;
+    for (let i = 0; i <= steps; i++) {
+      const fx = i / steps;
+      const x = fx * width;
+      const yy =
+        y +
+        Math.sin(fx * Math.PI * 2.2 + clock.value * 0.0019 + 2.4) * 9 +
+        Math.sin(fx * Math.PI * 1.1 - clock.value * 0.00133 + 2.4) * 9 * 0.45;
+      if (i === 0) p.moveTo(x, yy);
+      else p.lineTo(x, yy);
+    }
+    return p.detach();
+  });
+  return (
+    <Group opacity={opacity}>
+      {/* icon-style foam: a soft wide halo under a crisp white line */}
+      <Path path={foam} style="stroke" strokeWidth={14} strokeCap="round" color="rgba(191,232,242,0.35)" />
+      <Path path={foam} style="stroke" strokeWidth={4.5} strokeCap="round" color="rgba(255,255,255,0.85)" />
+    </Group>
+  );
+}
+
+// ── The wordmark ────────────────────────────────────────────────────────────
+// "SURF" at the scale of the app icon: glyphs bigger than the screen, cropped
+// by the frame, standing on the waterline. The submerged half is displaced by
+// a runtime shader: the icon's scanline refraction but with infinitely thin
+// slices, tinted #7fe0ee -> #1f6684 and dissolving with depth, the ripple
+// slowly travelling. Everything renders at half strength so the UI keeps the
+// front row. The phase varies with x, so every column of every letter bends
+// on its own wave.
+// All px-valued uniforms arrive in PHYSICAL pixels: the layer is supersampled
+// at the device pixel ratio (see the Groups below), per the documented Skia
+// workaround for RuntimeShader ignoring pixel density.
+const WORDMARK_SKSL = `
+uniform shader image;
+uniform float pd;
+uniform float waterY;
+uniform float span;
+uniform float drift;
+uniform float amp;
+uniform float t;
+uniform float fade;
+
+half4 main(float2 xy) {
+  float d = (xy.y - waterY) / span;
+  if (d <= 0.0) {
+    return image.eval(xy) * (0.5 * fade);
+  }
+  float dc = clamp(d, 0.0, 1.0);
+  float wave = sin(dc * 8.17 + xy.x / pd * 0.012 + t)
+             + 0.4 * sin(dc * 19.5 - xy.x / pd * 0.007 - t * 1.7);
+  float dx = drift * dc + amp * wave * min(1.0, dc * 2.2);
+  // Manual bilinear tap: image.eval snaps to the nearest (physical) pixel;
+  // sample the two neighbouring texel centers and mix by the fraction so the
+  // displacement stays continuous.
+  float fx = xy.x - dx - 0.5;
+  float f0 = floor(fx);
+  half fr = half(fx - f0);
+  half4 c = mix(
+    image.eval(float2(f0 + 0.5, xy.y)),
+    image.eval(float2(f0 + 1.5, xy.y)),
+    fr);
+  half3 top = half3(0.498, 0.878, 0.933);
+  half3 deep = half3(0.122, 0.400, 0.518);
+  float a = c.a * (0.5 - 0.24 * dc * dc) * fade;
+  return half4(mix(top, deep, dc) * a, a);
+}
+`;
+const wordmarkEffect = Skia.RuntimeEffect.Make(WORDMARK_SKSL);
+
+const WORD = ['S', 'U', 'R', 'F'];
+
+function WordLetter({
+  clock,
+  letter,
+  index,
+  x,
+  y,
+  size,
+  font,
+}: {
+  clock: SharedValue<number>;
+  letter: string;
+  index: number;
+  x: number;
+  y: number;
+  size: number;
+  font: ReturnType<typeof matchFont>;
+}) {
+  // Each letter rides the swell on its own phase; the bob carries it through
+  // the waterline so the refraction eats more or less of it as it moves.
+  const transform = useDerivedValue(() => [
+    { translateY: Math.sin(clock.value * 0.0009 + index * 0.85) * size * 0.05 },
+  ]);
+  return (
+    <Group transform={transform}>
+      <SkText text={letter} x={x} y={y} font={font} color="#f7fbfd" />
+    </Group>
+  );
+}
+
+function WordmarkLayer({
+  depth,
+  clock,
+  width,
+  height,
+  motion,
+  gate,
+  active,
+}: LayerProps & { gate: SharedValue<number>; active: boolean }) {
+  const waterY = surfaceScreenY(SURFACE_DEPTH, height);
+  // As big as the frame allows with all four letters visible: measure the word
+  // at a probe size, then scale so it runs nearly edge to edge (the icon's
+  // monumental feel, without cropping letters away on a narrow phone).
+  const { size, font, xs } = useMemo(() => {
+    const probe = matchFont({
+      fontFamily: Platform.select({ ios: 'Helvetica Neue', default: 'sans-serif' }),
+      fontSize: 100,
+      fontWeight: '500',
+    });
+    const probeTotal =
+      WORD.reduce((a, l) => a + probe.getTextWidth(l), 0) + 3 * (WORD.length - 1);
+    const fontSize = (width * 0.97) / (probeTotal / 100);
+    const f = matchFont({
+      fontFamily: Platform.select({ ios: 'Helvetica Neue', default: 'sans-serif' }),
+      fontSize,
+      fontWeight: '500',
+    });
+    const gap = fontSize * 0.03;
+    const widths = WORD.map((l) => f.getTextWidth(l));
+    const total = widths.reduce((a, b) => a + b, 0) + gap * (WORD.length - 1);
+    let cursor = (width - total) / 2;
+    const positions = widths.map((w) => {
+      const here = cursor;
+      cursor += w + gap;
+      return here;
+    });
+    return { size: fontSize, font: f, xs: positions };
+  }, [width]);
+  // Only lives around the resting surface; sinks away as soon as you dive. The
+  // `gate` keeps it to the home screen: it stays 0 through onboarding and rides.
+  // The fade is applied INSIDE the shader (per-pixel alpha), never as a Group
+  // opacity: a fractional opacity composited around a saveLayer made the whole
+  // clip band (including the foam line drawn after) hitch during transitions.
+  const pd = PixelRatio.get();
+  const uniforms = useDerivedValue(() => ({
+    pd,
+    waterY: waterY * pd,
+    span: size * 0.4 * pd,
+    drift: size * 0.03 * pd,
+    amp: size * 0.05 * pd,
+    t: clock.value * 0.00055 * motion,
+    fade: gate.value * band(depth.value, [0.12, 0.15, 0.175, 0.205], [0, 1, 1, 0]),
+  }));
+  if (!wordmarkEffect) return null;
+  // Supersampling (the documented workaround): the layer rasterizes at logical
+  // resolution, which quantizes the slow bob to whole device pixels and makes
+  // the letters visibly step. Drawing the content scaled up by the pixel ratio
+  // inside the layer, then scaling the result back down, renders the layer at
+  // true device resolution: sub-pixel motion survives.
+  // The outer clip (in canvas dp space, before any scaling) keeps the
+  // expensive, supersampled layer to the letters' band around the waterline
+  // instead of the whole screen: ~6x fewer shaded pixels.
+  // When `active` is false (everywhere but the resting home) the node tree
+  // stays EXACTLY the same but the layer/shader is dropped: removing the whole
+  // subtree mid-scene made the foam line (the next sibling) skip a frame.
+  // Binary opacity only (1 on home, 0 elsewhere): it hides the raw letters once
+  // the shader is dropped, and being never-fractional it never triggers the
+  // animated-compositing path that caused the hitch.
+  return (
+    <Group clip={rect(0, waterY - size * 0.5, width, size)}>
+      <Group opacity={active ? 1 : 0} transform={[{ scale: 1 / pd }]}>
+        <Group
+          layer={
+            active ? (
+              <Paint>
+                <RuntimeShader source={wordmarkEffect} uniforms={uniforms} />
+              </Paint>
+            ) : undefined
+          }
+          transform={[{ scale: pd }]}
+        >
+          {WORD.map((l, i) => (
+            <WordLetter
+              key={l}
+              clock={clock}
+              letter={l}
+              index={i}
+              x={xs[i]}
+              y={waterY + size * 0.36}
+              size={size}
+              font={font}
+            />
+          ))}
+        </Group>
+      </Group>
     </Group>
   );
 }
@@ -1770,6 +1984,8 @@ export function DiveScene({
   breathAmp,
   reefCount = 0,
   sprout,
+  wordmark,
+  showWordmark = true,
 }: {
   depth: SharedValue<number>;
   surge: SharedValue<number>;
@@ -1784,9 +2000,18 @@ export function DiveScene({
   // 0..1 growth of the item being planted right now.
   reefCount?: number;
   sprout?: SharedValue<number>;
+  // 0..1 master gate for the "SURF" wordmark: 1 only on the home surface, so it
+  // never flashes when depth crosses the surface band during onboarding/rides.
+  wordmark?: SharedValue<number>;
+  // Mount switch for the wordmark subtree. The gate fades it; this removes its
+  // (supersampled, shader-heavy) layer entirely once faded, so rides and other
+  // screens never pay for an invisible effect.
+  showWordmark?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   const clock = useClock();
+  const wordmarkFallback = useSharedValue(1);
+  const wordmarkGate = wordmark ?? wordmarkFallback;
 
   const gradTop = useDerivedValue(() => interpolateColor(depth.value, GRAD_STOPS, GRAD_TOP));
   const gradBottom = useDerivedValue(() => interpolateColor(depth.value, GRAD_STOPS, GRAD_BOTTOM));
@@ -1812,6 +2037,8 @@ export function DiveScene({
         <Wind key={`wi-${cfg.phase}`} {...layer} cfg={cfg} />
       ))}
       <Surface {...layer} />
+      <WordmarkLayer {...layer} gate={wordmarkGate} active={showWordmark} />
+      <SurfaceFoam {...layer} />
       <GodRays {...layer} />
       {WHALES.map((cfg) => (
         <Whale key={`wh-${cfg.phase}`} {...layer} cfg={cfg} />
