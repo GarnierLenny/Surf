@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +12,9 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import { ArrowDown, BookOpen, Brush, Settings } from 'lucide-react-native';
+import { ArrowDown, BookOpen, Brush, Settings, Shield } from 'lucide-react-native';
 import { AboutFlow } from '../components/AboutFlow';
+import { GuardFlow } from '../components/GuardFlow';
 import { DiveScene, SURFACE_DEPTH } from '../components/DiveScene';
 import { beginRide, endRide, setDepthProvider, setOnHome, setSoundEnabled } from '../lib/sound';
 import { JournalFlow } from '../components/JournalFlow';
@@ -38,6 +40,8 @@ export default function Home() {
   const hasOnboarded = useWaveStore((s) => s.hasOnboarded);
   const hasHydrated = useWaveStore((s) => s._hasHydrated);
   const setOnboarded = useWaveStore((s) => s.setOnboarded);
+  const guardIntroSeen = useWaveStore((s) => s.guardIntroSeen);
+  const setGuardIntroSeen = useWaveStore((s) => s.setGuardIntroSeen);
   const soundEnabled = useWaveStore((s) => s.soundEnabled);
 
   const depth = useSharedValue(SURFACE_DEPTH);
@@ -59,8 +63,13 @@ export default function Home() {
   // science deep-dive, the journal, or the settings. All are layers over the
   // same canvas: nothing ever leaves the sea.
   const [mode, setMode] = useState<
-    'surface' | 'ride' | 'about' | 'journal' | 'settings' | 'themes'
+    'surface' | 'ride' | 'about' | 'journal' | 'settings' | 'themes' | 'guard'
   >('surface');
+  // Whether the current ride was opened by an interception (deep link / shield)
+  // rather than tapped from home: the ride shows a gentle acknowledgement.
+  const [rideIntercepted, setRideIntercepted] = useState(false);
+  // A deep link asked for a wave; consumed once the app is ready (effect below).
+  const [pendingRide, setPendingRide] = useState(false);
 
   const onHome = hasHydrated && hasOnboarded && mode === 'surface';
 
@@ -115,10 +124,58 @@ export default function Home() {
     setOnHome(onHome);
   }, [onHome]);
 
+  // The interception hook: `surf://?action=ride` (fired by a Shortcuts
+  // automation when the user opens a distracting app, or later by the Screen
+  // Time shield) opens the app straight into a wave. We clear the param after
+  // handling so firing the same link again re-triggers it. Ignored until the
+  // user has hydrated and onboarded, so it never hijacks a first launch.
+  // The interception hook. `surf://?action=ride` (or `surf://ride`) — fired by a
+  // Shortcuts automation when a distracting app is opened, or later by the Screen
+  // Time shield — marks a wave pending. We use expo-linking directly instead of
+  // router params: it never calls navigation (so it can't crash during the
+  // cold-start mount) and it fires on every open, even for an identical URL.
+  useEffect(() => {
+    const handle = (url: string | null) => {
+      if (!url) return;
+      const { queryParams, hostname, path } = Linking.parse(url);
+      if (queryParams?.action === 'ride' || hostname === 'ride' || path === 'ride') {
+        setPendingRide(true);
+      }
+    };
+    Linking.getInitialURL().then(handle);
+    const sub = Linking.addEventListener('url', (e) => handle(e.url));
+    return () => sub.remove();
+  }, []);
+
+  // Consume a pending wave once hydrated, onboarded and resting on the surface,
+  // so it never hijacks a first launch or interrupts a ride already in progress.
+  useEffect(() => {
+    if (pendingRide && hasHydrated && hasOnboarded && mode !== 'ride') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      setRideIntercepted(true);
+      setMode('ride');
+      setPendingRide(false);
+    }
+  }, [pendingRide, hasHydrated, hasOnboarded, mode]);
+
+  // Surface "The Guard" intro exactly once, shortly after the home first settles,
+  // so real users discover the interception without hunting for the icon. An
+  // interception in flight always wins; a wave in progress is never interrupted.
+  useEffect(() => {
+    if (hasHydrated && hasOnboarded && !guardIntroSeen && !pendingRide && mode === 'surface') {
+      const id = setTimeout(() => {
+        setGuardIntroSeen(true);
+        setMode('guard');
+      }, 1100);
+      return () => clearTimeout(id);
+    }
+  }, [hasHydrated, hasOnboarded, guardIntroSeen, pendingRide, mode, setGuardIntroSeen]);
+
   if (!hasHydrated) return null;
 
   const ride = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setRideIntercepted(false);
     setMode('ride');
   };
 
@@ -160,7 +217,11 @@ export default function Home() {
             breathDir={breathDir}
             breathAmp={breathAmp}
             sprout={sprout}
-            onDone={() => setMode('surface')}
+            intercepted={rideIntercepted}
+            onDone={() => {
+              setRideIntercepted(false);
+              setMode('surface');
+            }}
           />
         </Animated.View>
       ) : mode === 'about' ? (
@@ -199,6 +260,22 @@ export default function Home() {
         >
           <ThemesFlow depth={depth} onClose={() => setMode('surface')} />
         </Animated.View>
+      ) : mode === 'guard' ? (
+        <Animated.View
+          key="guard"
+          style={StyleSheet.absoluteFill}
+          entering={FadeIn.duration(500)}
+          exiting={FadeOut.duration(400)}
+        >
+          <GuardFlow
+            depth={depth}
+            onClose={() => setMode('surface')}
+            onTest={() => {
+              setRideIntercepted(true);
+              setMode('ride');
+            }}
+          />
+        </Animated.View>
       ) : (
         <Animated.View
           key="surface"
@@ -232,6 +309,15 @@ export default function Home() {
                   hitSlop={12}
                 >
                   <BookOpen color={ICON_INK} size={23} strokeWidth={2.2} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setMode('guard');
+                  }}
+                  hitSlop={12}
+                >
+                  <Shield color={ICON_INK} size={23} strokeWidth={2.2} />
                 </Pressable>
                 <Pressable
                   onPress={() => {

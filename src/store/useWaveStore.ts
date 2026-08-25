@@ -34,6 +34,8 @@ interface WaveState {
   entries: WaveEntry[];
   lastUrge: UrgeType;
   hasOnboarded: boolean;
+  // Whether the one-time interception ("The Guard") intro has been surfaced.
+  guardIntroSeen: boolean;
   // Cosmetics: which wave theme is active, and whether the user is a Supporter
   // (set from the RevenueCat entitlement once purchases are wired).
   activeThemeId: string;
@@ -56,6 +58,7 @@ interface WaveState {
   setEntryNote: (id: string, note: string) => void;
   setLastUrge: (u: UrgeType) => void;
   setOnboarded: (v: boolean) => void;
+  setGuardIntroSeen: (v: boolean) => void;
   setActiveTheme: (id: string) => void;
   setSupporter: (v: boolean) => void;
   setSoundEnabled: (v: boolean) => void;
@@ -81,6 +84,7 @@ export const useWaveStore = create<WaveState>()(
       entries: [],
       lastUrge: 'scroll',
       hasOnboarded: false,
+      guardIntroSeen: false,
       activeThemeId: 'night-sea',
       isSupporter: false,
       soundEnabled: true,
@@ -110,6 +114,7 @@ export const useWaveStore = create<WaveState>()(
         })),
       setLastUrge: (u) => set({ lastUrge: u }),
       setOnboarded: (v) => set({ hasOnboarded: v }),
+      setGuardIntroSeen: (v) => set({ guardIntroSeen: v }),
       setActiveTheme: (id) => set({ activeThemeId: id }),
       setSupporter: (v) => set({ isSupporter: v }),
       setSoundEnabled: (v) => set({ soundEnabled: v }),
@@ -188,6 +193,7 @@ export const useWaveStore = create<WaveState>()(
         entries: s.entries,
         lastUrge: s.lastUrge,
         hasOnboarded: s.hasOnboarded,
+        guardIntroSeen: s.guardIntroSeen,
         activeThemeId: s.activeThemeId,
         isSupporter: s.isSupporter,
         soundEnabled: s.soundEnabled,

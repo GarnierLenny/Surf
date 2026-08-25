@@ -33,6 +33,9 @@ type Props = {
   // 0..1 growth of the reef item this wave plants (see DiveScene's Seabed).
   sprout: SharedValue<number>;
   onDone: () => void;
+  // Opened by an interception (a distracting app was reached for) rather than
+  // tapped from home: greet the ride with a gentle, non-judgmental line.
+  intercepted?: boolean;
 };
 
 const RIDE_SECONDS = 90;
@@ -74,7 +77,7 @@ function headlineFor(waveNo: number, end: 'full' | 'early') {
   return end === 'early' ? 'The wave broke\nbefore you did.' : '90 seconds.\nYou stayed.';
 }
 
-export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone }: Props) {
+export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone, intercepted }: Props) {
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const addEntry = useWaveStore((s) => s.addEntry);
@@ -94,6 +97,14 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
   const [urge, setUrge] = useState<UrgeType | null>(null);
   const [breath, setBreath] = useState<'in' | 'out'>('in');
   const [microIdx, setMicroIdx] = useState(0);
+  // The interception greeting shows for a few breaths, then fades so the ride
+  // is just the ride.
+  const [showIntercept, setShowIntercept] = useState(!!intercepted);
+  useEffect(() => {
+    if (!intercepted) return;
+    const t = setTimeout(() => setShowIntercept(false), 5400);
+    return () => clearTimeout(t);
+  }, [intercepted]);
 
   const elapsed = useRef(0);
   const total = useRef(RIDE_SECONDS);
@@ -245,6 +256,16 @@ export function RideFlow({ depth, breathT, breathDir, breathAmp, sprout, onDone 
         {phase === 'diving' && (
           <Animated.View style={styles.fill} exiting={FadeOut.duration(500)}>
             <CloseOrb onPress={onDone} style={styles.closeBtn} />
+            {showIntercept && (
+              <Animated.View
+                entering={FadeIn.duration(600)}
+                exiting={FadeOut.duration(700)}
+                style={styles.intercept}
+              >
+                <Text style={[styles.interceptText, styles.shadow]}>An urge sent you here.</Text>
+                <Text style={[styles.interceptSub, styles.shadow]}>Ride it out first.</Text>
+              </Animated.View>
+            )}
             <View style={styles.spacer} />
             <View style={styles.breathBlock}>
               <LungBar fill={breathFill} />
@@ -527,6 +548,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: SAND_INK,
   },
+  intercept: { alignItems: 'center', marginTop: 10, paddingHorizontal: 8 },
+  interceptText: { color: ocean.text, fontSize: 20, fontWeight: '700', textAlign: 'center', letterSpacing: -0.2 },
+  interceptSub: { color: ocean.crest, fontSize: 16, fontWeight: '600', textAlign: 'center', marginTop: 4 },
   breathBlock: { alignItems: 'center', gap: 20 },
   breathLabel: { color: ocean.crest, fontSize: 16, fontWeight: '600', letterSpacing: 0.5 },
   micro: {

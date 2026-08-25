@@ -49,7 +49,7 @@
      -> pure GPU compositing, no per-frame SVG filter, no blend mode (both were
      causing scroll repaint flashes). */
   #raysWrap { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.25s linear; }
-  .raylayer { position: absolute; inset: -12%; background-size: 100% 100%; background-repeat: no-repeat; will-change: transform; animation: raydrift 16s ease-in-out infinite; }
+  .raylayer { position: absolute; inset: -32%; background-size: 100% 100%; background-repeat: no-repeat; will-change: transform; animation: raydrift 16s ease-in-out infinite; }
   .raylayer.b { animation: raydrift2 23s ease-in-out infinite; opacity: 0.68; }
   @keyframes raydrift  { 0%,100% { transform: translateX(-3%) } 50% { transform: translateX(3%) } }
   @keyframes raydrift2 { 0%,100% { transform: translateX(2.4%) } 50% { transform: translateX(-2.4%) } }
@@ -80,8 +80,9 @@
   }
 
   #sand { position: fixed; left: 0; right: 0; bottom: 0; height: 100vh; z-index: 3;
-    transform: translateY(102%); pointer-events: none; }
+    pointer-events: none; }
   #sand svg { display: block; width: 100%; height: 100%; }
+  .sand-layer { will-change: transform; }
   .reefbit { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); transition: transform 0.9s cubic-bezier(.2,1.4,.4,1); }
   .reefbit.in { transform: scale(1); }
   .spark { animation: twinkle ease-in-out infinite; }
@@ -570,6 +571,11 @@ const FISH = [
   { y: 0.58, size: 30, color: '#3f6f86', speed: 0.022, dir: -1, phase: 80, appear: [0.55, 0.68, 0.9, 1] },
   { y: 0.54, size: 20, color: '#2f5a72', speed: 0.035, dir: 1, phase: 500, appear: [0.6, 0.72, 0.92, 1] },
   { y: 0.6, size: 16, color: '#456f88', speed: 0.05, dir: -1, phase: 640, appear: [0.64, 0.76, 0.94, 1] },
+  { y: 0.4, size: 15, color: '#ffd94a', speed: 0.052, dir: 1, phase: 1300, appear: [0.14, 0.22, 0.36, 0.46] },
+  { y: 0.66, size: 19, color: '#ff9d7a', speed: 0.038, dir: -1, phase: 450, appear: [0.2, 0.28, 0.44, 0.54] },
+  { y: 0.48, size: 13, color: '#a8d8ff', speed: 0.065, dir: 1, phase: 760, appear: [0.3, 0.4, 0.55, 0.65] },
+  { y: 0.56, size: 22, color: '#e8a0c8', speed: 0.026, dir: -1, phase: 980, appear: [0.36, 0.46, 0.62, 0.72] },
+  { y: 0.44, size: 17, color: '#7f9fb2', speed: 0.042, dir: 1, phase: 1500, appear: [0.5, 0.6, 0.76, 0.86] },
 ];
 const DOLPHINS = [
   { y: 0.42, size: 74, speed: 0.06, dir: 1, phase: 60, appear: [0.1, 0.16, 0.34, 0.44] },
@@ -605,7 +611,19 @@ const SHOALS = [
   { y: 0.62, size: 8, color: 'rgba(150,210,228,0.8)', speed: 0.03, dir: -1, phase: 400, appear: [0.46, 0.58, 0.74, 0.86] },
 ];
 const BAITBALL = { x: 0.5, y: 0.5, r: 62, n: 16, size: 7, phase: 0, appear: [0.32, 0.44, 0.6, 0.7] };
-const WHALE = { y: 0.52, size: 0.42, color: 'rgba(24,58,78,0.72)', speed: 0.006, phase: 120, appear: [0.72, 0.82, 0.94, 1] };
+const WHALES = [
+  { y: 0.52, size: 0.42, color: 'rgba(24,58,78,0.72)', speed: 0.006, dir: 1, phase: 120, appear: [0.68, 0.78, 0.92, 1] },
+  { y: 0.36, size: 0.46, color: 'rgba(16,42,58,0.5)', speed: 0.004, dir: -1, phase: 900, appear: [0.78, 0.86, 1, 1] },
+];
+const TURTLE = { y: 0.46, size: 62, speed: 0.02, dir: 1, phase: 300, appear: [0.1, 0.18, 0.36, 0.46] };
+const MANTA = { y: 0.5, size: 170, speed: 0.017, dir: -1, phase: 80, appear: [0.34, 0.44, 0.62, 0.72] };
+const ORCA = { y: 0.46, size: 150, speed: 0.038, dir: 1, phase: 500, appear: [0.48, 0.58, 0.76, 0.86] };
+const SQUIDS = [
+  { x: 0.28, y: 0.5, size: 34, phase: 1, appear: [0.56, 0.66, 0.84, 0.94] },
+  { x: 0.76, y: 0.62, size: 26, phase: 4, appear: [0.62, 0.72, 0.88, 0.98] },
+];
+const ANGLER = { y: 0.6, size: 40, speed: 0.007, dir: -1, phase: 40, appear: [0.8, 0.88, 1, 1] };
+const LSCHOOL = { y: 0.55, size: 7, speed: 0.02, dir: -1, phase: 700, appear: [0.7, 0.8, 0.96, 1] };
 const PAR = 420; // vh of parallax rise per depth unit
 
 let seaNodes = null;
@@ -618,6 +636,40 @@ function fishMarkup(s, color) {
 function dolphinMarkup(s) {
   return `<path d="M ${s*0.56} ${-s*0.01} Q ${s*0.4} ${-s*0.14} ${s*0.12} ${-s*0.16} L ${s*0.02} ${-s*0.36} Q ${-s*0.08} ${-s*0.22} ${-s*0.16} ${-s*0.15} Q ${-s*0.38} ${-s*0.1} ${-s*0.5} ${-s*0.03} L ${-s*0.64} ${-s*0.18} Q ${-s*0.56} ${-s*0.01} ${-s*0.64} ${s*0.14} L ${-s*0.48} ${s*0.04} Q ${-s*0.2} ${s*0.15} ${s*0.1} ${s*0.15} Q ${s*0.38} ${s*0.12} ${s*0.56} ${-s*0.01} Z M ${s*0.16} ${s*0.06} Q ${s*0.05} ${s*0.3} ${-s*0.06} ${s*0.34} Q ${s*0.02} ${s*0.16} ${s*0.1} ${s*0.05} Z" fill="#7fb2d0"/>
     <circle cx="${s*0.34}" cy="${-s*0.05}" r="1.8" fill="#0b1a22"/>`;
+}
+function turtleMarkup(s) {
+  return `<ellipse cx='0' cy='0' rx='${s*0.5}' ry='${s*0.34}' fill='#7a5c34'/>
+    ${[-0.2,0.05,0.3].map(k=>`<path d='M ${k*s} ${-s*0.3} Q ${k*s+s*0.1} 0 ${k*s} ${s*0.3}' stroke='#5f4626' stroke-width='2' fill='none'/>`).join('')}
+    <ellipse cx='${s*0.62}' cy='${-s*0.06}' rx='${s*0.17}' ry='${s*0.13}' fill='#6aa877'/>
+    <circle cx='${s*0.68}' cy='${-s*0.1}' r='1.7' fill='#0b1a22'/>
+    <path d='M ${s*0.24} ${s*0.26} q ${s*0.14} ${s*0.26} ${s*0.3} ${s*0.2} q ${-s*0.16} ${-s*0.02} ${-s*0.2} ${-s*0.1} M ${-s*0.28} ${s*0.28} q ${-s*0.06} ${s*0.24} ${-s*0.24} ${s*0.22} q ${s*0.1} ${-s*0.08} ${s*0.1} ${-s*0.14}' fill='#6aa877'/>
+    <path d='M ${s*0.2} ${-s*0.3} q ${s*0.1} ${-s*0.2} ${s*0.26} ${-s*0.16} q ${-s*0.12} ${s*0.06} ${-s*0.14} ${s*0.12}' fill='#6aa877'/>`;
+}
+function mantaMarkup(s) {
+  return `<path d='M 0 0 Q ${-s*0.16} ${-s*0.14} ${-s*0.5} ${-s*0.06} Q ${-s*0.3} ${s*0.02} ${-s*0.12} ${s*0.06} Q ${-s*0.05} ${s*0.1} 0 ${s*0.3} Q ${s*0.05} ${s*0.1} ${s*0.12} ${s*0.06} Q ${s*0.3} ${s*0.02} ${s*0.5} ${-s*0.06} Q ${s*0.16} ${-s*0.14} 0 0 Z'
+      fill='rgba(38,70,92,0.8)' transform='rotate(-4)'/>
+    <path d='M 0 ${s*0.08} L ${s*0.02} ${s*0.42}' stroke='rgba(38,70,92,0.8)' stroke-width='2.5' stroke-linecap='round'/>
+    <circle cx='${-s*0.07}' cy='${-s*0.02}' r='2' fill='#0b1a22'/>`;
+}
+function orcaMarkup(s) {
+  return `<path d='M ${s*0.52} ${s*0.02} Q ${s*0.36} ${-s*0.13} ${s*0.1} ${-s*0.14} L ${s*0.02} ${-s*0.34} Q ${-s*0.05} ${-s*0.18} ${-s*0.12} ${-s*0.13} Q ${-s*0.34} ${-s*0.1} ${-s*0.46} ${-s*0.02} L ${-s*0.62} ${-s*0.16} Q ${-s*0.54} 0 ${-s*0.62} ${s*0.14} L ${-s*0.44} ${s*0.05} Q ${-s*0.18} ${s*0.15} ${s*0.1} ${s*0.14} Q ${s*0.4} ${s*0.12} ${s*0.52} ${s*0.02} Z' fill='#141f27'/>
+    <ellipse cx='${s*0.3}' cy='${-s*0.05}' rx='${s*0.09}' ry='${s*0.035}' fill='#e8f2f7' transform='rotate(-12 ${s*0.3} ${-s*0.05})'/>
+    <path d='M ${-s*0.1} ${s*0.13} Q ${s*0.1} ${s*0.2} ${s*0.34} ${s*0.1} Q ${s*0.1} ${s*0.08} ${-s*0.1} ${s*0.13} Z' fill='#dfe9ef' opacity='0.9'/>
+    <circle cx='${s*0.4}' cy='${-s*0.03}' r='2' fill='#05090c'/>`;
+}
+function squidMarkup(s) {
+  return `<path d='M 0 ${-s*0.9} Q ${s*0.34} ${-s*0.55} ${s*0.26} ${-s*0.1} L ${-s*0.26} ${-s*0.1} Q ${-s*0.34} ${-s*0.55} 0 ${-s*0.9} Z' fill='rgba(210,160,190,0.55)'/>
+    <path d='M 0 ${-s*0.9} L ${-s*0.3} ${-s*0.7} M 0 ${-s*0.9} L ${s*0.3} ${-s*0.7}' stroke='rgba(210,160,190,0.55)' stroke-width='${s*0.12}' stroke-linecap='round'/>
+    <circle cx='${-s*0.1}' cy='${-s*0.22}' r='${s*0.06}' fill='#3a2440'/><circle cx='${s*0.1}' cy='${-s*0.22}' r='${s*0.06}' fill='#3a2440'/>
+    <g class='sq-arms'></g>`;
+}
+function anglerMarkup(s) {
+  return `<circle class='ang-halo' cx='${s*0.62}' cy='${-s*0.52}' r='${s*0.5}' fill='#ffe9a8' opacity='0.1'/>
+    <path d='M ${s*0.1} ${-s*0.3} Q ${s*0.45} ${-s*0.62} ${s*0.62} ${-s*0.52}' stroke='#233240' stroke-width='2.5' fill='none'/>
+    <circle class='ang-lure' cx='${s*0.62}' cy='${-s*0.52}' r='${s*0.09}' fill='#ffe9a8'/>
+    <path d='M ${s*0.4} 0 Q ${s*0.3} ${-s*0.34} ${-s*0.1} ${-s*0.3} Q ${-s*0.5} ${-s*0.22} ${-s*0.44} 0 Q ${-s*0.5} ${s*0.2} ${-s*0.12} ${s*0.26} Q ${s*0.28} ${s*0.3} ${s*0.4} 0 Z' fill='#1a2733'/>
+    <path d='M ${s*0.4} 0 Q ${s*0.2} ${s*0.06} ${s*0.02} ${s*0.02}' stroke='#e8f2f7' stroke-width='1.6' fill='none' opacity='0.7'/>
+    <circle cx='${s*0.2}' cy='${-s*0.12}' r='${s*0.05}' fill='#cfe3ee' opacity='0.9'/>`;
 }
 function buildSea() {
   const sea = document.getElementById('sea');
@@ -637,8 +689,16 @@ function buildSea() {
   GLOWS.forEach((g, i) => { m += `<circle id="glow-${i}" r="${g.r}" fill="#9fe8de" opacity="0"/>`; });
   SHOALS.forEach((s, i) => { m += `<path id="shoal-${i}" fill="${s.color}" opacity="0" d=""/>`; });
   m += `<path id="bait" fill="rgba(196,226,238,0.9)" opacity="0" d=""/>`;
-  const ws = vw() * WHALE.size;
-  m += `<g id="whale" opacity="0"><path d="M ${ws*0.9} 0 Q ${ws*0.9} ${-ws*0.4} ${ws*0.2} ${-ws*0.4} Q ${-ws*0.6} ${-ws*0.34} ${-ws*0.95} ${-ws*0.12} L ${-ws*1.28} ${-ws*0.34} Q ${-ws*1.05} 0 ${-ws*1.28} ${ws*0.34} L ${-ws*0.95} ${ws*0.12} Q ${-ws*0.6} ${ws*0.38} ${ws*0.2} ${ws*0.44} Q ${ws*0.9} ${ws*0.46} ${ws*0.9} 0 Z" fill="${WHALE.color}"/></g>`;
+  m += `<path id="lschool" fill="rgba(30,50,66,0.92)" opacity="0" d=""/><path id="lschoolDots" fill="#9fe8de" opacity="0" d=""/>`;
+  WHALES.forEach((wcfg, i) => {
+    const ws = vw() * wcfg.size;
+    m += `<g id="whale-${i}" opacity="0"><path d="M ${ws*0.9} 0 Q ${ws*0.9} ${-ws*0.4} ${ws*0.2} ${-ws*0.4} Q ${-ws*0.6} ${-ws*0.34} ${-ws*0.95} ${-ws*0.12} L ${-ws*1.28} ${-ws*0.34} Q ${-ws*1.05} 0 ${-ws*1.28} ${ws*0.34} L ${-ws*0.95} ${ws*0.12} Q ${-ws*0.6} ${ws*0.38} ${ws*0.2} ${ws*0.44} Q ${ws*0.9} ${ws*0.46} ${ws*0.9} 0 Z" fill="${wcfg.color}"/></g>`;
+  });
+  m += `<g id="turtle" opacity="0">${turtleMarkup(TURTLE.size)}</g>`;
+  m += `<g id="manta" opacity="0">${mantaMarkup(MANTA.size)}</g>`;
+  m += `<g id="orca" opacity="0">${orcaMarkup(ORCA.size)}</g>`;
+  SQUIDS.forEach((q, i) => { m += `<g id="squid-${i}" opacity="0">${squidMarkup(q.size)}</g>`; });
+  m += `<g id="angler" opacity="0">${anglerMarkup(ANGLER.size)}</g>`;
   sea.innerHTML = m;
   seaNodes = {
     fish: FISH.map((_, i) => document.getElementById('fish-' + i)),
@@ -649,7 +709,17 @@ function buildSea() {
     glow: GLOWS.map((_, i) => document.getElementById('glow-' + i)),
     shoal: SHOALS.map((_, i) => document.getElementById('shoal-' + i)),
     bait: document.getElementById('bait'),
-    whale: document.getElementById('whale'),
+    whales: WHALES.map((_, i) => document.getElementById('whale-' + i)),
+    turtle: document.getElementById('turtle'),
+    manta: document.getElementById('manta'),
+    orca: document.getElementById('orca'),
+    squids: SQUIDS.map((_, i) => document.getElementById('squid-' + i)),
+    sqArms: SQUIDS.map((_, i) => document.querySelector('#squid-' + i + ' .sq-arms')),
+    angler: document.getElementById('angler'),
+    anglerLure: document.querySelector('#angler .ang-lure'),
+    anglerHalo: document.querySelector('#angler .ang-halo'),
+    lschool: document.getElementById('lschool'),
+    lschoolDots: document.getElementById('lschoolDots'),
   };
 }
 let dn = 0; // normalized dive depth 0..1
@@ -761,33 +831,177 @@ function tickSea(ts) {
       el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     }
   }
+  WHALES.forEach((wcfg, i) => {
+    const el = seaNodes.whales[i];
+    const o = band(dn, wcfg.appear, [0, 0.7, 0.7, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const ws = W * wcfg.size;
+    const span = W + ws * 3;
+    const p = (ts * wcfg.speed + wcfg.phase) % span;
+    const x = wcfg.dir > 0 ? p - ws * 1.5 : W - p + ws * 1.5;
+    const y = H * wcfg.y + rise(wcfg) + Math.sin(ts * 0.0004 + wcfg.phase) * 10;
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${wcfg.dir} 1)`);
+  });
   {
-    const el = seaNodes.whale;
-    const o = band(dn, WHALE.appear, [0, 0.7, 0.7, 0]);
+    const el = seaNodes.turtle, c = TURTLE;
+    const o = band(dn, c.appear, [0, 0.9, 0.9, 0]);
     el.setAttribute('opacity', o.toFixed(2));
     if (o > 0.01) {
-      const ws = W * WHALE.size;
-      const span = W + ws * 3;
-      const p = (ts * WHALE.speed + WHALE.phase) % span;
-      const x = p - ws * 1.5;
-      const y = H * WHALE.y + rise(WHALE) + Math.sin(ts * 0.0004) * 10;
+      const span = W + c.size * 4;
+      const p = (ts * c.speed + c.phase) % span;
+      const x = p - c.size * 2;
+      const y = H * c.y + rise(c) + Math.sin(ts * 0.001 + c.phase) * 12;
+      const pitch = Math.cos(ts * 0.001 + c.phase) * 5;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${pitch.toFixed(1)})`);
+    }
+  }
+  {
+    const el = seaNodes.manta, c = MANTA;
+    const o = band(dn, c.appear, [0, 0.85, 0.85, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o > 0.01) {
+      const span = W + c.size * 3;
+      const p = (ts * c.speed + c.phase) % span;
+      const x = W - p + c.size * 1.5;
+      const y = H * c.y + rise(c) + Math.sin(ts * 0.0009 + c.phase) * 22;
+      const flap = 1 + Math.sin(ts * 0.0016 + c.phase) * 0.16;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(-1 ${flap.toFixed(3)})`);
+    }
+  }
+  {
+    const el = seaNodes.orca, c = ORCA;
+    const o = band(dn, c.appear, [0, 0.92, 0.92, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o > 0.01) {
+      const span = W + c.size * 4;
+      const p = (ts * c.speed + c.phase * 3) % span;
+      const x = p - c.size * 2;
+      const y = H * c.y + rise(c) + Math.sin(ts * 0.0013 + c.phase) * 18;
+      const pitch = Math.cos(ts * 0.0013 + c.phase) * 6;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${pitch.toFixed(1)})`);
+    }
+  }
+  SQUIDS.forEach((q, i) => {
+    const el = seaNodes.squids[i];
+    const o = band(dn, q.appear, [0, 0.8, 0.8, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o <= 0.01) return;
+    const s = q.size;
+    const pulse = 1 + Math.sin(ts * 0.0024 + q.phase) * 0.1;
+    const x = W * q.x + Math.sin(ts * 0.0005 + q.phase) * 46;
+    const y = H * q.y + rise(q) + Math.sin(ts * 0.0014 + q.phase) * 20;
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(2 - pulse).toFixed(3)} ${pulse.toFixed(3)})`);
+    let ad = '';
+    for (let k = -2; k <= 2; k++) {
+      const bx = k * s * 0.11;
+      ad += `<path d='M ${bx} ${-s*0.1} Q ${(bx + Math.sin(ts*0.003 + k + q.phase) * 4).toFixed(1)} ${s*0.3} ${(bx + Math.sin(ts*0.0024 + k) * 6).toFixed(1)} ${s*0.62}' stroke='rgba(210,160,190,0.5)' stroke-width='${(s*0.08).toFixed(1)}' fill='none' stroke-linecap='round'/>`;
+    }
+    seaNodes.sqArms[i].innerHTML = ad;
+  });
+  {
+    const el = seaNodes.angler, c = ANGLER;
+    const o = band(dn, c.appear, [0, 1, 1, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    if (o > 0.01) {
+      const x = W * 0.5 + Math.sin(ts * 0.0002 + c.phase) * W * 0.3;
+      const y = H * c.y + rise(c) + Math.sin(ts * 0.0007 + c.phase) * 16;
+      const dirNow = Math.cos(ts * 0.0002 + c.phase) > 0 ? 1 : -1;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${dirNow} 1)`);
+      const gl = 0.55 + 0.45 * Math.sin(ts * 0.004 + c.phase);
+      seaNodes.anglerLure.setAttribute('opacity', (0.6 + gl * 0.4).toFixed(2));
+      seaNodes.anglerHalo.setAttribute('opacity', (0.05 + gl * 0.12).toFixed(2));
+    }
+  }
+  {
+    const c = LSCHOOL;
+    const el = seaNodes.lschool, dots = seaNodes.lschoolDots;
+    const o = band(dn, c.appear, [0, 0.9, 0.9, 0]);
+    el.setAttribute('opacity', o.toFixed(2));
+    dots.setAttribute('opacity', (o * 0.9).toFixed(2));
+    if (o > 0.01) {
+      const span = W + 200;
+      const p = (ts * c.speed + c.phase) % span;
+      const x = W - p + 90;
+      const y = H * c.y + rise(c);
+      let d = '', dd = '';
+      const sz = c.size;
+      for (let k = 0; k < SHOAL_OFFSETS.length; k++) {
+        const off = SHOAL_OFFSETS[k];
+        const cx = -off.ox, cy = off.oy + Math.sin(ts * 0.004 + k) * 3;
+        d += `M ${cx+sz*0.55} ${cy-sz*0.32} a ${sz*0.55} ${sz*0.32} 0 1 0 -0.01 0 `;
+        d += `M ${cx + sz*0.45} ${cy} L ${cx + sz*1.05} ${cy - sz*0.5} L ${cx + sz*1.05} ${cy + sz*0.5} Z `;
+        const tw = 0.5 + 0.5 * Math.sin(ts * 0.005 + k * 1.7);
+        if (tw > 0.4) dd += `M ${cx - sz*0.2} ${cy} a ${1.3} ${1.3} 0 1 0 0.01 0 `;
+      }
+      el.setAttribute('d', d);
       el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      dots.setAttribute('d', dd || 'M 0 0');
+      dots.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     }
   }
 }
 
 /* ============ sand + reef: the ceremony, richer ============ */
+let sandGlint = null, sandFar = null, sandMid = null, sandNear = null, sandRevealY = 0;
 function buildSand() {
   const s = document.getElementById('sand');
   const W = 1200, H = Math.round(1200 * vh() / vw());
   const my = Math.round(H * 0.2);
-  const dy = my - 150;
-  const mound = `M 0 ${172+dy} Q ${W*0.22} ${128+dy} ${W*0.45} ${158+dy} T ${W*0.78} ${148+dy} T ${W} ${162+dy} L ${W} ${H} L 0 ${H} Z`;
-  const bit = (x, inner, i) => `<g class="reefbit" style="transition-delay:${i*0.1}s"><g transform="translate(${x} 0)">${inner}</g></g>`;
+  // the seabed surface: one function drives both the sand fill AND where every
+  // creature is planted, so nothing floats.
+  const sandTop = x => my + Math.sin(x * 0.011 + 0.7) * 16 + Math.sin(x * 0.024 + 2.3) * 7 + Math.sin(x * 0.052) * 3;
+  let mound = `M 0 ${sandTop(0).toFixed(1)}`;
+  for (let x = 20; x <= W; x += 20) mound += ` L ${x} ${sandTop(x).toFixed(1)}`;
+  mound += ` L ${W} ${H} L 0 ${H} Z`;
+
+  // two dune ridges behind the main one: darker and cooler with distance,
+  // each carrying its own silhouette life on the crest
+  const topB1 = x => my - 40 + Math.sin(x * 0.009 + 2.1) * 14 + Math.sin(x * 0.021 + 0.6) * 6;
+  const topB2 = x => my - 78 + Math.sin(x * 0.008 + 4.2) * 12 + Math.sin(x * 0.019 + 1.9) * 5;
+  const ridge = fn => {
+    let p = `M 0 ${fn(0).toFixed(1)}`;
+    for (let x = 24; x <= W; x += 24) p += ` L ${x} ${fn(x).toFixed(1)}`;
+    return p + ` L ${W} ${H} L 0 ${H} Z`;
+  };
+
+  // creature drawers: rooted at (0,0) = the sand, growing upward (negative y)
+  const C = {
+    grass: (s, c = '#4fae74') => [-11, -4, 4, 12].map(ox => `<path d='M ${ox} 0 Q ${ox - 4} ${(-s * 0.5).toFixed(0)} ${ox + 2} ${(-s).toFixed(0)}' stroke='${c}' stroke-width='${(s * 0.06).toFixed(1)}' fill='none' stroke-linecap='round'/>`).join(''),
+    kelp: (s, c = '#3f9d6b') => [[-7, -10], [1, -4], [8, 12]].map(([ox, cx]) => `<path d='M ${ox} 0 Q ${cx} ${(-s * 0.55).toFixed(0)} ${ox + 3} ${(-s).toFixed(0)}' stroke='${c}' stroke-width='${(s * 0.1).toFixed(1)}' fill='none' stroke-linecap='round'/>`).join(''),
+    coral: (s, c = '#e884a8') => `<path d='M0 0 L0 ${-s * 0.45} M0 ${-s * 0.45} L ${-s * 0.34} ${-s * 0.8} M0 ${-s * 0.45} L ${s * 0.32} ${-s * 0.72} M0 ${-s * 0.24} L ${-s * 0.26} ${-s * 0.46} M0 ${-s * 0.3} L ${s * 0.22} ${-s * 0.5}' stroke='${c}' stroke-width='${(s * 0.11).toFixed(1)}' fill='none' stroke-linecap='round'/>`,
+    shell: (s, c = '#e3d3b0') => `<path d='M ${-s * 0.5} 0 A ${s * 0.5} ${s * 0.5} 0 0 1 ${s * 0.5} 0 Z' fill='${c}'/><path d='M0 0 L0 ${-s * 0.46} M ${-s * 0.24} 0 L ${-s * 0.14} ${-s * 0.4} M ${s * 0.24} 0 L ${s * 0.14} ${-s * 0.4}' stroke='#b3a284' stroke-width='${(s * 0.05).toFixed(1)}' fill='none'/>`,
+    anemone: (s, c = '#e8a65a') => `<path d='M ${-s * 0.42} 0 A ${s * 0.42} ${s * 0.34} 0 0 1 ${s * 0.42} 0 Z' fill='${c}' opacity='0.85'/>${[-0.35, -0.15, 0.05, 0.25, 0.42].map(k => `<path d='M ${k * s} ${-s * 0.12} Q ${k * s * 1.2} ${-s * 0.55} ${k * s * 1.3} ${-s * 0.85}' stroke='${c}' stroke-width='${(s * 0.08).toFixed(1)}' fill='none' stroke-linecap='round'/>`).join('')}`,
+    star: (s, c = '#e8615a') => `<path d='${(() => { let p = ''; const cy = -s * 0.46; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; const r = i % 2 ? s * 0.2 : s * 0.46; p += `${i ? 'L' : 'M'} ${(Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)} `; } return p + 'Z'; })()}' fill='${c}' opacity='0.92'/>`,
+    urchin: (s, c = '#6a4a7a') => `${Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2; const cy = -s * 0.5; return `<line x1='0' y1='${cy}' x2='${(Math.cos(a) * s * 0.85).toFixed(1)}' y2='${(cy + Math.sin(a) * s * 0.85).toFixed(1)}' stroke='${c}' stroke-width='${(s * 0.055).toFixed(1)}' stroke-linecap='round'/>`; }).join('')}<circle cx='0' cy='${-s * 0.5}' r='${s * 0.4}' fill='${c}'/>`,
+    clown: (s) => `<g transform='translate(0 ${-s * 0.75})'><ellipse cx='0' cy='0' rx='${s * 0.55}' ry='${s * 0.36}' fill='#ff8a4a'/><path d='M ${-s * 0.5} 0 L ${-s * 0.85} ${-s * 0.28} L ${-s * 0.85} ${s * 0.28} Z' fill='#ff8a4a'/><rect x='${-s * 0.2}' y='${-s * 0.34}' width='${s * 0.1}' height='${s * 0.68}' rx='2' fill='#fff'/><rect x='${s * 0.12}' y='${-s * 0.3}' width='${s * 0.09}' height='${s * 0.6}' rx='2' fill='#fff'/><circle cx='${s * 0.34}' cy='${-s * 0.04}' r='${s * 0.05}' fill='#0b1a22'/></g>`,
+    octo: (s, c = '#b48ac9') => `<path d='M ${-s * 0.42} ${-s * 0.28} Q ${-s * 0.42} ${-s * 0.78} 0 ${-s * 0.78} Q ${s * 0.42} ${-s * 0.78} ${s * 0.42} ${-s * 0.28} Z' fill='${c}' opacity='0.92'/>${[-0.34, -0.14, 0.06, 0.26].map(k => `<path d='M ${k * s} ${-s * 0.3} Q ${k * s + (k < 0 ? -9 : 9)} ${-s * 0.05} ${k * s + (k < 0 ? -4 : 4)} 0' stroke='${c}' stroke-width='${(s * 0.09).toFixed(1)}' fill='none' stroke-linecap='round'/>`).join('')}<circle cx='${-s * 0.13}' cy='${-s * 0.5}' r='${s * 0.06}' fill='#2a1a35'/><circle cx='${s * 0.13}' cy='${-s * 0.5}' r='${s * 0.06}' fill='#2a1a35'/>`,
+    crab: (s, c = '#c9503b') => `<g transform='translate(0 ${-s * 0.42})'><ellipse cx='0' cy='0' rx='${s * 0.5}' ry='${s * 0.32}' fill='${c}'/><path d='M ${-s * 0.4} ${-s * 0.05} q ${-s * 0.34} ${-s * 0.2} ${-s * 0.5} ${s * 0.05} M ${s * 0.4} ${-s * 0.05} q ${s * 0.34} ${-s * 0.2} ${s * 0.5} ${s * 0.05} M ${-s * 0.32} ${s * 0.2} l ${-s * 0.3} ${s * 0.22} M ${s * 0.32} ${s * 0.2} l ${s * 0.3} ${s * 0.22} M ${-s * 0.16} ${s * 0.28} l ${-s * 0.22} ${s * 0.26} M ${s * 0.16} ${s * 0.28} l ${s * 0.22} ${s * 0.26}' stroke='${c}' stroke-width='${(s * 0.09).toFixed(1)}' fill='none' stroke-linecap='round'/><circle cx='${-s * 0.14}' cy='${-s * 0.24}' r='${s * 0.07}' fill='#f7ecd7'/><circle cx='${s * 0.14}' cy='${-s * 0.24}' r='${s * 0.07}' fill='#f7ecd7'/></g>`,
+    anchor: (s, c = '#8b98a4') => `<path d='M0 ${-s * 0.9} L0 ${-s * 0.1} M ${-s * 0.34} ${-s * 0.2} Q 0 ${s * 0.14} ${s * 0.34} ${-s * 0.2} M ${-s * 0.24} ${-s * 0.55} L ${s * 0.24} ${-s * 0.55}' stroke='${c}' stroke-width='${(s * 0.09).toFixed(1)}' fill='none' stroke-linecap='round'/><circle cx='0' cy='${-s * 0.82}' r='${s * 0.1}' fill='none' stroke='${c}' stroke-width='${(s * 0.08).toFixed(1)}'/>`,
+    pebble: (s, c = '#b98f4e') => `<ellipse cx='0' cy='${-s * 0.42}' rx='${s}' ry='${s * 0.6}' fill='${c}'/>`,
+  };
+
+  const items = [
+    [42,'grass',40,'#3f9d6b'],[86,'anchor',32],[120,'coral',38,'#e884a8'],[158,'shell',22],
+    [190,'kelp',44],[224,'star',20,'#e8a65a'],[256,'anemone',36,'#e8a65a'],[298,'urchin',28],
+    [332,'pebble',12],[360,'coral',40,'#7fc8b9'],[400,'shell',18],[436,'grass',46,'#4fae74'],
+    [482,'clown',28],[516,'star',24,'#e8615a'],[552,'anemone',32,'#ff8a4a'],[594,'pebble',15],
+    [624,'kelp',40,'#3f9d6b'],[662,'coral',34,'#e884a8'],[704,'urchin',24,'#6a4a7a'],[740,'shell',20],
+    [774,'octo',42],[822,'grass',42,'#4fae74'],[866,'urchin',30,'#7a5a8a'],[906,'pebble',13],
+    [936,'coral',40,'#e8a65a'],[978,'star',20,'#e8615a'],[1012,'anemone',34,'#b48ac9'],
+    [1056,'octo',38,'#8a6ac0'],[1100,'kelp',38],[1150,'crab',44],
+  ];
+  const reef = items.map(([x, kind, sz, col], i) =>
+    `<g class='reefbit' style='transition-delay:${(i * 0.05).toFixed(2)}s'><g transform='translate(${x} ${sandTop(x).toFixed(1)})'>${C[kind](sz, col)}</g></g>`
+  ).join('');
+
   let sparks = '';
-  for (let i = 0; i < 14; i++) {
-    sparks += `<circle class="spark" cx="${(80 + i * 84) % W}" cy="${60 + (i * 37) % 80 + dy}" r="${1.4 + (i % 3)}" fill="#9fe8de" style="animation-duration:${(2.4 + (i % 5) * 0.7).toFixed(1)}s; animation-delay:${(i * 0.4).toFixed(1)}s"/>`;
+  for (let i = 0; i < 20; i++) {
+    const x = (60 + i * 61) % W;
+    const y = 40 + (i * 47) % Math.max(30, sandTop(x) - 60);
+    sparks += `<circle class='spark' cx='${x}' cy='${y.toFixed(0)}' r='${(1.2 + (i % 3) * 0.8).toFixed(1)}' fill='#9fe8de' style='animation-duration:${(2.4 + (i % 5) * 0.7).toFixed(1)}s; animation-delay:${(i * 0.3).toFixed(1)}s'/>`;
   }
+
   s.innerHTML = `
   <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <defs>
@@ -797,28 +1011,36 @@ function buildSand() {
       <radialGradient id="ctaGlow" cx="0.5" cy="0.42" r="0.5">
         <stop offset="0" stop-color="#ffe4a0" stop-opacity="0.34"/><stop offset="1" stop-color="#ffe4a0" stop-opacity="0"/>
       </radialGradient>
+      <linearGradient id="sandB1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#9a7838"/><stop offset="0.6" stop-color="#6b5226"/><stop offset="1" stop-color="#4a3819"/>
+      </linearGradient>
+      <linearGradient id="sandB2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#63501f"/><stop offset="0.7" stop-color="#413312"/><stop offset="1" stop-color="#2c220c"/>
+      </linearGradient>
     </defs>
-    ${sparks}
-    <path d="${mound}" fill="url(#sandg)"/>
-    <rect x="0" y="${my}" width="${W}" height="${H-my}" fill="url(#ctaGlow)"/>
-    <g transform="translate(0 ${dy})">
-    ${bit(70, `<path d="M -14 152 Q -20 140 -10 132 Q 0 140 -2 152 Z" fill="#8b98a4"/><path d="M -8 132 L -8 108 M -18 116 L 2 116 M -8 104 a 7 7 0 1 0 0.01 0" stroke="#8b98a4" stroke-width="5" fill="none"/>`, 0)}
-    ${bit(165, `<path d="M 0 160 Q -14 112 4 76 M 12 160 Q 4 116 20 84 M -10 160 Q -24 124 -18 96" stroke="#3f9d6b" stroke-width="6" fill="none" stroke-linecap="round"/>`, 1)}
-    ${bit(300, `<path d="M 0 160 L 0 112 M 0 112 L -26 78 M 0 112 L 24 84 M 0 136 L -20 112 M 0 128 L 18 106" stroke="#e884a8" stroke-width="7" fill="none" stroke-linecap="round"/>`, 2)}
-    ${bit(420, `<path d="M -20 160 A 20 20 0 0 1 20 160 Z" fill="#e3d3b0"/><path d="M 0 160 L 0 142 M -10 160 L -6 144 M 10 160 L 6 144" stroke="#b3a284" stroke-width="3"/>`, 3)}
-    ${bit(530, `${[-0.4,-0.2,0,0.2,0.4].map(t=>`<path d="M ${t*54} 156 Q ${t*64} 112 ${t*72} 88" stroke="#e8a65a" stroke-width="5.5" fill="none" stroke-linecap="round"/>`).join('')}`, 4)}
-    ${bit(645, `<path d="${(()=>{let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5;const r=i%2?11:26;p+=`${i?'L':'M'} ${(Math.cos(a)*r).toFixed(1)} ${(136+Math.sin(a)*r).toFixed(1)} `;}return p+'Z';})()}" fill="#e8615a" opacity="0.92"/>`, 5)}
-    ${bit(760, `<path d="M 0 160 C -16 138 -14 118 2 106 C 16 96 18 82 8 74 C 0 68 -10 70 -12 80 M 8 74 a 6 6 0 1 1 6 8" stroke="#e8a65a" stroke-width="6" fill="none" stroke-linecap="round"/>`, 6)}
-    ${bit(870, `<ellipse cx="0" cy="128" rx="18" ry="12" fill="#ff8a4a"/><path d="M -6 118 L -6 138 M 6 119 L 6 137" stroke="#fff" stroke-width="4"/><path d="M -16 128 L -30 118 L -30 138 Z" fill="#ff8a4a"/><circle cx="10" cy="125" r="2" fill="#0b1a22"/>`, 7)}
-    ${bit(975, `<path d="M 0 160 Q -16 118 2 80 M 14 160 Q 6 122 24 92" stroke="#7fc8b9" stroke-width="5.5" fill="none" stroke-linecap="round"/>`, 8)}
-    ${bit(1065, `<path d="M -18 152 Q -18 118 0 112 Q 18 118 18 152 Z" fill="#b48ac9" opacity="0.9"/>${[-12,-4,4,12].map(x=>`<path d="M ${x} 150 Q ${x + (x<0?-7:7)} 162 ${x + (x<0?-3:3)} 172" stroke="#b48ac9" stroke-width="4.5" fill="none" stroke-linecap="round"/>`).join('')}<circle cx="-6" cy="128" r="2.6" fill="#2a1a35"/><circle cx="6" cy="128" r="2.6" fill="#2a1a35"/>`, 9)}
-    ${bit(1150, `<ellipse cx="0" cy="150" rx="19" ry="12" fill="#c9503b"/>
-      <path d="M -15 148 q -14 -8 -20 2 M 15 148 q 14 -8 20 2 M -12 158 l -12 8 M 12 158 l 12 8 M -6 160 l -9 10 M 6 160 l 9 10" stroke="#c9503b" stroke-width="3.5" fill="none"/>
-      <circle cx="-5" cy="139" r="2.8" fill="#f7ecd7"/><circle cx="5" cy="139" r="2.8" fill="#f7ecd7"/>`, 10)}
+    <g class="sand-layer" id="sand-glint" transform="translate(0 ${H})">${sparks}</g>
+    <g class="sand-layer" id="sand-far" opacity="0.62" transform="translate(0 ${H})">
+      <path d="${ridge(topB2)}" fill="url(#sandB2)"/>
+      ${[[90,'kelp',18,'#2e3d1f'],[210,'grass',16,'#2e3d1f'],[330,'coral',16,'#4a3050'],[470,'urchin',13,'#352a44'],[610,'kelp',20,'#2e3d1f'],[760,'coral',14,'#503048'],[900,'grass',17,'#2e3d1f'],[1040,'urchin',12,'#352a44'],[1140,'kelp',16,'#2e3d1f']].map(([x, kind, sz, col]) =>
+        `<g transform='translate(${x} ${topB2(x).toFixed(1)})' opacity='0.85'>${C[kind](sz, col)}</g>`).join('')}
+    </g>
+    <g class="sand-layer" id="sand-mid" opacity="0.82" transform="translate(0 ${H})">
+      <path d="${ridge(topB1)}" fill="url(#sandB1)"/>
+      ${[[60,'grass',22,'#37623f'],[150,'coral',22,'#7a4a68'],[250,'urchin',16,'#463658'],[350,'kelp',26,'#37623f'],[450,'star',13,'#8a4a42'],[560,'shell',12,'#8a7a58'],[670,'grass',24,'#37623f'],[780,'coral',20,'#6a4a72'],[890,'urchin',15,'#463658'],[990,'kelp',24,'#37623f'],[1090,'anemone',18,'#8a6a3a'],[1170,'grass',18,'#37623f']].map(([x, kind, sz, col]) =>
+        `<g transform='translate(${x} ${topB1(x).toFixed(1)})' opacity='0.9'>${C[kind](sz, col)}</g>`).join('')}
+    </g>
+    <g class="sand-layer" id="sand-near" transform="translate(0 ${H})">
+      <path d="${mound}" fill="url(#sandg)"/>
+      <rect x="0" y="${my}" width="${W}" height="${H - my}" fill="url(#ctaGlow)"/>
+      ${reef}
     </g>
   </svg>`;
+  sandRevealY = H;
+  sandGlint = s.querySelector('#sand-glint');
+  sandFar = s.querySelector('#sand-far');
+  sandMid = s.querySelector('#sand-mid');
+  sandNear = s.querySelector('#sand-near');
 }
-
 /* ============ depth gauge ============ */
 function buildGauge() {
   const g = document.getElementById('gauge');
@@ -909,12 +1131,24 @@ function render() {
   skyfx.style.transform = `translateY(${(-sweepP * 14).toFixed(2)}vh)`;
   skyfx.style.opacity = String(clamp((wlTop - 2) / 16, 0, 1));
   const rw = document.getElementById('raysWrap');
-  rw.style.opacity = String(band(dn, [0.1, 0.18, 0.4, 0.62], [0, 1, 1, 0]));
-  rw.style.transform = `translateY(${(-d * 0.04).toFixed(1)}px) rotate(${(dn * 3.5).toFixed(2)}deg)`;
+  rw.style.opacity = String(band(dn, [0.08, 0.16, 0.42, 0.64], [0, 1, 1, 0]));
+  // the shafts climb as you descend (the surface recedes above you) and fan a little
+  rw.style.transform = `translateY(${(-dn * 26).toFixed(1)}vh) rotate(${(dn * 5).toFixed(2)}deg)`;
 
-  const st = smooth(clamp((d - 790) / 95, 0, 1));
-  sand.style.transform = `translateY(${(1 - st) * 102}%)`;
-  if (st > 0.5) sand.querySelectorAll('.reefbit').forEach(b => b.classList.add('in'));
+  // seabed reveal — three depth layers rise at staggered speeds, so the far
+  // dunes lag behind the foreground as you scroll: real parallax depth. They
+  // all settle by ~d=883 (just under the page's max scroll) into one composition.
+  const stFar  = smooth(clamp((d - 780) / 103, 0, 1));
+  const stMid  = smooth(clamp((d - 786) / 97,  0, 1));
+  const stNear = smooth(clamp((d - 792) / 91,  0, 1));
+  if (sandNear) {
+    const R = sandRevealY;
+    sandFar.setAttribute('transform',   `translate(0 ${((1 - stFar) * R).toFixed(1)})`);
+    sandGlint.setAttribute('transform', `translate(0 ${((1 - stFar) * R).toFixed(1)})`);
+    sandMid.setAttribute('transform',   `translate(0 ${((1 - stMid) * R).toFixed(1)})`);
+    sandNear.setAttribute('transform',  `translate(0 ${((1 - stNear) * R).toFixed(1)})`);
+  }
+  if (stNear > 0.5) sand.querySelectorAll('.reefbit').forEach(b => b.classList.add('in'));
 
   hint.style.opacity = String(1 - clamp((d - 14) / 26, 0, 1));
   gauge.classList.toggle('vis', d > 42);
@@ -938,6 +1172,7 @@ function render() {
 /* main ticker: surface motion (30fps), letters bob, creatures */
 let last = 0, lastSurf = 0;
 function tick(now) {
+  if (scrollDirty) { scrollDirty = false; d = scrollY / vh() * 100; render(); drawCurve(); }
   if (!reduced) {
     seaT += Math.min(50, now - (last || now)) * 0.00085; // waves travel right to left
     if (now - lastSurf > 33) {
@@ -1005,12 +1240,54 @@ const io = new IntersectionObserver(es => es.forEach(e => {
 }), { threshold: 0.3 });
 document.querySelectorAll('.card, .card2').forEach(el => io.observe(el));
 
+/* magnetic snap: after the scroll goes idle near a stage, ease onto its centre.
+   Not CSS scroll-snap (too abrupt on Chromium); a cancel-on-input rAF tween. */
+const magnetOn = !reduced;
+let snapping = false, snapRAF = null, idleTimer = null;
+function stageCenters() {
+  return Array.from(document.querySelectorAll('.pal')).map(s => {
+    const r = s.getBoundingClientRect();
+    return scrollY + r.top + r.height / 2 - vh() / 2;
+  });
+}
+const easeInOutCubic = p => p < 0.5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
+function tweenTo(target, dur) {
+  snapping = true;
+  const start = scrollY, delta = target - start, t0 = performance.now();
+  cancelAnimationFrame(snapRAF);
+  const step = now => {
+    if (!snapping) return;
+    const p = Math.min(1, (now - t0) / dur);
+    scrollTo(0, start + delta * easeInOutCubic(p));
+    if (p < 1) snapRAF = requestAnimationFrame(step); else snapping = false;
+  };
+  snapRAF = requestAnimationFrame(step);
+}
+function magnet() {
+  if (snapping) return;
+  let best = null, bestDist = Infinity;
+  for (const ty of stageCenters()) {
+    const dd = Math.abs(ty - scrollY);
+    if (dd < bestDist) { bestDist = dd; best = ty; }
+  }
+  // only pull when you are reasonably close, and not already settled
+  if (best == null || bestDist > vh() * 0.4 || bestDist < 3) return;
+  tweenTo(Math.round(best), 520);
+}
+function cancelSnap() { snapping = false; cancelAnimationFrame(snapRAF); }
+['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev =>
+  addEventListener(ev, cancelSnap, { passive: true }));
+
 /* wire up */
 function rebuild() { buildWordmark(); buildFoam(); buildSky(); buildRays(); buildSea(); buildSand(); render(); }
 buildGauge(); rebuild();
 let rT = null;
 addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(rebuild, 180); });
-addEventListener('scroll', () => { d = scrollY / vh() * 100; render(); drawCurve(); }, { passive: true });
+let scrollDirty = true;
+addEventListener('scroll', () => {
+  scrollDirty = true;
+  if (magnetOn && !snapping) { clearTimeout(idleTimer); idleTimer = setTimeout(magnet, 90); }
+}, { passive: true });
 requestAnimationFrame(tick);
 spawnBub();
 setTimeout(() => document.getElementById('wordmark').classList.add('in'), 700);
