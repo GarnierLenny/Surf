@@ -1,0 +1,1123 @@
+import SwiftUI
+import UIKit
+
+// The dive scene, ported from 1.0's DiveScene.tsx with every number kept. One value
+// drives the world: `depth` (0 = sky, 1 = seabed), plus a free-running clock (ms)
+// for ambient motion. Each layer fades in over the depth band where it belongs:
+// sky, surface, open water, twilight, midnight, sand. Layers whose band is out of
+// view are skipped, so only what you see is drawn.
+
+struct DiveScene: View {
+    /// The depth the home rests at: the ocean surface.
+    static let surfaceDepth = 0.16
+    static let reefCap = 56
+
+    let sea: Sea
+    let reefCount: Int
+    /// Parallax scale: 1 = full plunge, 0.15 with Reduce Motion.
+    let motion: Double
+    @State private var start = Date().ms
+
+    var body: some View {
+        TimelineView(.animation) { tl in
+            Canvas { ctx, size in
+                let now = tl.date.ms
+                let f = Frame(w: size.width, h: size.height, t: now - start, d: sea.depth.at(now), m: motion)
+                Painter(f: f, sea: sea, now: now, reefCount: reefCount).draw(ctx)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// Screen-space y of the waterline at a given depth.
+    static func surfaceY(_ depth: Double, _ h: Double) -> Double {
+        band(depth, [0.08, 0.28], [h * 0.95, -300])
+    }
+}
+
+/// Clamped piecewise-linear interpolation (Reanimated's interpolate with CLAMP).
+func band(_ v: Double, _ input: [Double], _ output: [Double]) -> Double {
+    if v <= input[0] { return output[0] }
+    for k in 1..<input.count where v <= input[k] {
+        let span = input[k] - input[k - 1]
+        if span == 0 { return output[k] }
+        return output[k - 1] + (output[k] - output[k - 1]) * (v - input[k - 1]) / span
+    }
+    return output[output.count - 1]
+}
+
+private func mod(_ a: Double, _ b: Double) -> Double { a.truncatingRemainder(dividingBy: b) }
+
+/// Reanimated's interpolateColor in RGB: blended in linear light (gamma 2.2).
+private func gradientColor(_ v: Double, _ stops: [Double], _ hexes: [UInt32]) -> Color {
+    func ch(_ shift: UInt32) -> Double {
+        let lin = hexes.map { pow(Double(($0 >> shift) & 0xff) / 255, 2.2) }
+        return (pow(band(v, stops, lin), 1 / 2.2) * 255).rounded() / 255
+    }
+    return Color(.sRGB, red: ch(16), green: ch(8), blue: ch(0))
+}
+
+struct Frame {
+    let w: Double, h: Double
+    let t: Double // clock, ms
+    let d: Double // depth
+    let m: Double // motion (parallax scale)
+}
+
+private extension Path {
+    mutating func m(_ x: Double, _ y: Double) { move(to: CGPoint(x: x, y: y)) }
+    mutating func l(_ x: Double, _ y: Double) { addLine(to: CGPoint(x: x, y: y)) }
+    mutating func q(_ cx: Double, _ cy: Double, _ x: Double, _ y: Double) {
+        addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
+    }
+    mutating func oval(_ x: Double, _ y: Double, _ w: Double, _ h: Double) {
+        addEllipse(in: CGRect(x: x, y: y, width: w, height: h))
+    }
+    mutating func z() { closeSubpath() }
+}
+
+private extension GraphicsContext {
+    func fill(_ p: Path, _ c: Color) { fill(p, with: .color(c)) }
+    func stroke(_ p: Path, _ c: Color, _ w: Double, round: Bool = false, roundJoin: Bool = false) {
+        stroke(p, with: .color(c), style: StrokeStyle(lineWidth: w, lineCap: round ? .round : .butt,
+                                                       lineJoin: roundJoin ? .round : .miter))
+    }
+    func circle(_ x: Double, _ y: Double, _ r: Double, _ c: Color) {
+        fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(c))
+    }
+    /// Skia's BlurMask: the shapes drawn with it come out soft.
+    func blurred(_ r: Double) -> GraphicsContext {
+        var c = self
+        c.addFilter(.blur(radius: r))
+        return c
+    }
+    /// A Group with opacity and a transform list (translate, then scale, then rotate).
+    func group(_ op: Double, x: Double = 0, y: Double = 0, sx: Double = 1, sy: Double = 1, rot: Double = 0) -> GraphicsContext {
+        var c = self
+        c.opacity *= op
+        c.translateBy(x: x, y: y)
+        if sx != 1 || sy != 1 { c.scaleBy(x: sx, y: sy) }
+        if rot != 0 { c.rotate(by: .radians(rot)) }
+        return c
+    }
+}
+
+private func hex(_ v: UInt32, _ a: Double = 1) -> Color { Color(hex: v, a) }
+private let rgba = Color.rgba
+
+// MARK: - Layer data (1.0's tables, unchanged)
+
+private let gradStops = [0, 0.2, 0.4, 0.62, 1.0]
+// At the surface band the sky lightens toward the horizon, like the app icon.
+private let gradTop: [UInt32] = [0x57a6db, 0x6db4dd, 0x2c86a0, 0x0a3648, 0x040d16]
+private let gradBottom: [UInt32] = [0xdcebf0, 0xd6eaf2, 0x0e3a4e, 0x051520, 0x02080e]
+
+// How far layers travel per unit of depth, in screen heights.
+private let skyParallax = 9.0
+private let seaParallax = 8.0
+private let windParallax = 3.0
+private let sunX = 0.86
+
+private struct Cloud { let y, s, op, speed, phase: Double }
+private let clouds = [
+    Cloud(y: 0.13, s: 1.15, op: 0.95, speed: 0.006, phase: 40),
+    Cloud(y: 0.23, s: 0.85, op: 0.8, speed: 0.009, phase: 260),
+    Cloud(y: 0.31, s: 1.35, op: 0.6, speed: 0.004, phase: 520),
+    Cloud(y: 0.09, s: 0.7, op: 0.75, speed: 0.011, phase: 700),
+]
+private let cloudPath: Path = {
+    var p = Path() // flat bottom, angular bumped top
+    p.m(0, 22); p.l(10, 8); p.l(26, 2); p.l(40, 9); p.l(54, 0); p.l(70, 7); p.l(84, 22); p.z()
+    return p
+}()
+
+private struct Bird { let y, size, speed, phase: Double }
+private let birds = [
+    Bird(y: 0.18, size: 11, speed: 0.05, phase: 0),
+    Bird(y: 0.22, size: 8, speed: 0.06, phase: 180),
+    Bird(y: 0.15, size: 9, speed: 0.045, phase: 420),
+]
+
+private struct Wind { let y, len, w, speed, phase, op: Double }
+private let winds = [
+    Wind(y: 0.42, len: 90, w: 2, speed: 0.09, phase: 0, op: 0.5),
+    Wind(y: 0.55, len: 130, w: 2.5, speed: 0.12, phase: 200, op: 0.4),
+    Wind(y: 0.68, len: 70, w: 1.5, speed: 0.1, phase: 420, op: 0.45),
+    Wind(y: 0.48, len: 110, w: 2, speed: 0.14, phase: 640, op: 0.35),
+    Wind(y: 0.78, len: 80, w: 1.5, speed: 0.11, phase: 300, op: 0.4),
+]
+
+private struct Ray { let spread, w, sway, phase: Double }
+private let rays = [
+    Ray(spread: -1.15, w: 42, sway: 0.0007, phase: 0),
+    Ray(spread: -0.7, w: 34, sway: 0.0009, phase: 1.5),
+    Ray(spread: -0.35, w: 30, sway: 0.0006, phase: 3),
+    Ray(spread: 0.05, w: 46, sway: 0.001, phase: 4.5),
+    Ray(spread: 0.4, w: 28, sway: 0.0011, phase: 2.2),
+]
+
+/// A creature that crosses the screen through its depth band `appear` [in0, in1, out0, out1].
+private struct Swimmer {
+    var x = 0.0, y = 0.0, size: Double, speed = 0.0, dir = 1.0, phase: Double
+    var drift = 0.0, color: Color = .white
+    let appear: [Double]
+    var center: Double { (appear[1] + appear[2]) / 2 }
+}
+
+private let fish = [
+    Swimmer(y: 0.5, size: 24, speed: 0.03, dir: 1, phase: 0, color: hex(0xffb15a), appear: [0.18, 0.26, 0.4, 0.5]),
+    Swimmer(y: 0.58, size: 17, speed: 0.045, dir: -1, phase: 120, color: hex(0xffd27a), appear: [0.22, 0.3, 0.46, 0.56]),
+    Swimmer(y: 0.44, size: 14, speed: 0.06, dir: 1, phase: 300, color: hex(0x7fe3f0), appear: [0.26, 0.36, 0.52, 0.62]),
+    Swimmer(y: 0.62, size: 12, speed: 0.07, dir: -1, phase: 900, color: hex(0x9fe8b0), appear: [0.3, 0.4, 0.56, 0.66]),
+    Swimmer(y: 0.52, size: 20, speed: 0.028, dir: 1, phase: 220, color: hex(0x5aa0b8), appear: [0.38, 0.5, 0.66, 0.78]),
+    Swimmer(y: 0.58, size: 30, speed: 0.022, dir: -1, phase: 80, color: hex(0x3f6f86), appear: [0.55, 0.68, 0.9, 1]),
+    Swimmer(y: 0.54, size: 20, speed: 0.035, dir: 1, phase: 500, color: hex(0x2f5a72), appear: [0.6, 0.72, 0.92, 1]),
+    Swimmer(y: 0.6, size: 16, speed: 0.05, dir: -1, phase: 640, color: hex(0x456f88), appear: [0.64, 0.76, 0.94, 1]),
+]
+private let dolphins = [
+    Swimmer(y: 0.42, size: 74, speed: 0.06, dir: 1, phase: 60, appear: [0.14, 0.18, 0.34, 0.44]),
+    Swimmer(y: 0.52, size: 56, speed: 0.055, dir: 1, phase: 520, appear: [0.16, 0.22, 0.38, 0.48]),
+]
+private let whale = Swimmer(y: 0.52, size: 0.42, speed: 0.006, dir: 1, phase: 120, color: rgba(24, 58, 78, 0.72), appear: [0.72, 0.82, 0.94, 1])
+private let turtle = Swimmer(y: 0.5, size: 58, speed: 0.016, dir: 1, phase: 90, appear: [0.28, 0.38, 0.54, 0.64])
+private let manta = Swimmer(y: 0.52, size: 0.36, speed: 0.011, dir: -1, phase: 45, appear: [0.44, 0.56, 0.72, 0.84])
+private let squid = Swimmer(y: 0.56, size: 30, speed: 0.02, dir: 1, phase: 210, appear: [0.5, 0.6, 0.76, 0.86])
+private let angler = Swimmer(y: 0.5, size: 54, speed: 0.009, dir: -1, phase: 130, appear: [0.78, 0.87, 0.96, 1])
+private let shoals = [
+    Swimmer(y: 0.48, size: 10, speed: 0.022, dir: 1, phase: 0, color: rgba(178, 226, 240, 0.9), appear: [0.4, 0.52, 0.68, 0.8]),
+    Swimmer(y: 0.62, size: 8, speed: 0.03, dir: -1, phase: 400, color: rgba(150, 210, 228, 0.8), appear: [0.46, 0.58, 0.74, 0.86]),
+]
+private let lanterns = Swimmer(y: 0.54, size: 9, speed: 0.026, dir: -1, phase: 340, appear: [0.62, 0.72, 0.88, 0.96])
+private let baitBall = Swimmer(x: 0.5, y: 0.5, size: 7, speed: 0.0011, phase: 0, appear: [0.32, 0.44, 0.6, 0.7])
+private let jellies = [
+    Swimmer(x: 0.25, size: 46, phase: 0, drift: 0.0009, color: rgba(184, 150, 232, 0.5), appear: [0.42, 0.55, 0.72, 0.85]),
+    Swimmer(x: 0.72, size: 34, phase: 2, drift: 0.0011, color: rgba(150, 202, 236, 0.5), appear: [0.5, 0.62, 0.8, 0.92]),
+    Swimmer(x: 0.5, size: 56, phase: 4, drift: 0.0007, color: rgba(202, 160, 224, 0.42), appear: [0.56, 0.68, 0.86, 0.97]),
+]
+private let combJellies = [
+    Swimmer(x: 0.3, y: 0.46, size: 36, phase: 1.2, drift: 0.0008, appear: [0.52, 0.62, 0.78, 0.88]),
+    Swimmer(x: 0.76, y: 0.56, size: 27, phase: 4.4, drift: 0.001, appear: [0.58, 0.68, 0.84, 0.94]),
+]
+private let siphonophore = Swimmer(x: 0.66, size: 120, phase: 3.1, drift: 0.0006, appear: [0.68, 0.78, 0.93, 1])
+
+private let shoalOffsets: [(Double, Double)] = [
+    (0, 0), (16, -8), (30, 4), (44, -6), (12, 12), (28, -14), (50, 8), (60, -4),
+    (8, -18), (40, 16), (56, -16), (20, 20), (68, 6), (36, -2),
+]
+private let lanternOffsets: [(Double, Double)] = [(0, 0), (18, -10), (34, 3), (12, 12), (30, -20), (48, -7), (44, 13)]
+private let combRows = [-0.66, -0.22, 0.22, 0.66]
+private let combColors = [hex(0xff9ed2), hex(0x9ff2ff), hex(0xffe9a6)]
+
+private struct BubbleCfg { let x, r, speed, wobble, phase: Double }
+private let bubbles = [
+    BubbleCfg(x: 0.2, r: 3, speed: 0.03, wobble: 10, phase: 0),
+    BubbleCfg(x: 0.35, r: 2, speed: 0.045, wobble: 8, phase: 300),
+    BubbleCfg(x: 0.5, r: 4, speed: 0.025, wobble: 14, phase: 600),
+    BubbleCfg(x: 0.62, r: 2.5, speed: 0.05, wobble: 9, phase: 150),
+    BubbleCfg(x: 0.78, r: 3.5, speed: 0.035, wobble: 12, phase: 450),
+    BubbleCfg(x: 0.28, r: 2, speed: 0.055, wobble: 7, phase: 800),
+    BubbleCfg(x: 0.7, r: 3, speed: 0.03, wobble: 11, phase: 950),
+    BubbleCfg(x: 0.45, r: 2.5, speed: 0.042, wobble: 9, phase: 1100),
+    BubbleCfg(x: 0.86, r: 2, speed: 0.048, wobble: 8, phase: 260),
+    BubbleCfg(x: 0.15, r: 3, speed: 0.033, wobble: 13, phase: 720),
+]
+
+// Bioluminescent plankton and marine snow, generated as in 1.0.
+private let glow = (0..<16).map { i -> (x: Double, y: Double, r: Double, phase: Double, tw: Double) in
+    let d = Double(i)
+    return (mod(d * 0.0417 + 0.05, 1), mod(d * 0.137 + 0.08, 1), 1.2 + Double(i % 3) * 0.9, d * 0.9, 0.0016 + Double(i % 4) * 0.0008)
+}
+private let snow = (0..<18).map { i -> (fx: Double, r: Double, speed: Double, phase: Double, wob: Double) in
+    let d = Double(i)
+    return (mod(d * 0.053 + 0.03, 1), 0.8 + Double(i % 3) * 0.5, 0.008 + Double(i % 5) * 0.005, d * 137, 5 + Double(i % 4) * 4)
+}
+
+private struct Streak { let x, len, w, speed, phase: Double }
+private let streaks = [
+    Streak(x: 0.1, len: 60, w: 2, speed: 1.1, phase: 0),
+    Streak(x: 0.22, len: 90, w: 2.5, speed: 1.4, phase: 130),
+    Streak(x: 0.34, len: 50, w: 1.5, speed: 1.0, phase: 260),
+    Streak(x: 0.46, len: 110, w: 3, speed: 1.6, phase: 60),
+    Streak(x: 0.56, len: 70, w: 2, speed: 1.2, phase: 300),
+    Streak(x: 0.66, len: 95, w: 2.5, speed: 1.5, phase: 180),
+    Streak(x: 0.78, len: 55, w: 1.5, speed: 1.1, phase: 90),
+    Streak(x: 0.88, len: 100, w: 3, speed: 1.7, phase: 240),
+    Streak(x: 0.16, len: 80, w: 2, speed: 1.3, phase: 350),
+    Streak(x: 0.72, len: 65, w: 2, speed: 1.2, phase: 400),
+]
+
+// Breath filaments: one-shot light streaks that ride past you as you breathe.
+private struct BreathStreak { let x, sf, len, w, d, dur: Double; let inhale: Bool }
+private let breathStreaks = [
+    BreathStreak(x: 0.08, sf: 0.15, len: 92, w: 2, d: 0.0, dur: 0.52, inhale: true),
+    BreathStreak(x: 0.2, sf: 0.75, len: 60, w: 1.4, d: 0.22, dur: 0.48, inhale: false),
+    BreathStreak(x: 0.32, sf: 0.35, len: 112, w: 2.4, d: 0.1, dur: 0.55, inhale: false),
+    BreathStreak(x: 0.57, sf: 0.9, len: 70, w: 1.5, d: 0.3, dur: 0.45, inhale: true),
+    BreathStreak(x: 0.7, sf: 0.2, len: 100, w: 2, d: 0.05, dur: 0.52, inhale: false),
+    BreathStreak(x: 0.84, sf: 0.55, len: 82, w: 1.8, d: 0.26, dur: 0.5, inhale: true),
+    BreathStreak(x: 0.93, sf: 0.05, len: 64, w: 1.4, d: 0.16, dur: 0.48, inhale: false),
+    BreathStreak(x: 0.45, sf: 0.62, len: 56, w: 1.2, d: 0.34, dur: 0.45, inhale: true),
+]
+
+// MARK: - The living reef
+// Every wave you ride plants one piece of life on your seabed, in a fixed
+// sequence: bare sand slowly becomes your reef. Milestones (waves 5, 10, 25, 50)
+// plant rarer creatures. The crab and the garden eels live there from wave zero.
+
+private enum ReefKind { case algae, coral, shell, anemone, starfish, seahorse, clownfish, octopus, anchor }
+private let reefCycle: [ReefKind] = [.algae, .coral, .shell, .anemone, .starfish]
+private let reefMilestones: [Int: ReefKind] = [4: .seahorse, 9: .clownfish, 24: .octopus, 49: .anchor]
+// These plant their base under the sand line (drawn before the sand).
+private let reefBuried: Set<ReefKind> = [.algae, .coral, .anemone, .seahorse, .octopus, .anchor]
+private let algaeHues = [hex(0x2f9e6a), hex(0x37b277), hex(0x3fbc82)]
+private let coralHues = [hex(0xe0745a), hex(0xd95f7a), hex(0xe88a4a)]
+private let anemoneHues = [hex(0xd95f9a), hex(0xc86fb4), hex(0xb878d6)]
+private let shellHues = [hex(0xeadfc0), hex(0xe4cfa4), hex(0xdfc092)]
+private let starHues = [hex(0xe8875a), hex(0xd97a4a), hex(0xe89a6a)]
+
+private struct ReefCfg { let kind: ReefKind; let x, yOff, s, phase: Double; let hue: Int }
+
+/// Deterministic layout: golden-ratio spacing, stable forever.
+private func reefCfg(_ i: Int) -> ReefCfg {
+    let yOff = Double(8 + (i * 37) % 26)
+    return ReefCfg(kind: reefMilestones[i] ?? reefCycle[i % reefCycle.count],
+                   x: 0.06 + mod(Double(i) * 0.618034, 1) * 0.88,
+                   yOff: yOff,
+                   s: (0.78 + Double((i * 53) % 40) / 100) * (0.88 + yOff / 220),
+                   phase: Double(i * 97),
+                   hue: i % 3)
+}
+
+private let eels: [(fx: Double, h: Double, phase: Double)] = [
+    (0.09, 34, 0.5), (0.15, 26, 2.1), (0.46, 38, 3.9), (0.87, 30, 1.3), (0.94, 24, 5.2),
+]
+
+// MARK: - The wordmark
+// "SURF" at the scale of the app icon, standing on the waterline at the home
+// depth. The submerged half goes through Wordmark.metal: thin-slice refraction,
+// tinted and dissolving with depth. Half strength, so the UI keeps the front row.
+
+private struct WordLayout {
+    let size: Double
+    let xs: [Double]
+
+    static let word = ["S", "U", "R", "F"]
+    static let fontName = "HelveticaNeue-Medium"
+    nonisolated(unsafe) private static var cache: [Double: WordLayout] = [:]
+
+    /// As big as the frame allows with all four letters visible.
+    static func forWidth(_ width: Double) -> WordLayout {
+        if let l = cache[width] { return l }
+        func advance(_ s: String, _ size: Double) -> Double {
+            let font = UIFont(name: fontName, size: size) ?? .systemFont(ofSize: size, weight: .medium)
+            return (s as NSString).size(withAttributes: [.font: font]).width
+        }
+        let probeTotal = word.reduce(0) { $0 + advance($1, 100) } + 3 * Double(word.count - 1)
+        let size = width * 0.97 / (probeTotal / 100)
+        let gap = size * 0.03
+        let widths = word.map { advance($0, size) }
+        var cursor = (width - (widths.reduce(0, +) + gap * Double(word.count - 1))) / 2
+        let xs = widths.map { w -> Double in
+            defer { cursor += w + gap }
+            return cursor
+        }
+        let l = WordLayout(size: size, xs: xs)
+        cache[width] = l
+        return l
+    }
+}
+
+// MARK: - Painter
+
+private struct Painter {
+    let f: Frame
+    let sea: Sea
+    let now: Double
+    let reefCount: Int
+
+    var w: Double { f.w }
+    var h: Double { f.h }
+    var t: Double { f.t }
+    var d: Double { f.d }
+    var m: Double { f.m }
+
+    func draw(_ ctx: GraphicsContext) {
+        let rect = Path(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.fill(rect, with: .linearGradient(
+            Gradient(colors: [gradientColor(d, gradStops, gradTop), gradientColor(d, gradStops, gradBottom)]),
+            startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
+        sky(ctx)
+        clouds.forEach { cloud(ctx, $0) }
+        birds.forEach { bird(ctx, $0) }
+        winds.forEach { wind(ctx, $0) }
+        surface(ctx)
+        wordmark(ctx)
+        foam(ctx)
+        godRays(ctx)
+        whaleLayer(ctx)
+        mantaLayer(ctx)
+        fish.forEach { fishLayer(ctx, $0) }
+        dolphins.forEach { dolphin(ctx, $0) }
+        turtleLayer(ctx)
+        shoals.forEach { shoal(ctx, $0) }
+        baitBallLayer(ctx)
+        jellies.forEach { jelly(ctx, $0) }
+        squidLayer(ctx)
+        combJellies.forEach { combJelly(ctx, $0) }
+        bubbles.forEach { bubble(ctx, $0) }
+        glowLayer(ctx)
+        lanternLayer(ctx)
+        siphonophoreLayer(ctx)
+        anglerLayer(ctx)
+        marineSnow(ctx)
+        glowRibbon(ctx)
+        breath(ctx)
+        seabed(ctx)
+        speedStreaks(ctx)
+    }
+
+    /// Parallax for creatures: centred at `cfg.y` in the middle of their band.
+    func rise(_ s: Swimmer, _ k: Double = seaParallax) -> Double { (s.center - d) * h * k * m }
+
+    /// x of a creature crossing the screen.
+    func crossX(_ s: Swimmer, phaseK: Double, margin: Double, size: Double) -> Double {
+        let span = w + size * margin * 2
+        let p = mod(t * s.speed + s.phase * phaseK, span)
+        return s.dir > 0 ? p - size * margin : w - p + size * margin
+    }
+
+    // MARK: Sky
+
+    func sky(_ ctx: GraphicsContext) {
+        let op = band(d, [0, 0.25, 0.4], [1, 1, 0])
+        guard op > 0 else { return }
+        // Its own gentle parallax, so it stays in the corner through the surface band.
+        let c = ctx.group(op, y: h * (0.18 - d * 0.44 * m) + sin(t * 0.0004) * 6)
+        let cx = w * sunX
+        c.blurred(20).circle(cx, 0, 40, hex(0xfff6d8))
+        c.circle(cx, 0, 30, hex(0xfff2c0))
+    }
+
+    func cloud(_ ctx: GraphicsContext, _ cfg: Cloud) {
+        let op = band(d, [0, 0.22, 0.4], [cfg.op, cfg.op, 0])
+        guard op > 0 else { return }
+        let x = mod(t * cfg.speed + cfg.phase, w + 280) - 220
+        let c = ctx.group(op, x: x, y: h * cfg.y - d * h * skyParallax * m, sx: cfg.s, sy: cfg.s)
+        c.fill(cloudPath, .white)
+        c.stroke(cloudPath, rgba(180, 210, 230, 0.5), 1)
+    }
+
+    func bird(_ ctx: GraphicsContext, _ cfg: Bird) {
+        let op = band(d, [0, 0.18, 0.32], [0.75, 0.75, 0])
+        guard op > 0 else { return }
+        let flap = 5 + sin(t * 0.008 + cfg.phase) * 4
+        let s = cfg.size
+        var p = Path()
+        p.m(-s, 0); p.q(-s * 0.4, -flap, 0, 0); p.q(s * 0.4, -flap, s, 0)
+        let x = mod(t * cfg.speed + cfg.phase * 3, w + 80) - 40
+        let y = h * cfg.y - d * h * skyParallax * m + sin(t * 0.001 + cfg.phase) * 10
+        ctx.group(op, x: x, y: y).stroke(p, hex(0x26435c), 2, round: true, roundJoin: true)
+    }
+
+    func wind(_ ctx: GraphicsContext, _ cfg: Wind) {
+        let op = band(d, [0, 0.14, 0.28], [cfg.op, cfg.op, 0])
+        guard op > 0 else { return }
+        let x = mod(t * cfg.speed + cfg.phase, w + cfg.len + 140) - cfg.len - 70
+        let y = h * cfg.y - d * h * windParallax * m
+        // A travelling ripple along the streak: the whole gust serpents.
+        var p = Path()
+        for i in 0...12 {
+            let fx = Double(i) / 12
+            let yy = sin(fx * .pi * 1.6 + t * 0.0035 + cfg.phase) * 1.3
+            i == 0 ? p.m(fx * cfg.len, yy) : p.l(fx * cfg.len, yy)
+        }
+        ctx.group(op, x: x, y: y).stroke(p, rgba(255, 255, 255, 0.55), cfg.w, round: true)
+    }
+
+    // MARK: Surface
+
+    var surfaceOpacity: Double { band(d, [0.05, 0.13, 0.4, 0.54], [0, 1, 1, 0]) }
+
+    /// One filled swell: a wavy top edge (two summed sines) closed to the bottom.
+    func swell(_ y: Double, _ amp: Double, _ freq: Double, _ phase: Double, _ speed: Double) -> Path {
+        var p = Path()
+        p.m(0, y)
+        for i in 0...42 {
+            let fx = Double(i) / 42
+            p.l(fx * w, y + sin(fx * .pi * freq + t * speed + phase) * amp
+                + sin(fx * .pi * freq * 0.5 - t * speed * 0.7 + phase) * amp * 0.45)
+        }
+        p.l(w, h); p.l(0, h); p.z()
+        return p
+    }
+
+    func surface(_ ctx: GraphicsContext) {
+        let op = surfaceOpacity
+        guard op > 0 else { return }
+        let sy = DiveScene.surfaceY(d, h)
+        let c = ctx.group(op)
+        c.fill(swell(sy - 10, 8, 2.0, 0.0, 0.0012), rgba(127, 224, 238, 0.35))
+        c.fill(swell(sy - 2, 7, 1.6, 1.3, 0.0016), rgba(47, 143, 168, 0.9))
+        c.fill(swell(sy + 6, 9, 2.2, 2.4, 0.0019), with: .linearGradient(
+            Gradient(stops: [.init(color: hex(0x2f8fa8), location: 0), .init(color: hex(0x14526b), location: 0.45),
+                             .init(color: hex(0x072435), location: 1)]),
+            startPoint: CGPoint(x: 0, y: sy), endPoint: CGPoint(x: 0, y: h)))
+    }
+
+    /// The foam rides the front crest exactly; drawn after the wordmark so the
+    /// letters pierce the surface and the foam passes in front of them.
+    func foam(_ ctx: GraphicsContext) {
+        let op = surfaceOpacity
+        guard op > 0 else { return }
+        let y = DiveScene.surfaceY(d, h) + 6
+        var p = Path()
+        for i in 0...42 {
+            let fx = Double(i) / 42
+            let yy = y + sin(fx * .pi * 2.2 + t * 0.0019 + 2.4) * 9 + sin(fx * .pi * 1.1 - t * 0.00133 + 2.4) * 9 * 0.45
+            i == 0 ? p.m(fx * w, yy) : p.l(fx * w, yy)
+        }
+        let c = ctx.group(op)
+        c.stroke(p, rgba(191, 232, 242, 0.35), 14, round: true)
+        c.stroke(p, rgba(255, 255, 255, 0.85), 4.5, round: true)
+    }
+
+    func wordmark(_ ctx: GraphicsContext) {
+        // Only around the resting home; sinks away as soon as you dive.
+        let fade = sea.wordmark.at(now) * band(d, [0.12, 0.15, 0.175, 0.205], [0, 1, 1, 0])
+        guard fade > 0.001 else { return }
+        let L = WordLayout.forWidth(w)
+        let size = L.size
+        let waterY = DiveScene.surfaceY(DiveScene.surfaceDepth, h)
+        var c = ctx
+        c.clip(to: Path(CGRect(x: 0, y: waterY - size * 0.5, width: w, height: size)))
+        c.addFilter(.layerShader(
+            ShaderLibrary.wordmark(.float(waterY), .float(size * 0.4), .float(size * 0.03), .float(size * 0.05),
+                                   .float(t * 0.00055 * m), .float(fade)),
+            maxSampleOffset: CGSize(width: size * 0.12, height: 0)))
+        c.drawLayer { layer in
+            for (i, letter) in WordLayout.word.enumerated() {
+                // Each letter rides the swell on its own phase, through the waterline.
+                let bob = sin(t * 0.0009 + Double(i) * 0.85) * size * 0.05
+                let text = layer.resolve(Text(letter).font(.custom(WordLayout.fontName, fixedSize: size))
+                    .foregroundColor(hex(0xf7fbfd)))
+                let box = text.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
+                let baseline = text.firstBaseline(in: box)
+                layer.draw(text, in: CGRect(x: L.xs[i], y: waterY + size * 0.36 + bob - baseline,
+                                            width: box.width, height: box.height))
+            }
+        }
+    }
+
+    // MARK: Open water
+
+    func godRays(_ ctx: GraphicsContext) {
+        let op = band(d, [0.26, 0.42, 0.6, 0.76], [0, 1, 0.4, 0])
+        guard op > 0 else { return }
+        for r in rays {
+            let sx = w * sunX
+            let topX = sx + r.spread * w * 0.12 // tight near the sun
+            let botX = sx + r.spread * w * 0.85 // splayed out at depth
+            var p = Path()
+            p.m(topX - r.w * 0.4, -40); p.l(topX + r.w * 0.4, -40); p.l(botX + r.w * 1.1, h); p.l(botX - r.w * 1.1, h); p.z()
+            let beam = 0.1 + 0.14 * (0.5 + 0.5 * sin(t * 0.0009 + r.phase * 2))
+            ctx.group(op * beam, x: sin(t * r.sway + r.phase) * 26).blurred(20).fill(p, hex(0xd4f0ff))
+        }
+    }
+
+    func whalePath(_ s: Double) -> Path {
+        var p = Path()
+        p.m(s * 0.9, 0)
+        p.q(s * 0.9, -s * 0.4, s * 0.2, -s * 0.4)
+        p.q(-s * 0.6, -s * 0.34, -s * 0.95, -s * 0.12)
+        p.l(-s * 1.28, -s * 0.34)
+        p.q(-s * 1.05, 0, -s * 1.28, s * 0.34)
+        p.l(-s * 0.95, s * 0.12)
+        p.q(-s * 0.6, s * 0.38, s * 0.2, s * 0.44)
+        p.q(s * 0.9, s * 0.46, s * 0.9, 0)
+        p.z()
+        p.m(s * 0.1, s * 0.3) // pectoral fin
+        p.q(-s * 0.1, s * 0.72, -s * 0.35, s * 0.6)
+        p.q(-s * 0.12, s * 0.42, s * 0.1, s * 0.3)
+        p.z()
+        return p
+    }
+
+    // A whale and her calf drifting through the abyss.
+    func whaleLayer(_ ctx: GraphicsContext) {
+        let cfg = whale
+        let op = band(d, cfg.appear, [0, 0.7, 0.7, 0])
+        guard op > 0 else { return }
+        let s = w * cfg.size
+        let span = w + s * 3.2
+        let prog = mod(t * cfg.speed + cfg.phase, span)
+        let x = cfg.dir > 0 ? prog - s * 1.6 : w - prog + s * 1.6
+        let y = h * cfg.y + rise(cfg, 3) + sin(t * 0.0006 + cfg.phase) * 12
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        let body = whalePath(s)
+        c.fill(body, cfg.color)
+        c.circle(s * 0.52, -s * 0.08, 2.4, rgba(10, 26, 36, 0.9))
+        let calf = c.group(1, x: -s * 0.5, y: -s * 0.62, sx: 0.42, sy: 0.42)
+        calf.fill(body, rgba(30, 68, 90, 0.66))
+        calf.circle(s * 0.52, -s * 0.08, 2.2, rgba(10, 26, 36, 0.8))
+    }
+
+    // A manta ray gliding across the twilight boundary.
+    func mantaLayer(_ ctx: GraphicsContext) {
+        let cfg = manta
+        let op = band(d, cfg.appear, [0, 0.85, 0.85, 0])
+        guard op > 0 else { return }
+        let s = w * cfg.size
+        let flap = sin(t * 0.0014 + cfg.phase)
+        var wings = Path()
+        wings.m(-s * 0.2, s * 0.01) // far wing, below
+        wings.q(s * 0.02, s * 0.12, s * 0.14, s * 0.3 + flap * s * 0.09)
+        wings.q(-s * 0.06, s * 0.14, -s * 0.3, s * 0.04)
+        wings.z()
+        wings.m(s * 0.48, 0) // body
+        wings.q(s * 0.2, -s * 0.09, -s * 0.34, -s * 0.03)
+        wings.q(-s * 0.44, 0, -s * 0.34, s * 0.05)
+        wings.q(s * 0.2, s * 0.09, s * 0.48, 0)
+        wings.z()
+        wings.m(-s * 0.26, -s * 0.02) // near wing, above
+        wings.q(0, -s * 0.14, s * 0.18, -s * 0.36 - flap * s * 0.13)
+        wings.q(-s * 0.04, -s * 0.16, -s * 0.4, -s * 0.03)
+        wings.z()
+        var tail = Path()
+        tail.m(-s * 0.4, 0)
+        tail.q(-s * 0.62, flap * 6, -s * 0.85, -flap * 8)
+        let span = w + s * 3
+        let prog = mod(t * cfg.speed + cfg.phase * 8, span)
+        let x = cfg.dir > 0 ? prog - s * 1.5 : w - prog + s * 1.5
+        let y = h * cfg.y + rise(cfg, 4) + sin(t * 0.0008 + cfg.phase) * 14
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        c.fill(wings, rgba(38, 72, 96, 0.85))
+        c.stroke(tail, rgba(38, 72, 96, 0.85), 2.5, round: true)
+    }
+
+    // Fish drift up as you descend; bright reef fish in the shallows, dark ones deep.
+    func fishLayer(_ ctx: GraphicsContext, _ cfg: Swimmer) {
+        let op = band(d, cfg.appear, [0, 1, 1, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var p = Path()
+        p.oval(-s * 0.5, -s * 0.3, s, s * 0.6)
+        p.m(-s * 0.42, 0); p.l(-s * 0.85, -s * 0.34); p.l(-s * 0.64, 0); p.l(-s * 0.85, s * 0.34); p.z() // forked tail
+        p.m(-s * 0.05, -s * 0.26); p.l(s * 0.14, -s * 0.52); p.l(s * 0.26, -s * 0.24); p.z() // dorsal fin
+        let x = crossX(cfg, phaseK: 1, margin: 1.5, size: s)
+        let y = h * cfg.y + rise(cfg) + sin(t * 0.002 + cfg.phase) * 7
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        c.fill(p, cfg.color)
+        c.circle(s * 0.28, -s * 0.05, 1.6, hex(0x0b1a22))
+    }
+
+    // Dolphins in the sunlit blue: close enough to glide past the home now and then.
+    func dolphin(_ ctx: GraphicsContext, _ cfg: Swimmer) {
+        let op = band(d, cfg.appear, [0, 0.95, 0.95, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var p = Path()
+        p.m(s * 0.56, -s * 0.01)
+        p.q(s * 0.4, -s * 0.14, s * 0.12, -s * 0.16)
+        p.l(s * 0.02, -s * 0.36)
+        p.q(-s * 0.08, -s * 0.22, -s * 0.16, -s * 0.15)
+        p.q(-s * 0.38, -s * 0.1, -s * 0.5, -s * 0.03)
+        p.l(-s * 0.64, -s * 0.18)
+        p.q(-s * 0.56, -s * 0.01, -s * 0.64, s * 0.14)
+        p.l(-s * 0.48, s * 0.04)
+        p.q(-s * 0.2, s * 0.15, s * 0.1, s * 0.15)
+        p.q(s * 0.38, s * 0.12, s * 0.56, -s * 0.01)
+        p.z()
+        p.m(s * 0.16, s * 0.06) // pectoral fin
+        p.q(s * 0.05, s * 0.3, -s * 0.06, s * 0.34)
+        p.q(s * 0.02, s * 0.16, s * 0.1, s * 0.05)
+        p.z()
+        let x = crossX(cfg, phaseK: 4, margin: 2, size: s)
+        // Porpoising: a long swimming undulation, the nose pitching along it.
+        let y = h * cfg.y + rise(cfg) + sin(t * 0.0016 + cfg.phase) * 16
+        let pitch = cos(t * 0.0016 + cfg.phase) * 0.12
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir, rot: pitch)
+        c.fill(p, hex(0x7fb2d0))
+        c.circle(s * 0.34, -s * 0.05, 1.8, hex(0x0b1a22))
+    }
+
+    // A sea turtle rowing through the sunlit zone.
+    func turtleLayer(_ ctx: GraphicsContext) {
+        let cfg = turtle
+        let op = band(d, cfg.appear, [0, 0.95, 0.95, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var body = Path()
+        body.oval(-s * 0.5, -s * 0.12, s, s * 0.3)
+        body.oval(s * 0.42, -s * 0.14, s * 0.3, s * 0.26)
+        var shell = Path()
+        shell.m(-s * 0.48, -s * 0.02)
+        shell.q(-s * 0.3, -s * 0.46, 0, -s * 0.48)
+        shell.q(s * 0.34, -s * 0.44, s * 0.44, -s * 0.02)
+        shell.z()
+        let k = sin(t * 0.0021 + cfg.phase)
+        var fl = Path()
+        fl.m(s * 0.16, s * 0.06)
+        fl.q(s * 0.02, s * 0.28 + k * s * 0.1, -s * 0.1, s * 0.44 + k * s * 0.16)
+        fl.q(s * 0.12, s * 0.3, s * 0.24, s * 0.1)
+        fl.z()
+        fl.m(-s * 0.3, s * 0.08)
+        fl.q(-s * 0.42, s * 0.2 + k * s * 0.06, -s * 0.54, s * 0.24 + k * s * 0.08)
+        fl.q(-s * 0.38, s * 0.16, -s * 0.26, s * 0.1)
+        fl.z()
+        let x = crossX(cfg, phaseK: 5, margin: 2, size: s)
+        let y = h * cfg.y + rise(cfg) + sin(t * 0.0011 + cfg.phase) * 10
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        c.fill(fl, hex(0x3f8f6e))
+        c.fill(body, hex(0x57b389))
+        c.fill(shell, hex(0x2f7d5f))
+        c.circle(s * 0.6, -s * 0.04, 2, hex(0x0b1a22))
+    }
+
+    // A shoal of tiny fish moving as one shimmering cluster.
+    func shoal(_ ctx: GraphicsContext, _ cfg: Swimmer) {
+        let op = band(d, cfg.appear, [0, 0.85, 0.85, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var p = Path()
+        for (k, o) in shoalOffsets.enumerated() {
+            let cx = o.0
+            let cy = o.1 + sin(t * 0.004 + Double(k)) * 3
+            p.oval(cx - s * 0.55, cy - s * 0.32, s * 1.1, s * 0.64)
+            p.m(cx - s * 0.45, cy); p.l(cx - s * 1.05, cy - s * 0.5); p.l(cx - s * 1.05, cy + s * 0.5); p.z()
+        }
+        let prog = mod(t * cfg.speed + cfg.phase, w + 200)
+        let x = cfg.dir > 0 ? prog - 90 : w - prog + 90
+        ctx.group(op, x: x, y: h * cfg.y + rise(cfg), sx: cfg.dir).fill(p, cfg.color)
+    }
+
+    // A bait ball: a ring of tiny fish swirling as one silver vortex.
+    func baitBallLayer(_ ctx: GraphicsContext) {
+        let cfg = baitBall
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0]) * (0.72 + 0.28 * sin(t * 0.0014 + cfg.phase))
+        guard op > 0 else { return }
+        let n = 16, r = 62.0, s = cfg.size
+        var p = Path()
+        for k in 0..<n {
+            let dk = Double(k)
+            let a = t * cfg.speed + dk / Double(n) * .pi * 2 + sin(t * 0.0009 + dk * 2.1) * 0.18
+            let rx = r * (1 + sin(t * 0.0007 + dk) * 0.14)
+            let ry = r * 0.58 * (1 + cos(t * 0.0008 + dk * 1.7) * 0.14)
+            let cx = cos(a) * rx, cy = sin(a) * ry
+            let tx = -sin(a) * rx, ty = cos(a) * ry // along the orbit
+            let len = (tx * tx + ty * ty).squareRoot()
+            let L = len == 0 ? 1 : len
+            let dx = tx / L * s, dy = ty / L * s
+            let px = -dy * 0.38, py = dx * 0.38
+            p.m(cx + dx, cy + dy); p.l(cx + px, cy + py); p.l(cx - dx * 1.1, cy - dy * 1.1); p.l(cx - px, cy - py); p.z()
+        }
+        let x = w * cfg.x + sin(t * 0.0003 + cfg.phase) * w * 0.16
+        let y = h * cfg.y + rise(cfg) + sin(t * 0.0005 + cfg.phase) * 18
+        ctx.group(op, x: x, y: y).fill(p, rgba(196, 226, 238, 0.9))
+    }
+
+    // Jellyfish drift and pulse in the twilight and midnight zones.
+    func jelly(_ ctx: GraphicsContext, _ cfg: Swimmer) {
+        let op = band(d, cfg.appear, [0, 0.85, 0.85, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var bell = Path()
+        bell.m(-s * 0.5, 0)
+        bell.q(-s * 0.55, -s * 0.8, 0, -s * 0.8)
+        bell.q(s * 0.55, -s * 0.8, s * 0.5, 0)
+        bell.q(s * 0.33, s * 0.1, s * 0.16, 0)
+        bell.q(s * 0.08, s * 0.1, 0, 0)
+        bell.q(-s * 0.08, s * 0.1, -s * 0.16, 0)
+        bell.q(-s * 0.33, s * 0.1, -s * 0.5, 0)
+        bell.z()
+        var tent = Path()
+        for i in -2...2 {
+            let di = Double(i), bx = di * s * 0.15
+            tent.m(bx, 0)
+            tent.q(bx + sin(t * 0.003 + di + cfg.phase) * 6, s * 0.5, bx + sin(t * 0.002 + di) * 9, s * 0.95)
+        }
+        let pulse = 1 + sin(t * 0.002 + cfg.phase) * 0.12
+        let x = w * cfg.x + sin(t * cfg.drift + cfg.phase) * 22
+        let y = h * 0.5 + rise(cfg) + sin(t * 0.0012 + cfg.phase) * 14
+        let c = ctx.group(op, x: x, y: y, sx: 2 - pulse, sy: pulse)
+        c.stroke(tent, cfg.color, 2, round: true)
+        c.blurred(4).fill(bell, cfg.color)
+    }
+
+    // A small squid drifting through the twilight, tentacles trailing.
+    func squidLayer(_ ctx: GraphicsContext) {
+        let cfg = squid
+        let op = band(d, cfg.appear, [0, 0.8, 0.8, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var mantle = Path()
+        mantle.m(s * 0.7, 0)
+        mantle.q(s * 0.3, -s * 0.26, -s * 0.1, -s * 0.2)
+        mantle.q(-s * 0.32, 0, -s * 0.1, s * 0.2)
+        mantle.q(s * 0.3, s * 0.26, s * 0.7, 0)
+        mantle.z()
+        mantle.m(s * 0.44, -s * 0.1); mantle.l(s * 0.66, -s * 0.32); mantle.l(s * 0.7, -s * 0.02); mantle.z()
+        var tent = Path()
+        for i in -2...2 {
+            let di = Double(i)
+            tent.m(-s * 0.22, di * s * 0.07)
+            tent.q(-s * 0.55, di * s * 0.12 + sin(t * 0.003 + di + cfg.phase) * 4,
+                   -s * 0.9, di * s * 0.16 + sin(t * 0.0024 + di * 1.7 + cfg.phase) * 6)
+        }
+        let x = crossX(cfg, phaseK: 3, margin: 2, size: s)
+        let y = h * cfg.y + rise(cfg) + sin(t * 0.0013 + cfg.phase) * 9
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        c.stroke(tent, rgba(214, 164, 222, 0.6), 2, round: true)
+        c.fill(mantle, rgba(214, 164, 222, 0.55))
+        c.circle(-s * 0.06, 0, 2.6, hex(0x0b1a22))
+    }
+
+    // Comb jellies: glassy bells with rows of running rainbow lights.
+    func combJelly(_ ctx: GraphicsContext, _ cfg: Swimmer) {
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        let bell = Path(ellipseIn: CGRect(x: -s * 0.5, y: -s * 0.62, width: s, height: s * 1.24))
+        let x = w * cfg.x + sin(t * cfg.drift + cfg.phase) * 26
+        let y = h * cfg.y + rise(cfg) + sin(t * 0.0009 + cfg.phase) * 12
+        let c = ctx.group(op, x: x, y: y, rot: sin(t * 0.0005 + cfg.phase) * 0.16)
+        c.blurred(3).fill(bell, rgba(190, 222, 236, 0.14))
+        c.stroke(bell, rgba(196, 230, 242, 0.45), 1.2)
+        // Bead j on row r belongs to color (j + r) % 3; every bead slides toward the tail.
+        let a = s * 0.5, b = s * 0.62
+        for ci in 0..<3 {
+            var p = Path()
+            for r in 0..<combRows.count {
+                for j in 0..<6 where (j + r) % 3 == ci {
+                    let tt = mod(mod(Double(j) / 6 + t * 0.00035 + Double(r) * 0.17 + cfg.phase, 1) + 1, 1)
+                    let by = -b + tt * b * 2
+                    let bulge = max(0, 1 - (by / b) * (by / b)).squareRoot()
+                    p.oval(combRows[r] * a * bulge - 1.6, by - 1.6, 3.2, 3.2)
+                }
+            }
+            c.fill(p, combColors[ci])
+        }
+    }
+
+    func bubble(_ ctx: GraphicsContext, _ cfg: BubbleCfg) {
+        let op = band(d, [0.42, 0.55, 1], [0, 0.55, 0.55])
+        guard op > 0 else { return }
+        // The depth term makes bubbles rush up as you dive, wrapping in from below.
+        let y = h + 30 - mod(t * cfg.speed + cfg.phase + d * h * seaParallax * m, h + 60)
+        let x = w * cfg.x + sin(t * 0.003 + cfg.phase) * cfg.wobble
+        ctx.group(op, x: x, y: y).stroke(Path(ellipseIn: CGRect(x: -cfg.r, y: -cfg.r, width: cfg.r * 2, height: cfg.r * 2)),
+                                         rgba(255, 255, 255, 0.6), 1.2)
+    }
+
+    // Bioluminescent plankton twinkling in the deep.
+    func glowLayer(_ ctx: GraphicsContext) {
+        let dband = band(d, [0.55, 0.68, 0.95, 1], [0, 1, 1, 0.3])
+        guard dband > 0 else { return }
+        let r0 = (0.8 - d) * h * 4.5 * m
+        for g in glow {
+            let op = dband * (0.35 + 0.65 * (0.5 + 0.5 * sin(t * g.tw + g.phase)))
+            let x = w * g.x + sin(t * 0.0006 + g.phase) * 10
+            ctx.group(op, x: x, y: h * g.y + r0).circle(0, 0, g.r, hex(0x8ffce0))
+        }
+    }
+
+    // Lanternfish: small dark bodies stitched with glowing photophores.
+    func lanternLayer(_ ctx: GraphicsContext) {
+        let cfg = lanterns
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var bodies = Path(), lights = Path()
+        for (k, o) in lanternOffsets.enumerated() {
+            let cx = o.0, cy = o.1 + sin(t * 0.004 + Double(k) * 1.3) * 2.5
+            bodies.oval(cx - s * 0.55, cy - s * 0.3, s * 1.1, s * 0.6)
+            bodies.m(cx - s * 0.45, cy); bodies.l(cx - s * 1.0, cy - s * 0.45); bodies.l(cx - s * 1.0, cy + s * 0.45); bodies.z()
+            lights.oval(cx - s * 0.25 - 1.1, cy + s * 0.16 - 1.1, 2.2, 2.2)
+            lights.oval(cx + s * 0.2 - 1.1, cy + s * 0.18 - 1.1, 2.2, 2.2)
+        }
+        let prog = mod(t * cfg.speed + cfg.phase, w + 220)
+        let x = cfg.dir > 0 ? prog - 100 : w - prog + 100
+        let c = ctx.group(op, x: x, y: h * cfg.y + rise(cfg), sx: cfg.dir)
+        c.fill(bodies, rgba(28, 50, 68, 0.95))
+        c.fill(lights, rgba(143, 252, 224, 0.95))
+    }
+
+    // A siphonophore: a drifting chain of linked glowing bells.
+    func siphonophoreLayer(_ ctx: GraphicsContext) {
+        let cfg = siphonophore
+        let op = band(d, cfg.appear, [0, 0.75, 0.75, 0])
+        guard op > 0 else { return }
+        var line = Path(), beads = Path()
+        for i in 0...10 {
+            let y = Double(i) / 10 * cfg.size
+            let x = sin(Double(i) * 0.8 + t * 0.0012 + cfg.phase) * 9
+            i == 0 ? line.m(x, y) : line.l(x, y)
+            let r = i % 2 == 0 ? 2.4 : 1.4
+            beads.oval(x - r, y - r, r * 2, r * 2)
+        }
+        let x = w * cfg.x + sin(t * cfg.drift + cfg.phase) * 20
+        let y = h * 0.35 + rise(cfg, 5) + sin(t * 0.0009 + cfg.phase) * 10
+        let c = ctx.group(op, x: x, y: y)
+        c.stroke(line, rgba(150, 220, 255, 0.4), 1.5)
+        c.fill(beads, rgba(174, 242, 255, 0.85))
+    }
+
+    // The anglerfish: the darkest stretch of the dive gets its lantern.
+    func anglerLayer(_ ctx: GraphicsContext) {
+        let cfg = angler
+        let op = band(d, cfg.appear, [0, 0.95, 0.95, 0])
+        guard op > 0 else { return }
+        let s = cfg.size
+        var body = Path()
+        body.m(s * 0.52, -s * 0.06)
+        body.q(s * 0.18, -s * 0.44, -s * 0.16, -s * 0.36)
+        body.q(-s * 0.52, -s * 0.22, -s * 0.66, -s * 0.02)
+        body.l(-s * 0.9, -s * 0.2)
+        body.q(-s * 0.8, 0, -s * 0.9, s * 0.2)
+        body.l(-s * 0.66, s * 0.06)
+        body.q(-s * 0.3, s * 0.4, s * 0.12, s * 0.34)
+        body.q(s * 0.4, s * 0.3, s * 0.58, s * 0.2)
+        body.q(s * 0.3, s * 0.08, s * 0.52, -s * 0.06)
+        body.z()
+        var teeth = Path()
+        teeth.m(s * 0.42, -s * 0.03); teeth.l(s * 0.45, s * 0.06); teeth.l(s * 0.48, -s * 0.01); teeth.z()
+        teeth.m(s * 0.3, s * 0.02); teeth.l(s * 0.33, s * 0.1); teeth.l(s * 0.37, s * 0.03); teeth.z()
+        teeth.m(s * 0.5, s * 0.16); teeth.l(s * 0.5, s * 0.06); teeth.l(s * 0.55, s * 0.14); teeth.z()
+        teeth.m(s * 0.38, s * 0.22); teeth.l(s * 0.4, s * 0.12); teeth.l(s * 0.45, s * 0.2); teeth.z()
+        let lx = s * 0.52 + sin(t * 0.0016 + cfg.phase) * 3
+        let ly = -s * 0.56 + sin(t * 0.002 + cfg.phase) * 4
+        var rod = Path()
+        rod.m(s * 0.14, -s * 0.38)
+        rod.q(s * 0.3, -s * 0.72, lx, ly)
+        let x = crossX(cfg, phaseK: 6, margin: 2, size: s)
+        let y = h * cfg.y + rise(cfg, 3.5) + sin(t * 0.0009 + cfg.phase) * 9
+        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        c.fill(body, hex(0x0d1e2c))
+        c.fill(teeth, hex(0xcfe8f0))
+        c.circle(s * 0.2, -s * 0.14, 2.6, hex(0x9fd2e2))
+        c.stroke(rod, rgba(174, 242, 255, 0.65), 2, round: true)
+        let lure = c.group(0.65 + 0.35 * sin(t * 0.003 + cfg.phase), x: lx, y: ly)
+        lure.blurred(10).circle(0, 0, 8, hex(0xaef2ff))
+        lure.circle(0, 0, 3.2, hex(0xeefcff))
+    }
+
+    // Marine snow: pale specks sinking through the deep, rushing up as you descend.
+    func marineSnow(_ ctx: GraphicsContext) {
+        let op = band(d, [0.48, 0.6, 0.96, 1], [0, 0.45, 0.45, 0.2])
+        guard op > 0 else { return }
+        var p = Path()
+        let total = h + 40
+        for c in snow {
+            var y = mod(t * c.speed + c.phase - d * h * 5 * m, total)
+            if y < 0 { y += total }
+            y -= 20
+            let x = w * c.fx + sin(t * 0.0006 + c.phase) * c.wob
+            p.oval(x - c.r, y - c.r, c.r * 2, c.r * 2)
+        }
+        ctx.group(op).fill(p, rgba(224, 240, 248, 0.7))
+    }
+
+    // A current of glowing motes flowing along a standing wave, a river of light.
+    func glowRibbon(_ ctx: GraphicsContext) {
+        let op = band(d, [0.62, 0.72, 0.94, 1], [0, 0.9, 0.9, 0.35])
+        guard op > 0 else { return }
+        var p = Path()
+        let span = w + 160
+        let yBase = h * 0.5 + (0.82 - d) * h * 5 * m
+        for k in 0..<26 {
+            let x = mod(Double(k) / 26 * span + t * 0.014, span) - 80
+            let y = yBase + sin(x * 0.016 + t * 0.0009) * 34 + sin(x * 0.007 - t * 0.0006) * 18
+            let r = 1 + Double(k % 3) * 0.7
+            p.oval(x - r, y - r, r * 2, r * 2)
+        }
+        let c = ctx.group(op)
+        c.blurred(6).fill(p, rgba(143, 252, 224, 0.5))
+        c.fill(p, rgba(214, 255, 244, 0.9))
+    }
+
+    // On the exhale you sink and the filaments glide up past you; on the inhale a
+    // few drift back down, fainter. Each fires once per breath.
+    func breath(_ ctx: GraphicsContext) {
+        let amp = sea.breathAmp.at(now)
+        guard amp > 0 else { return }
+        let bt = sea.breathT.at(now)
+        let up = sea.breathDir >= 0
+        for c in breathStreaks {
+            let u = min(1, max(0, (bt - c.d) / c.dur))
+            let op = sin(.pi * u) * amp * (up || c.inhale ? 1 : 0) * 0.26 * (0.4 + 0.6 * m)
+            guard op > 0 else { continue }
+            let travel = (up ? h * 0.5 : h * 0.3) * (0.5 + 0.5 * m)
+            let y0 = up ? h * (0.45 + c.sf * 0.45) : h * (0.1 + c.sf * 0.35)
+            let y = up ? y0 - u * travel : y0 + u * travel
+            let sway = sin(u * .pi * 2 + c.sf * 7) * 3
+            var p = Path()
+            p.m(0, -c.len / 2); p.l(0, c.len / 2)
+            ctx.group(op, x: w * c.x + sway, y: y, sy: 0.7 + sin(.pi * u) * 0.5).stroke(p, hex(0xdbf3ff), c.w, round: true)
+        }
+    }
+
+    // MARK: Seabed and reef
+
+    func seabed(_ ctx: GraphicsContext) {
+        let op = band(d, [0.9, 0.97, 1], [0, 1, 1])
+        guard op > 0 else { return }
+        // Surfaces on the final stretch and sits high, so the copy rests on sand.
+        let top = band(d, [0.9, 1], [h + 120, h * 0.16])
+        let c = ctx.group(op)
+        let planted = (0..<min(reefCount, DiveScene.reefCap)).map(reefCfg)
+        let sproutV = sea.sprout.at(now)
+        let sprouting = reefCount < DiveScene.reefCap && sproutV > 0 ? reefCfg(reefCount) : nil
+
+        for cfg in planted where reefBuried.contains(cfg.kind) { reefItem(c, cfg, top, 1) }
+        if let s = sprouting, reefBuried.contains(s.kind) { reefItem(c, s, top, sproutV) }
+
+        var sand = Path()
+        sand.m(0, top + 14)
+        for i in 0...14 {
+            let fx = Double(i) / 14
+            sand.l(fx * w, top + sin(fx * .pi * 3) * 10)
+        }
+        sand.l(w, h); sand.l(0, h); sand.z()
+        c.fill(sand, with: .linearGradient(Gradient(colors: [hex(0xe8c878), hex(0xc79a4e)]),
+                                           startPoint: CGPoint(x: 0, y: top - 10), endPoint: CGPoint(x: 0, y: h)))
+
+        for cfg in planted where !reefBuried.contains(cfg.kind) { reefItem(c, cfg, top, 1) }
+        if let s = sprouting, !reefBuried.contains(s.kind) { reefItem(c, s, top, sproutV) }
+
+        // Garden eels easing in and out of their burrows.
+        var eelPath = Path()
+        for (i, e) in eels.enumerated() {
+            let x = w * e.fx
+            let base = top + 26 + Double(i) * 2
+            let hh = e.h * (0.55 + 0.45 * sin(t * 0.00042 + e.phase * 2))
+            eelPath.m(x, base)
+            eelPath.q(x + sin(t * 0.0016 + e.phase) * 5, base - hh * 0.55, x + sin(t * 0.0011 + e.phase * 1.7) * 8, base - hh)
+        }
+        c.stroke(eelPath, hex(0x9fb08e), 3, round: true)
+
+        // The crab: the reef's permanent resident.
+        var legs = Path()
+        for i in -1...1 {
+            let di = Double(i)
+            let lift = sin(t * 0.004 + di * 2) * 1.5
+            legs.m(-6 + di * 2, 2); legs.q(-12 + di * 3, 6 + lift, -15 + di * 3, 10)
+            legs.m(6 - di * 2, 2); legs.q(12 - di * 3, 6 - lift, 15 - di * 3, 10)
+        }
+        let crab = c.group(1, x: w * 0.78 + sin(t * 0.0004) * 24, y: top + 30)
+        crab.stroke(legs, hex(0xb34a36), 2, round: true)
+        crab.circle(0, 0, 7, hex(0xcf5a3f))
+        crab.circle(-8, -3, 2.6, hex(0xcf5a3f))
+        crab.circle(8, -3, 2.6, hex(0xcf5a3f))
+        crab.circle(-3, -2, 1.1, hex(0x2a1208))
+        crab.circle(3, -2, 1.1, hex(0x2a1208))
+    }
+
+    func reefItem(_ ctx: GraphicsContext, _ cfg: ReefCfg, _ top: Double, _ grow: Double) {
+        let k = cfg.s * grow
+        let ph = cfg.phase
+        var c = ctx.group(1, x: w * cfg.x, y: top + cfg.yOff, sx: k, sy: k)
+        switch cfg.kind {
+        case .algae:
+            let sway = sin(t * 0.0018 + ph) * 10
+            var p = Path()
+            p.m(0, 0); p.q(sway * 0.5, -36, sway, -66)
+            c.stroke(p, algaeHues[cfg.hue], 5.5, round: true)
+        case .coral:
+            c.rotate(by: .radians(sin(t * 0.0015 + ph) * 0.04))
+            let s = 24.0
+            var p = Path()
+            p.m(0, 0); p.l(0, -s)
+            p.m(0, -s * 0.5); p.l(-s * 0.6, -s * 1.1)
+            p.m(0, -s * 0.6); p.l(s * 0.6, -s * 1.2)
+            p.m(0, -s * 0.85); p.l(-s * 0.3, -s * 1.4)
+            c.stroke(p, coralHues[cfg.hue], 4.5, round: true, roundJoin: true)
+        case .anemone:
+            var p = Path()
+            for i in 0..<8 {
+                let di = Double(i)
+                let a = -Double.pi / 2 + (di / 7 - 0.5) * 1.9
+                let sway = sin(t * 0.002 + ph + di) * 3
+                let bx = cos(a) * 4
+                p.m(bx, 0)
+                p.q(bx + cos(a) * 11 + sway * 0.5, sin(a) * 11, bx + cos(a) * 22 + sway, sin(a) * 22)
+            }
+            c.stroke(p, anemoneHues[cfg.hue], 3.5, round: true)
+        case .shell:
+            var body = Path()
+            body.m(-11, 0); body.q(-11, -16, 0, -17); body.q(11, -16, 11, 0); body.z()
+            var ridges = Path()
+            ridges.m(0, -1); ridges.l(-5.5, -14); ridges.m(0, -1); ridges.l(0, -16); ridges.m(0, -1); ridges.l(5.5, -14)
+            c.fill(body, shellHues[cfg.hue])
+            c.stroke(ridges, rgba(36, 23, 4, 0.28), 1.4, round: true)
+        case .starfish:
+            c.rotate(by: .radians(ph * 0.01))
+            var p = Path()
+            for i in 0..<10 {
+                let a = Double(i) * .pi / 5 - .pi / 2
+                let rad = i % 2 == 0 ? 10.0 : 4.2
+                i == 0 ? p.m(cos(a) * rad, sin(a) * rad) : p.l(cos(a) * rad, sin(a) * rad)
+            }
+            p.z()
+            c.fill(p, starHues[cfg.hue])
+        case .seahorse:
+            let lean = sin(t * 0.0012 + ph) * 2
+            var body = Path()
+            body.m(-6 + lean, -40); body.q(8 + lean, -36, 6, -22); body.q(4, -10, 2, -7); body.q(-5, 0, 1, 3); body.q(6, 5, 3, 1)
+            var snout = Path()
+            snout.m(-6, -40); snout.l(-15, -37)
+            c.stroke(body, hex(0xe8c060), 7, round: true)
+            c.stroke(snout, hex(0xe8c060), 3.5, round: true)
+            c.circle(-4, -41, 1.6, hex(0x0b1a22))
+        case .clownfish:
+            // Hovers over the reef instead of resting on it.
+            c = ctx.group(1, x: w * cfg.x + sin(t * 0.0009 + ph) * 8,
+                          y: top + cfg.yOff - 30 + sin(t * 0.0015 + ph) * 5, sx: k, sy: k)
+            var body = Path()
+            body.oval(-9, -6, 18, 12)
+            body.m(-8, 0); body.l(-14, -5); body.l(-14, 5); body.z()
+            var stripes = Path()
+            stripes.oval(-4.4, -5.6, 3.2, 11.2)
+            stripes.oval(3.2, -4.8, 2.8, 9.6)
+            c.fill(body, hex(0xe8823f))
+            c.fill(stripes, hex(0xf4efe2))
+            c.circle(5.5, -1.5, 1.3, hex(0x0b1a22))
+        case .octopus:
+            var head = Path()
+            head.m(-10, 0); head.q(-11, -17, 0, -17); head.q(11, -17, 10, 0); head.z()
+            var arms = Path()
+            for i in -2...2 {
+                let di = Double(i)
+                arms.m(di * 4.2, -2)
+                arms.q(di * 5 + sin(t * 0.003 + di + ph) * 3, 6, di * 6.4 + sin(t * 0.002 + di * 1.4 + ph) * 4, 12)
+            }
+            c.stroke(arms, hex(0x9a6fc0), 3, round: true)
+            c.fill(head, hex(0x9a6fc0))
+            c.circle(-3.5, -8, 1.4, hex(0x0b1a22))
+            c.circle(3.5, -8, 1.4, hex(0x0b1a22))
+        case .anchor:
+            c.rotate(by: .radians(-0.14))
+            var p = Path()
+            p.oval(-3.5, -37, 7, 7)
+            p.m(0, -30); p.l(0, 6)
+            p.m(-8, -24); p.l(8, -24)
+            p.m(-14, -8); p.q(0, 12, 14, -8)
+            c.stroke(p, rgba(52, 72, 92, 0.9), 3.5, round: true)
+        }
+    }
+
+    // Vertical speed streaks, only during the onboarding's between-step surge.
+    // They rush the way the world moves past you: up while diving, down surfacing.
+    func speedStreaks(_ ctx: GraphicsContext) {
+        let op = sea.surge.at(now) * 0.35
+        guard op > 0 else { return }
+        for s in streaks {
+            let total = h + s.len + 60
+            let base = mod(t * s.speed + s.phase * 40, total)
+            let y = sea.direction >= 0 ? h + 30 - base : base - s.len - 30
+            var p = Path()
+            p.m(0, 0); p.l(0, s.len)
+            ctx.group(op, x: w * s.x, y: y).stroke(p, hex(0xdbf3ff), s.w, round: true)
+        }
+    }
+}

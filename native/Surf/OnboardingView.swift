@@ -1,0 +1,345 @@
+import SwiftUI
+
+// The first run: ten steps that dive from the sky to the seabed, then rise to the
+// surface. Every step's copy is 1.0's, word for word.
+
+private let reasonsList = [
+    "Reclaim my time", "Sleep better", "Save money", "Feel in control",
+    "My health", "Be present", "Self-respect", "Less anxiety",
+]
+
+private let timeBuckets: [(TimeBucket, String)] = [
+    (.morning, "Morning"), (.midday, "Midday"), (.evening, "Evening"), (.late, "Late night"), (.allday, "All day"),
+]
+
+private let timePhrase: [TimeBucket: String] = [
+    .morning: "in the morning", .midday: "around midday", .evening: "in the evening",
+    .late: "late at night", .allday: "all day long",
+]
+
+private enum Step: CaseIterable { case welcome, science, urges, timing, why, vision, future, mirror, privacy, arrival }
+
+/// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
+/// water, sand ink on the seabed.
+private struct Scheme { let ink, inkDim, accent, line, inputBg: Color }
+private let schemes: [Scheme] = [
+    Scheme(ink: Color(hex: 0x0a2a3a), inkDim: Color(hex: 0x35617a), accent: Color(hex: 0x0e6f96), line: Color(hex: 0xa9cfe0), inputBg: Color(hex: 0xeef6fa)),
+    Scheme(ink: Color(hex: 0x0a2a3a), inkDim: Color(hex: 0x35617a), accent: Color(hex: 0x0e7c99), line: Color(hex: 0x8fbdd4), inputBg: Color(hex: 0xe6f2f7)),
+    Scheme(ink: Color(hex: 0xf2fbfe), inkDim: Color(hex: 0xcfeaf4), accent: Color(hex: 0x7fe6f2), line: .rgba(255, 255, 255, 0.35), inputBg: .rgba(4, 24, 36, 0.45)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb9d6e4), accent: Color(hex: 0x6fddee), line: .rgba(255, 255, 255, 0.3), inputBg: .rgba(4, 22, 32, 0.5)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xa9c6d6), accent: Color(hex: 0x5ad1e6), line: .rgba(255, 255, 255, 0.26), inputBg: .rgba(4, 20, 30, 0.5)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x9fbccc), accent: Color(hex: 0x5ad1e6), line: .rgba(255, 255, 255, 0.22), inputBg: .rgba(5, 18, 28, 0.55)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x1b4761), inputBg: Color(hex: 0x0f2c40)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x163a50), inputBg: Color(hex: 0x0d2636)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x12303f), inputBg: Color(hex: 0x0b2230)),
+    Scheme(ink: Color(hex: 0x241704), inkDim: Color(hex: 0x5a4522), accent: Color(hex: 0x0e6f57), line: Color(hex: 0xb8974e), inputBg: Color(hex: 0xf0e2b0)),
+]
+
+struct OnboardingView: View {
+    @Bindable var store: Store
+    let sea: Sea
+    let onSurface: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var index = 0
+    @State private var shown: Int? // the step on screen; nil mid-dive
+    @State private var dir: Double = 1
+    @State private var diving = false
+    @State private var surfacing = false
+    @State private var noteText = ""
+
+    private let steps = Step.allCases
+    private var sc: Scheme { schemes[min(index, schemes.count - 1)] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !surfacing {
+                // The chrome fades out during each plunge.
+                TimelineView(.animation) { tl in
+                    HStack(spacing: 16) {
+                        HStack(spacing: 5) {
+                            ForEach(steps.indices, id: \.self) { i in
+                                Capsule().fill(i <= index ? sc.accent : sc.line).frame(height: 3)
+                            }
+                        }
+                        .accessibilityElement()
+                        .accessibilityLabel("Step \(index + 1) of \(steps.count)")
+                        Button(action: skip) {
+                            Text("Skip").surf(15, .semibold).foregroundStyle(sc.inkDim).padding(12)
+                        }
+                        .buttonStyle(Bare())
+                        .padding(-12)
+                    }
+                    .opacity(1 - sea.surge.at(tl.date.ms))
+                }
+            }
+            ZStack {
+                if let s = shown, !surfacing {
+                    stepView(steps[s])
+                        .id(s)
+                        .transition(.asymmetric(
+                            insertion: AnyTransition.offset(y: dir * 34).combined(with: .opacity)
+                                .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.34)),
+                            removal: AnyTransition.offset(y: -dir * 34).combined(with: .opacity)
+                                .animation(.timingCurve(0.55, 0.055, 0.675, 0.19, duration: 0.24))))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 16)
+        .padding(.bottom, 24)
+        .onAppear {
+            // Start the journey at the sky: rise to it from wherever the sea is.
+            sea.surge.set(0)
+            sea.direction = -1
+            dir = -1
+            sea.depth.to(0, 1500, Easing.inOutCubic)
+            withAnimation { shown = 0 }
+        }
+    }
+
+    // MARK: Moving between steps
+
+    private func go(_ delta: Int) {
+        guard !diving else { return }
+        let target = index + delta
+        guard steps.indices.contains(target) else { return }
+        sea.direction = Double(delta)
+        dir = Double(delta)
+        Haptic.impact(delta > 0 ? .medium : .light)
+        let d = Double(target) / Double(steps.count - 1)
+        if reduceMotion {
+            sea.depth.to(d, 420, Easing.inOutCubic)
+            DispatchQueue.main.async { withAnimation { index = target; shown = target } }
+            return
+        }
+        diving = true
+        // Let the new direction reach the transition before the step leaves.
+        DispatchQueue.main.async { withAnimation { shown = nil } }
+        sea.surge.run([.init(to: 1, ms: 320, ease: Easing.inCubic), .init(to: 0, ms: 360, ease: Easing.outCubic)])
+        sea.depth.to(d, 680, Easing.inOutCubic)
+        Task {
+            try? await Task.sleep(for: .milliseconds(560))
+            index = target
+            withAnimation { shown = target }
+            diving = false
+        }
+    }
+
+    /// Rise from the seabed back to the surface, then hand off to the home.
+    private func rise() {
+        Haptic.success()
+        if !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { store.addFutureNote(noteText, origin: "calm") }
+        surface(after: 2600)
+    }
+
+    private func skip() { surface(after: 1100) }
+
+    private func surface(after ms: Double) {
+        withAnimation(.easeInOut(duration: 0.25)) { surfacing = true }
+        sea.direction = -1
+        sea.depth.to(DiveScene.surfaceDepth, ms, Easing.inOutCubic)
+        Task {
+            try? await Task.sleep(for: .milliseconds(ms))
+            onSurface()
+        }
+    }
+
+    // MARK: Copy helpers
+
+    private var urgesSentence: String {
+        let l = store.s.selectedUrges.map { $0.label.lowercased() }
+        switch l.count {
+        case 0: return "the pulls that catch you"
+        case 1: return l[0]
+        case 2: return "\(l[0]) and \(l[1])"
+        default: return l.dropLast().joined(separator: ", ") + ", and " + l[l.count - 1]
+        }
+    }
+
+    private var hardest: String? {
+        let vals = UrgeType.allCases.flatMap { store.s.urgeTiming[$0.rawValue] ?? [] }
+        var counts: [TimeBucket: Int] = [:]
+        var order: [TimeBucket] = []
+        for v in vals {
+            if counts[v] == nil { order.append(v) }
+            counts[v, default: 0] += 1
+        }
+        let top = order.max { counts[$0]! < counts[$1]! || (counts[$0]! == counts[$1]! && order.firstIndex(of: $0)! > order.firstIndex(of: $1)!) }
+        return top.flatMap { timePhrase[$0] }
+    }
+
+    private var whyLine: String {
+        let t = store.s.whyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { return "You said: “\(t)”." }
+        if let r = store.s.reasons.first { return "You want to \(r.lowercased())." }
+        return ""
+    }
+
+    // MARK: Steps
+
+    @ViewBuilder private func stepView(_ step: Step) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 24)
+            switch step {
+            case .welcome:
+                h1("An urge is a\nwave.")
+                lede("You don’t have to fight it. You can ride it, and watch it pass.")
+            case .science:
+                kicker("Why it works")
+                h1("Most urges crest and fall in about 90 seconds.")
+                lede("Ride one out instead of fighting or feeding it, and it passes on its own. Surf just gives it somewhere to break.")
+            case .urges:
+                kicker("What you ride")
+                h1("What do you\nwant to surf?")
+                hint("Pick any. You can change this later.")
+                Flow(spacing: 10) {
+                    ForEach(UrgeType.allCases) { u in
+                        chip(u.label, on: store.s.selectedUrges.contains(u)) { store.toggleUrge(u) }
+                    }
+                }
+                .padding(.top, 22)
+            case .timing:
+                kicker("When it hits")
+                h1("When does it\nhit hardest?")
+                if store.s.selectedUrges.isEmpty {
+                    hint("Go back and pick an urge, then you can set this.")
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 20) {
+                            ForEach(store.s.selectedUrges) { u in
+                                VStack(alignment: .leading, spacing: 10) {
+                                    Text(u.label).surf(18, .bold).foregroundStyle(sc.ink)
+                                    Flow(spacing: 8) {
+                                        ForEach(timeBuckets, id: \.0) { item in
+                                            pill(item.1, on: (store.s.urgeTiming[u.rawValue] ?? []).contains(item.0)) {
+                                                store.toggleUrgeTime(u, item.0)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.top, 16)
+                        .padding(.bottom, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 300)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+                }
+            case .why:
+                kicker("Your why")
+                h1("What’s this for?")
+                Flow(spacing: 10) {
+                    ForEach(reasonsList, id: \.self) { r in
+                        chip(r, on: store.s.reasons.contains(r)) { store.toggleReason(r) }
+                    }
+                }
+                .padding(.top, 22)
+                input("In your words (optional)", text: $store.s.whyText, tall: false)
+            case .vision:
+                kicker("What you get back")
+                h1("Picture what\ncomes back.")
+                lede("The hours you don’t lose. The clearer mornings. The money you don’t spend without thinking. The version of you that feels a little more free.")
+            case .future:
+                kicker("A note for the hard moment")
+                h1("Write to your\nfuture self.")
+                lede("When an urge is at its peak, we’ll show you this. From the calm you, to the you who’s about to cave.")
+                input("You’ve got this. Remember why you started…", text: $noteText, tall: true)
+            case .mirror:
+                kicker("Here’s what we heard")
+                h1("This is you,\nright now.")
+                lede("You’re here to ride \(urgesSentence).\(hardest.map { " It’s hardest \($0)." } ?? "") \(whyLine)")
+                lede("We’ll be here for those moments. No fixing, no judging. Just the wave, and you, riding it.").padding(.top, -2)
+            case .privacy:
+                kicker("Yours alone")
+                h1("Nothing ever\nleaves your phone.")
+                lede("No account, no cloud, no tracking. Your waves, your notes, your why: stored only here. When you’re ready, a gentle check-in around your hardest time is something you can turn on later.")
+            case .arrival:
+                kicker("You’ve seen the deep")
+                h1("Now rise, and\nSurf is yours.")
+                lede("Come back up to the surface. That’s where you’ll ride, whenever an urge comes.")
+            }
+            Spacer(minLength: 24)
+            footer(for: step)
+        }
+    }
+
+    @ViewBuilder private func footer(for step: Step) -> some View {
+        let label: String = switch step {
+        case .welcome: "Show me"
+        case .future: noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip this" : "Save it"
+        case .arrival: "Rise to the surface"
+        default: "Continue"
+        }
+        HStack(spacing: 12) {
+            if index > 0 {
+                Button { go(-1) } label: {
+                    Text("Back").surf(16, .bold).foregroundStyle(sc.inkDim).padding(.horizontal, 14).frame(maxHeight: .infinity)
+                }
+                .buttonStyle(Bare())
+            }
+            CTA(title: label, color: sc.accent) { step == .arrival ? rise() : go(1) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func kicker(_ t: String) -> some View { Kicker(text: t, color: sc.accent) }
+
+    private func h1(_ t: String) -> some View {
+        Text(t).surf(40, .heavy, lh: 44).tracking(-0.5).foregroundStyle(sc.ink)
+    }
+
+    private func lede(_ t: String) -> some View {
+        Text(t).surf(18, lh: 27).foregroundStyle(sc.inkDim).padding(.top, 16)
+    }
+
+    private func hint(_ t: String) -> some View {
+        Text(t).surf(14, .semibold).foregroundStyle(sc.inkDim).padding(.top, 12)
+    }
+
+    private func chip(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button {
+            Haptic.selection()
+            action()
+        } label: {
+            Text(label).surf(16, .semibold)
+                .foregroundStyle(on ? Ocean.bgDeep : sc.ink)
+                .padding(.horizontal, 18).padding(.vertical, 11)
+                .background(Capsule().fill(on ? sc.accent : .clear))
+                .overlay(Capsule().strokeBorder(on ? sc.accent : sc.line, lineWidth: 1.5))
+        }
+        .buttonStyle(Bare())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func pill(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button {
+            Haptic.selection()
+            action()
+        } label: {
+            Text(label).surf(15, .bold)
+                .foregroundStyle(on ? Ocean.bgDeep : sc.ink)
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(Capsule().fill(on ? sc.accent : .clear))
+                .overlay(Capsule().strokeBorder(on ? sc.accent : sc.line, lineWidth: 1.5))
+        }
+        .buttonStyle(Bare())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func input(_ placeholder: String, text: Binding<String>, tall: Bool) -> some View {
+        TextField("", text: text, prompt: Text(placeholder).foregroundStyle(sc.inkDim), axis: .vertical)
+            .surf(17)
+            .foregroundStyle(sc.ink)
+            .tint(sc.accent)
+            .lineLimit(tall ? 4...8 : 1...4)
+            .padding(16)
+            .frame(minHeight: tall ? 120 : 52, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 16).fill(sc.inputBg))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(sc.line, lineWidth: 1))
+            .padding(.top, 20)
+    }
+}

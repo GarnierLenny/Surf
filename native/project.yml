@@ -1,0 +1,55 @@
+# Generate Surf.xcodeproj with `xcodegen` (brew install xcodegen). The generated
+# project is committed too, so Xcode alone is enough to build.
+name: Surf
+options:
+  bundleIdPrefix: com.garnierlenny
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+settings:
+  base:
+    DEVELOPMENT_TEAM: L5A7ARM753
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Surf:
+    type: application
+    platform: iOS
+    sources:
+      - path: Surf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf
+        PRODUCT_NAME: Surf
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  SurfTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SurfTests
+        excludes:
+          - "Fixtures/**"
+    dependencies:
+      - target: Surf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Surf.app/Surf"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  Surf:
+    build:
+      targets:
+        Surf: all
+        SurfTests: [test]
+    test:
+      targets: [SurfTests]

@@ -1,0 +1,284 @@
+import SwiftUI
+
+// The theme picker, camera-filter style: the living sea stays full-screen and a
+// snap carousel floats at the bottom. Each card is a little painted seascape of its
+// world. Only Night Sea is real for now; the others are coming soon (M2).
+
+struct WaveTheme: Identifiable {
+    let id: String, name: String
+    let supporter: Bool
+    let waveTop: Color, waveBottom: Color, crest: Color
+}
+
+let waveThemes = [
+    WaveTheme(id: "night-sea", name: "Night Sea", supporter: false, waveTop: Color(hex: 0x2f8fa8), waveBottom: Color(hex: 0x0e3c52), crest: Color(hex: 0x5ad1e6)),
+    WaveTheme(id: "dawn", name: "Dawn", supporter: true, waveTop: Color(hex: 0xe8956b), waveBottom: Color(hex: 0x4a2f4e), crest: Color(hex: 0xffd9a0)),
+    WaveTheme(id: "aurora", name: "Aurora", supporter: true, waveTop: Color(hex: 0x3fbc82), waveBottom: Color(hex: 0x12304a), crest: Color(hex: 0x8ffce0)),
+    WaveTheme(id: "midnight-bloom", name: "Midnight Bloom", supporter: true, waveTop: Color(hex: 0x4a3f86), waveBottom: Color(hex: 0x0a1226), crest: Color(hex: 0xb98af0)),
+    WaveTheme(id: "storm", name: "Storm", supporter: true, waveTop: Color(hex: 0x4a5a66), waveBottom: Color(hex: 0x141e26), crest: Color(hex: 0x9fb4c2)),
+]
+
+nonisolated private let itemW = 128.0, itemH = 168.0, itemGap = 14.0
+nonisolated private let pvW = itemW - 16, pvH = 112.0
+
+struct ThemesView: View {
+    let store: Store
+    let sea: Sea
+    let onClose: () -> Void
+    @State private var focused: String?
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            let current = focused ?? store.s.activeThemeId
+            let theme = waveThemes.first { $0.id == current } ?? waveThemes[0]
+            ZStack(alignment: .topTrailing) {
+                VStack(spacing: 4) {
+                    Spacer()
+                    Text(theme.name).surf(24, .heavy).tracking(-0.4).foregroundStyle(Ocean.text).seaShadow()
+                    Text(theme.id == store.s.activeThemeId ? "The sea you live on" : "Coming soon")
+                        .surf(14, .semibold).foregroundStyle(Ocean.label).seaShadow().padding(.bottom, 16)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: itemGap) {
+                            ForEach(waveThemes) { t in
+                                card(t, current: t.id == store.s.activeThemeId)
+                                    // The centred card stands tall; neighbours shrink away on one baseline.
+                                    .visualEffect { content, proxy in
+                                        let k = min(1, abs(proxy.frame(in: .global).midX - width / 2) / (itemW + itemGap))
+                                        return content.scaleEffect(1 - 0.14 * k, anchor: .bottom).opacity(1 - 0.45 * k)
+                                    }
+                                    .id(t.id)
+                            }
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .contentMargins(.horizontal, (width - itemW) / 2, for: .scrollContent)
+                    .scrollTargetBehavior(.viewAligned)
+                    .scrollPosition(id: $focused, anchor: .center)
+                    .frame(height: itemH)
+                    .onChange(of: focused) { Haptic.selection() }
+                }
+                .padding(.bottom, 22)
+                CloseOrb(action: onClose).padding(.trailing, 24).padding(.top, 12)
+            }
+        }
+        .onAppear { sea.depth.to(DiveScene.surfaceDepth, 900, Easing.inOutCubic) }
+    }
+
+    private func card(_ t: WaveTheme, current: Bool) -> some View {
+        VStack(spacing: 8) {
+            SeaPreview(theme: t)
+                .frame(width: pvW, height: pvH)
+                .clipShape(RoundedRectangle(cornerRadius: 13))
+                .overlay(alignment: .topLeading) {
+                    if t.supporter {
+                        Text("Deep").surf(10, .heavy).tracking(0.4).foregroundStyle(Ocean.crest)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(Color.rgba(6, 22, 32, 0.6)))
+                            .overlay(Capsule().strokeBorder(Color.rgba(90, 209, 230, 0.5), lineWidth: 1))
+                            .padding(6)
+                    }
+                }
+            Text(current ? "Current" : "Soon").surf(12, .bold).foregroundStyle(current ? Ocean.crest : Ocean.textDim)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(current ? Color.rgba(90, 209, 230, 0.16) : Color.rgba(6, 22, 32, 0.55)))
+        }
+        .padding(8)
+        .frame(width: itemW, height: itemH, alignment: .top)
+        .glassCard()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(t.name), \(current ? "current" : "coming soon")")
+    }
+}
+
+// MARK: - The painted previews
+
+nonisolated private func rand(_ n: Double, _ seed: Double) -> Double {
+    let s = sin(n * 127.1 + seed * 311.7) * 43758.5453
+    return s - s.rounded(.down)
+}
+
+/// Deterministic but genuinely scattered star fields (a sin-hash).
+private func stars(_ seed: Double, _ count: Int) -> [(x: Double, y: Double, r: Double, a: Double)] {
+    (0..<count).map { i in
+        let d = Double(i)
+        return (0.02 + rand(d * 2 + 1, seed) * 0.96, 0.02 + rand(d * 2 + 2, seed) * 0.56,
+                0.35 + rand(d * 3 + 3, seed) * 0.75, 0.35 + rand(d * 5 + 4, seed) * 0.6)
+    }
+}
+private let starsA = stars(1, 22)
+private let starsB = stars(7, 26)
+
+/// The same two-sine edge as the real surface, frozen in time.
+private func edgeY(_ fx: Double, _ y: Double, _ amp: Double, _ freq: Double, _ phase: Double) -> Double {
+    y + sin(fx * .pi * freq + phase) * amp + sin(fx * .pi * freq * 0.5 + phase * 0.7) * amp * 0.45
+}
+
+private func swellPath(_ y: Double, _ amp: Double, _ freq: Double, _ phase: Double, closed: Bool) -> Path {
+    var p = Path()
+    p.move(to: CGPoint(x: 0, y: edgeY(0, y, amp, freq, phase)))
+    for i in 1...24 {
+        let fx = Double(i) / 24
+        p.addLine(to: CGPoint(x: fx * pvW, y: edgeY(fx, y, amp, freq, phase)))
+    }
+    if closed {
+        p.addLine(to: CGPoint(x: pvW, y: pvH))
+        p.addLine(to: CGPoint(x: 0, y: pvH))
+        p.closeSubpath()
+    }
+    return p
+}
+
+/// A real aurora curtain: thin vertical shafts hanging from a sinuous baseline.
+private func curtain(_ x0: Double, _ x1: Double, _ cols: Int, base: (Double) -> Double, height: (Double) -> Double) -> Path {
+    var p = Path()
+    for i in 0...cols {
+        let fx = Double(i) / Double(cols)
+        let x = x0 + (x1 - x0) * fx
+        p.move(to: CGPoint(x: x, y: base(fx) - height(fx)))
+        p.addLine(to: CGPoint(x: x, y: base(fx)))
+    }
+    return p
+}
+
+private func hem(_ x0: Double, _ x1: Double, _ cols: Int, base: (Double) -> Double) -> Path {
+    var p = Path()
+    for i in 0...cols {
+        let fx = Double(i) / Double(cols)
+        let pt = CGPoint(x: x0 + (x1 - x0) * fx, y: base(fx))
+        i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+    }
+    return p
+}
+
+struct SeaPreview: View {
+    let theme: WaveTheme
+
+    var body: some View {
+        Canvas { ctx, _ in
+            // The sky is the hero: the waterline sits low so each world's heavens breathe.
+            let seaY = pvH * 0.66
+            func grad(_ colors: [Color], _ y0: Double, _ y1: Double, _ stops: [Double]? = nil) -> GraphicsContext.Shading {
+                let g = stops.map { s in Gradient(stops: zip(colors, s).map { .init(color: $0, location: $1) }) } ?? Gradient(colors: colors)
+                return .linearGradient(g, startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: y1))
+            }
+            func blur(_ r: Double) -> GraphicsContext { var c = ctx; c.addFilter(.blur(radius: r)); return c }
+            func dot(_ c: GraphicsContext, _ x: Double, _ y: Double, _ r: Double, _ color: Color) {
+                c.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(color))
+            }
+            func oval(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ color: Color, _ b: Double) {
+                blur(b).fill(Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h)), with: .color(color))
+            }
+            func line(_ p: Path, _ shading: GraphicsContext.Shading, _ w: Double, opacity: Double = 1, blurR: Double = 0) {
+                var c = blurR > 0 ? blur(blurR) : ctx
+                c.opacity = opacity
+                c.stroke(p, with: shading, style: StrokeStyle(lineWidth: w, lineCap: .round))
+            }
+            let full = Path(CGRect(x: 0, y: 0, width: pvW, height: pvH))
+            let rgba = Color.rgba
+
+            switch theme.id {
+            case "dawn":
+                ctx.fill(full, with: grad([Color(hex: 0x1c1633), Color(hex: 0x7a3f63), Color(hex: 0xff9e6b)], 0, seaY + 4, [0, 0.55, 1]))
+                // Sunrise clouds: dark silhouettes with their undersides burning.
+                oval(pvW * 0.06, pvH * 0.26, pvW * 0.42, 5.5, rgba(46, 26, 58, 0.75), 2.5)
+                oval(pvW * 0.18, pvH * 0.24, pvW * 0.22, 4, rgba(46, 26, 58, 0.6), 2.5)
+                oval(pvW * 0.34, pvH * 0.4, pvW * 0.58, 6.5, rgba(58, 30, 62, 0.8), 3)
+                oval(pvW * 0.46, pvH * 0.375, pvW * 0.3, 5, rgba(58, 30, 62, 0.65), 3)
+                oval(pvW * 0.38, pvH * 0.445, pvW * 0.5, 2.2, rgba(255, 178, 120, 0.85), 1.5)
+                oval(pvW * 0.08, pvH * 0.55, pvW * 0.34, 4.5, rgba(74, 36, 60, 0.85), 2.5)
+                oval(pvW * 0.1, pvH * 0.585, pvW * 0.28, 1.8, rgba(255, 150, 95, 0.9), 1.2)
+                // A huge sun melting into the horizon.
+                dot(blur(9), pvW * 0.5, seaY - 6, 15, Color(hex: 0xffd9a0))
+                dot(ctx, pvW * 0.5, seaY - 6, 9, Color(hex: 0xffd9a0))
+            case "aurora":
+                ctx.fill(full, with: grad([Color(hex: 0x02060f), Color(hex: 0x071a2a), Color(hex: 0x0c3033)], 0, seaY + 4, [0, 0.55, 1]))
+                drawStars(ctx, starsA)
+                let mainBase = { (fx: Double) in pvH * (0.3 + 0.08 * sin(fx * .pi * 1.6 + 0.4) + 0.1 * fx) }
+                let mainH = { (fx: Double) in pvH * (0.15 + 0.1 * (0.5 + 0.5 * sin(fx * .pi * 2.3 + 1.2))) }
+                let main = curtain(pvW * 0.04, pvW * 0.96, 64, base: mainBase, height: mainH)
+                line(main, grad([rgba(143, 124, 240, 0), rgba(82, 242, 168, 0.55)], pvH * 0.06, pvH * 0.52), 4, opacity: 0.45, blurR: 5)
+                line(main, grad([rgba(143, 124, 240, 0.12), rgba(120, 240, 190, 0.55), rgba(82, 242, 168, 0.95)],
+                                pvH * 0.06, pvH * 0.52, [0, 0.6, 1]), 1.3)
+                line(hem(pvW * 0.04, pvW * 0.96, 64, base: mainBase), .color(rgba(143, 252, 224, 0.9)), 1.8, blurR: 2)
+                line(curtain(pvW * 0.4, pvW * 0.98, 40, base: { pvH * (0.16 + 0.05 * sin($0 * .pi * 2.1 + 2.4)) },
+                             height: { pvH * (0.08 + 0.05 * (0.5 + 0.5 * sin($0 * .pi * 1.7 + 0.6))) }),
+                     grad([rgba(143, 124, 240, 0.1), rgba(120, 240, 190, 0.7)], pvH * 0.04, pvH * 0.3), 1, opacity: 0.5)
+                line(curtain(pvW * 0.02, pvW * 0.55, 30, base: { pvH * (0.5 + 0.04 * sin($0 * .pi * 1.3 + 3.1)) },
+                             height: { pvH * (0.06 + 0.04 * (0.5 + 0.5 * sin($0 * .pi * 1.9 + 0.9))) }),
+                     grad([rgba(143, 124, 240, 0.15), rgba(82, 242, 168, 0.8)], pvH * 0.38, pvH * 0.55), 0.9, opacity: 0.4)
+            case "midnight-bloom":
+                let sky0 = Color(hex: 0x060618)
+                ctx.fill(full, with: grad([sky0, Color(hex: 0x1a1238), Color(hex: 0x2a1a4a)], 0, seaY + 4, [0, 0.55, 1]))
+                drawStars(ctx, starsB)
+                // Violet mist drifting under the moon.
+                blur(5).fill(Path(CGRect(x: pvW * 0.1, y: pvH * 0.34, width: pvW * 0.7, height: 4)), with: .color(rgba(150, 120, 220, 0.28)))
+                blur(5).fill(Path(CGRect(x: pvW * 0.35, y: pvH * 0.48, width: pvW * 0.6, height: 3.5)), with: .color(rgba(185, 138, 240, 0.22)))
+                dot(blur(6), pvW * 0.72, pvH * 0.18, 8, Color(hex: 0xe8e0ff))
+                dot(ctx, pvW * 0.72, pvH * 0.18, 5, Color(hex: 0xe8e0ff))
+                dot(ctx, pvW * 0.72 + 3, pvH * 0.18 - 2, 4.2, sky0) // the crescent bite
+            case "storm":
+                ctx.fill(full, with: grad([Color(hex: 0x232b33), Color(hex: 0x39434c), Color(hex: 0x6a7a86)], 0, seaY + 4, [0, 0.55, 1]))
+                dot(blur(7), pvW * 0.25, pvH * 0.2, 12, rgba(24, 30, 36, 0.6))
+                dot(blur(8), pvW * 0.48, pvH * 0.15, 15, rgba(24, 30, 36, 0.6))
+                dot(blur(7), pvW * 0.74, pvH * 0.21, 12, rgba(24, 30, 36, 0.6))
+                // Two depths of fine rain: a faint far veil and sharper near strands.
+                func rain(_ n: Int, _ k: Double, _ y0: Double, _ yr: Double, _ l0: Double, _ lr: Double, _ k3: Double) -> Path {
+                    var p = Path()
+                    for i in 0..<n {
+                        let d = Double(i)
+                        let rx = pvW * (0.04 + rand(d * 2 + 1 + k, 3.7 / 311.7) * 0.92)
+                        let ry = pvH * (y0 + rand(d * 2 + 2 + k, 3.7 / 311.7) * yr)
+                        let len = l0 + rand(d * 3 + k3, 3.7 / 311.7) * lr
+                        p.move(to: CGPoint(x: rx, y: ry))
+                        p.addLine(to: CGPoint(x: rx - len * 0.24, y: ry + len))
+                    }
+                    return p
+                }
+                line(rain(18, 39, 0.26, 0.34, 5, 4, 42), .color(rgba(220, 235, 242, 0.18)), 0.5)
+                line(rain(16, 0, 0.28, 0.3, 8, 5, 5), .color(rgba(220, 235, 242, 0.32)), 0.7)
+            default: // Night Sea: a gentle day, soft clouds and a pair of distant birds
+                ctx.fill(full, with: grad([Color(hex: 0x5aa9d6), Color(hex: 0xa8d4ec), Color(hex: 0xd6eaf2)], 0, seaY + 4, [0, 0.55, 1]))
+                dot(blur(5), pvW * 0.24, pvH * 0.38, 7, rgba(255, 255, 255, 0.7))
+                dot(blur(6), pvW * 0.33, pvH * 0.36, 9, rgba(255, 255, 255, 0.7))
+                dot(blur(5), pvW * 0.62, pvH * 0.14, 6, rgba(255, 255, 255, 0.7))
+                var birds = Path()
+                for (bx, by, s) in [(pvW * 0.4, pvH * 0.3, 3.2), (pvW * 0.52, pvH * 0.24, 2.4)] {
+                    birds.move(to: CGPoint(x: bx - s, y: by))
+                    birds.addQuadCurve(to: CGPoint(x: bx, y: by), control: CGPoint(x: bx - s / 2, y: by - s * 0.9))
+                    birds.addQuadCurve(to: CGPoint(x: bx + s, y: by), control: CGPoint(x: bx + s / 2, y: by - s * 0.9))
+                }
+                line(birds, .color(rgba(13, 50, 71, 0.55)), 1)
+                dot(blur(7), pvW * 0.76, pvH * 0.2, 11, Color(hex: 0xfff6d8))
+                dot(ctx, pvW * 0.76, pvH * 0.2, 6, Color(hex: 0xfff6d8))
+            }
+
+            // The sea in the theme's own palette, layered like the real home.
+            var back = ctx
+            back.opacity = 0.35
+            back.fill(swellPath(seaY - 3, 2.3, 2.0, 0.6, closed: true), with: .color(theme.crest))
+            var mid = ctx
+            mid.opacity = 0.9
+            mid.fill(swellPath(seaY - 0.5, 2.0, 1.6, 1.3, closed: true), with: .color(theme.waveTop))
+            ctx.fill(swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true), with: .color(theme.waveBottom))
+            let foam = swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: false)
+            line(foam, .color(rgba(191, 232, 242, 0.35)), 4)
+            line(foam, .color(rgba(255, 255, 255, 0.85)), 1.4)
+        }
+    }
+
+    private func drawStars(_ ctx: GraphicsContext, _ field: [(x: Double, y: Double, r: Double, a: Double)]) {
+        var halo = ctx
+        halo.addFilter(.blur(radius: 1.5))
+        for s in field {
+            let x = s.x * pvW, y = s.y * pvH
+            if s.r > 0.85 { // the brightest stars get a soft halo
+                let r = s.r * 2.4
+                halo.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                          with: .color(.white.opacity((s.a * 0.25 * 100).rounded() / 100)))
+            }
+            ctx.fill(Path(ellipseIn: CGRect(x: x - s.r, y: y - s.r, width: s.r * 2, height: s.r * 2)),
+                     with: .color(.white.opacity((s.a * 100).rounded() / 100)))
+        }
+    }
+}
