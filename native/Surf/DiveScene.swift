@@ -302,6 +302,7 @@ private let eels: [(fx: Double, h: Double, phase: Double)] = [
 private struct WordLayout {
     let size: Double
     let xs: [Double]
+    let widths: [Double]
 
     static let word = ["S", "U", "R", "F"]
     static let fontName = "HelveticaNeue-Medium"
@@ -323,7 +324,7 @@ private struct WordLayout {
             defer { cursor += w + gap }
             return cursor
         }
-        let l = WordLayout(size: size, xs: xs)
+        let l = WordLayout(size: size, xs: xs, widths: widths)
         cache[width] = l
         return l
     }
@@ -355,6 +356,7 @@ private struct Painter {
         surface(ctx)
         wordmark(ctx)
         foam(ctx)
+        specks(ctx)
         godRays(ctx)
         whaleLayer(ctx)
         mantaLayer(ctx)
@@ -548,6 +550,22 @@ private struct Painter {
                 Gradient(stops: [.init(color: .white, location: 0), .init(color: hex(0xeef8fc), location: 0.72),
                                  .init(color: hex(0xc4e6f1), location: 1)]),
                 startPoint: CGPoint(x: 0, y: baseline - size * 0.75), endPoint: CGPoint(x: 0, y: waterY + 8)))
+        }
+    }
+
+    /// A few faint specks on the water under the letters, drifting and twinkling slowly.
+    func specks(_ ctx: GraphicsContext) {
+        let fade = sea.wordmark.at(now) * band(d, [0.12, 0.15, 0.175, 0.205], [0, 1, 1, 0])
+        guard fade > 0.001 else { return }
+        let L = WordLayout.forWidth(w)
+        for i in 0..<WordLayout.word.count {
+            for k in 0..<3 {
+                let seed = Double(i * 3 + k)
+                let x = L.xs[i] + L.widths[i] * (0.15 + 0.35 * Double(k)) + sin(t * 0.0004 + seed * 2.1) * 3
+                let twinkle = 0.5 + 0.5 * sin(t * 0.0012 + seed * 1.7)
+                ctx.group(fade * (0.1 + 0.2 * twinkle))
+                    .circle(x, crestY(x) + 3 + Double(k % 2) * 2, 0.7 + Double((i + k) % 3) * 0.25, .white)
+            }
         }
     }
 
