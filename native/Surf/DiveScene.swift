@@ -466,21 +466,43 @@ private struct Painter {
             startPoint: CGPoint(x: 0, y: sy), endPoint: CGPoint(x: 0, y: h)))
     }
 
+    /// The front crest: the foam line's y at x, the same two sines as the front swell.
+    func crestY(_ x: Double) -> Double {
+        let fx = x / w
+        return DiveScene.surfaceY(d, h) + 6 + sin(fx * .pi * 2.2 + t * 0.0019 + 2.4) * 9
+            + sin(fx * .pi * 1.1 - t * 0.00133 + 2.4) * 9 * 0.45
+    }
+
+    func crestPath() -> Path {
+        var p = Path()
+        for i in 0...42 {
+            let x = Double(i) / 42 * w
+            i == 0 ? p.m(x, crestY(x)) : p.l(x, crestY(x))
+        }
+        return p
+    }
+
     /// The foam rides the front crest exactly; drawn after the wordmark so the
     /// letters pierce the surface and the foam passes in front of them.
     func foam(_ ctx: GraphicsContext) {
         let op = surfaceOpacity
         guard op > 0 else { return }
-        let y = DiveScene.surfaceY(d, h) + 6
-        var p = Path()
-        for i in 0...42 {
-            let fx = Double(i) / 42
-            let yy = y + sin(fx * .pi * 2.2 + t * 0.0019 + 2.4) * 9 + sin(fx * .pi * 1.1 - t * 0.00133 + 2.4) * 9 * 0.45
-            i == 0 ? p.m(fx * w, yy) : p.l(fx * w, yy)
-        }
+        let p = crestPath()
         let c = ctx.group(op)
         c.stroke(p, rgba(191, 232, 242, 0.35), 14, round: true)
         c.stroke(p, rgba(255, 255, 255, 0.85), 4.5, round: true)
+    }
+
+    /// The four letters, each bobbing on its own phase through the waterline.
+    func letters(_ c: GraphicsContext, _ L: WordLayout, _ color: Color, dy: Double = 0) {
+        let waterY = DiveScene.surfaceY(DiveScene.surfaceDepth, h)
+        for (i, letter) in WordLayout.word.enumerated() {
+            let bob = sin(t * 0.0009 + Double(i) * 0.85) * L.size * 0.05
+            let text = c.resolve(Text(letter).font(.custom(WordLayout.fontName, fixedSize: L.size)).foregroundColor(color))
+            let box = text.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
+            c.draw(text, in: CGRect(x: L.xs[i], y: waterY + L.size * 0.36 + bob + dy - text.firstBaseline(in: box),
+                                    width: box.width, height: box.height))
+        }
     }
 
     func wordmark(_ ctx: GraphicsContext) {
@@ -490,23 +512,42 @@ private struct Painter {
         let L = WordLayout.forWidth(w)
         let size = L.size
         let waterY = DiveScene.surfaceY(DiveScene.surfaceDepth, h)
-        var c = ctx
-        c.clip(to: Path(CGRect(x: 0, y: waterY - size * 0.5, width: w, height: size)))
-        c.addFilter(.layerShader(
-            ShaderLibrary.wordmark(.float(waterY), .float(size * 0.4), .float(size * 0.03), .float(size * 0.05),
-                                   .float(t * 0.00055 * m), .float(fade)),
+        let top = waterY - size * 0.5
+        var strip = ctx
+        strip.clip(to: Path(CGRect(x: 0, y: top, width: w, height: size)))
+        // Split along the moving crest, so the letters really sit in the swell.
+        var below = crestPath(), above = crestPath()
+        below.l(w, h); below.l(0, h); below.z()
+        above.l(w, top); above.l(0, top); above.z()
+
+        // Under the water: a dim, blurred deep copy, then the clear refracted letters.
+        var deep = strip
+        deep.clip(to: below)
+        deep.opacity *= 0.35 * fade
+        deep.addFilter(.blur(radius: 2.6))
+        deep.drawLayer { letters($0, L, hex(0x1f6684), dy: 14) }
+
+        var refr = strip
+        let wrap = { (v: Double) in Float(v.truncatingRemainder(dividingBy: 2 * .pi)) }
+        refr.addFilter(.layerShader(
+            ShaderLibrary.wordmark(.float(DiveScene.surfaceY(d, h) + 6), .float(w), .float(wrap(t * 0.0019 + 2.4)),
+                                   .float(wrap(-t * 0.00133 + 2.4)), .float(size * 0.4), .float(size * 0.03),
+                                   .float(size * 0.05), .float(t * 0.00055 * m), .float(fade)),
             maxSampleOffset: CGSize(width: size * 0.12, height: 0)))
-        c.drawLayer { layer in
-            for (i, letter) in WordLayout.word.enumerated() {
-                // Each letter rides the swell on its own phase, through the waterline.
-                let bob = sin(t * 0.0009 + Double(i) * 0.85) * size * 0.05
-                let text = layer.resolve(Text(letter).font(.custom(WordLayout.fontName, fixedSize: size))
-                    .foregroundColor(hex(0xf7fbfd)))
-                let box = text.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-                let baseline = text.firstBaseline(in: box)
-                layer.draw(text, in: CGRect(x: L.xs[i], y: waterY + size * 0.36 + bob - baseline,
-                                            width: box.width, height: box.height))
-            }
+        refr.drawLayer { letters($0, L, .white) }
+
+        // Above it: solid white, shading to ice blue toward the water, a soft shadow on the sky.
+        var air = strip
+        air.clip(to: above)
+        air.opacity *= fade
+        air.addFilter(.shadow(color: .rgba(6, 34, 48, 0.28), radius: 7, x: 0, y: 5))
+        let baseline = waterY + size * 0.36
+        air.drawLayer { l in
+            l.clipToLayer { letters($0, L, .white) }
+            l.fill(Path(CGRect(x: 0, y: top, width: w, height: size)), with: .linearGradient(
+                Gradient(stops: [.init(color: .white, location: 0), .init(color: hex(0xeef8fc), location: 0.72),
+                                 .init(color: hex(0xc4e6f1), location: 1)]),
+                startPoint: CGPoint(x: 0, y: baseline - size * 0.75), endPoint: CGPoint(x: 0, y: waterY + 8)))
         }
     }
 
