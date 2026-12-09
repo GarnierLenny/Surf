@@ -53,13 +53,14 @@ struct JournalView: View {
 
     var body: some View {
         GeometryReader { geo in
-            // The sheet of sand starts where the scene draws its sand line.
+            // The page runs from the top of the screen: the water and the reef are its top,
+            // drawn by a copy of the sea at the same depth, and scroll away with it like a page.
             let safeTop = geo.safeAreaInsets.top
             let full = geo.size.height + safeTop + geo.safeAreaInsets.bottom
-            let water = DiveScene.sandTop(journalDepth, full) - safeTop
+            let water = DiveScene.sandTop(journalDepth, full)
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    header.frame(minHeight: water, alignment: .top)
+                    header.padding(.top, safeTop).frame(minHeight: water, alignment: .top)
                     sand
                         .opacity(sandIn ? 1 : 0)
                         .offset(y: sandIn || reduceMotion ? 0 : 120)
@@ -67,18 +68,19 @@ struct JournalView: View {
                             withAnimation(Motion.out) { onSand = v }
                         }
                 }
+                .background(alignment: .top) {
+                    ZStack {
+                        Ocean.bg
+                        DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1)
+                    }
+                    .frame(height: full)
+                    .frame(height: water + 120, alignment: .top)
+                    .clipped()
+                }
             }
-            // Once you're reading on the sand, the top becomes sand too: no clock, no cards under the button.
-            .overlay(alignment: .top) {
-                LinearGradient(stops: [.init(color: Color(hex: 0xe8c878), location: 0), .init(color: Color(hex: 0xe8c878), location: 0.7),
-                                       .init(color: Color(hex: 0xe8c878).opacity(0), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: safeTop + 80)
-                    .offset(y: -safeTop)
-                    .opacity(onSand ? 1 : 0)
-                    .allowsHitTesting(false)
-            }
+            .ignoresSafeArea(edges: .top)
         }
+        // Reading on the sand: no white clock on the sand.
         .statusBarHidden(onSand)
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
