@@ -102,7 +102,15 @@ struct RootView: View {
 
     @ViewBuilder private var layer: some View {
         if !store.s.hasOnboarded {
-            OnboardingView(store: store, sea: sea) { withAnimation { store.s.hasOnboarded = true } }
+            OnboardingView(store: store, sea: sea) { ride in
+                withAnimation {
+                    if ride {
+                        rideIntercepted = false
+                        mode = .ride
+                    }
+                    store.s.hasOnboarded = true
+                }
+            }
         } else {
             switch mode {
             case .ride:
@@ -127,14 +135,14 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            HomeSurface(onRide: {
+            HomeSurface(ridden: store.s.entries.count, onRide: {
                 Haptic.impact(.medium)
                 rideIntercepted = false
                 go(.ride)
             }, onAbout: {
                 Haptic.selection()
                 go(.about)
-            })
+            }, onReef: { tab = .reef })
             .tabItem { Label("Surf", image: "tab-surf") }
             .background { seaCopy }
             .tag(Tab.surf)
@@ -206,8 +214,10 @@ struct RootView: View {
 
 /// The calm surface: the whole sea is the button.
 struct HomeSurface: View {
+    let ridden: Int
     let onRide: () -> Void
     let onAbout: () -> Void
+    let onReef: () -> Void
 
     var body: some View {
         ZStack {
@@ -219,16 +229,33 @@ struct HomeSurface: View {
             GeometryReader { geo in
               VStack(spacing: 0) {
                 // Pushed below the wordmark's submerged letters.
-                VStack(spacing: 8) {
-                    Text("Ride a wave").surf(36, .heavy).tracking(-0.5)
-                    Text("tap anywhere · 90 seconds").surf(15, .semibold).opacity(0.85)
+                VStack(spacing: 0) {
+                    VStack(spacing: 8) {
+                        Text("Ride a wave").surf(36, .heavy).tracking(-0.5)
+                        Text("tap anywhere · 90 seconds").surf(15, .semibold).opacity(0.85)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    // What you've built, as a total that only counts up (never a streak).
+                    if ridden > 0 {
+                        Button(action: onReef) {
+                            HStack(spacing: 6) {
+                                Text("\(ridden) \(ridden == 1 ? "wave" : "waves") ridden · your reef is growing")
+                                    .surf(15, .semibold).monospacedDigit()
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                            }
+                            .opacity(0.75)
+                            .padding(.horizontal, 16).padding(.vertical, 10)
+                        }
+                        .buttonStyle(Bare())
+                        .padding(.top, 24)
+                        .accessibilityHint("Opens your reef")
+                    }
                 }
                 .foregroundStyle(Ocean.text)
                 .seaShadow(0.5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .offset(y: (geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom) * 0.1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
                 Button(action: onAbout) {
                     HStack(spacing: 6) {
                         Text("Why 90 seconds works").surf(15, .semibold).opacity(0.85).seaShadow(0.5)

@@ -38,7 +38,8 @@ private let schemes: [Scheme] = [
 struct OnboardingView: View {
     @Bindable var store: Store
     let sea: Sea
-    let onSurface: () -> Void
+    /// Back at the surface; `ride` = go straight into a wave.
+    let onSurface: (_ ride: Bool) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = 0
@@ -127,22 +128,22 @@ struct OnboardingView: View {
         }
     }
 
-    /// Rise from the seabed back to the surface, then hand off to the home.
-    private func rise() {
+    /// Rise from the seabed back to the surface, then into your first wave (or home).
+    private func rise(ride: Bool) {
         Haptic.success()
         if !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { store.addFutureNote(noteText, origin: "calm") }
-        surface(after: 2600)
+        surface(after: 2600, ride: ride)
     }
 
-    private func skip() { surface(after: 1100) }
+    private func skip() { surface(after: 1100, ride: false) }
 
-    private func surface(after ms: Double) {
+    private func surface(after ms: Double, ride: Bool) {
         withAnimation(.easeInOut(duration: 0.25)) { surfacing = true }
         sea.direction = -1
         sea.depth.to(DiveScene.surfaceDepth, ms, Easing.inOutCubic)
         Task {
             try? await Task.sleep(for: .milliseconds(ms))
-            onSurface()
+            onSurface(ride)
         }
     }
 
@@ -259,11 +260,21 @@ struct OnboardingView: View {
                 lede("No account, no cloud, no tracking. Your waves, your notes, your why: stored only here. When you’re ready, a gentle check-in around your hardest time is something you can turn on later.")
             case .arrival:
                 kicker("You’ve seen the deep")
-                h1("Now rise, and\nSurf is yours.")
-                lede("Come back up to the surface. That’s where you’ll ride, whenever an urge comes.")
+                h1("Now ride your\nfirst wave.")
+                lede("Rise to the surface, then 90 seconds of breathing with the sea. If an urge is here right now, ride that one.")
             }
             Spacer(minLength: 24)
             footer(for: step)
+            // People often install mid-craving: help first, setup later.
+            if step == .welcome || step == .arrival {
+                Button { step == .welcome ? surface(after: 1100, ride: true) : rise(ride: false) } label: {
+                    Text(step == .welcome ? "An urge right now? Ride a wave first" : "Not now, take me to the surface")
+                        .surf(15, .semibold).foregroundStyle(sc.inkDim)
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                }
+                .buttonStyle(Bare())
+                .padding(.top, 4).padding(.bottom, -12)
+            }
         }
     }
 
@@ -271,7 +282,7 @@ struct OnboardingView: View {
         let label: String = switch step {
         case .welcome: "Show me"
         case .future: noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip this" : "Save it"
-        case .arrival: "Rise to the surface"
+        case .arrival: "Ride my first wave"
         default: "Continue"
         }
         HStack(spacing: 12) {
@@ -281,7 +292,7 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(Bare())
             }
-            CTA(title: label, color: sc.accent) { step == .arrival ? rise() : go(1) }
+            CTA(title: label, color: sc.accent) { step == .arrival ? rise(ride: true) : go(1) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }

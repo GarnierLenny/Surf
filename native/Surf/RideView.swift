@@ -2,8 +2,9 @@ import StoreKit
 import SwiftUI
 
 // The ride: 90 seconds where your breath carries you from the surface to the
-// seabed, then a quiet arrival, two honest ratings, the reveal of the wave you
-// rode, naming the pull, and the outcome. Ported from 1.0's RideFlow.tsx.
+// seabed, then a quiet arrival, two honest ratings, naming the pull and the outcome
+// on one screen, and last the reveal and the piece: the ending is what people
+// remember, so nothing is asked after it. Ported from 1.0's RideFlow.tsx.
 
 private let rideSeconds = 90
 private let endDepth = 1.0
@@ -38,7 +39,7 @@ struct RideView: View {
     let intercepted: Bool
     let onDone: () -> Void
 
-    private enum Phase { case diving, arrival, strength, now, reveal, temptation, outcome, piece }
+    private enum Phase { case diving, arrival, strength, now, temptation, reveal, piece }
 
     @Environment(\.requestReview) private var requestReview
     @State private var phase: Phase = .diving
@@ -54,8 +55,15 @@ struct RideView: View {
     @State private var landed: [Piece] = [] // what this wave earned, best first
     @State private var onReef = false
     @State private var owned = 0
+    @State private var outcome: Outcome?
+    @State private var waveNo = 1 // this wave's number, fixed before it is saved
 
-    private var waveNo: Int { store.s.entries.count + 1 }
+    /// The note you left yourself, shown at the peak in place of one line; a different one each wave.
+    private var peakNote: String? {
+        let notes = store.s.futureNotes
+        guard elapsed >= 45, elapsed < 60, !notes.isEmpty else { return nil }
+        return notes[(waveNo - 1) % notes.count].text
+    }
 
     var body: some View {
         ZStack {
@@ -80,52 +88,54 @@ struct RideView: View {
                     .transition(fadeIn(0.5))
             case .now:
                 rating(kicker: "Right now", title: "And where\nis it now?", value: $after, reference: before,
-                       cta: "See what happened") { to(.reveal) }
-                    .transition(fadeIn(0.4))
-            case .reveal:
-                reveal.transition(fadeIn(0.4))
+                       cta: "Continue") {
+                    // One urge picked in the first run: it's already named.
+                    if urge == nil, store.s.selectedUrges.count == 1 { urge = store.s.selectedUrges[0] }
+                    to(.temptation)
+                }
+                .transition(fadeIn(0.4))
             case .temptation:
+                // Naming the pull and the outcome share one screen, so the reveal ends the ride.
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer()
                     Kicker(text: "Name it", color: Ocean.sandAccent)
                     h1("What was\npulling at you?")
                     Flow(spacing: 10) {
                         ForEach(UrgeType.allCases) { u in
+                            let on = urge == u
                             Button {
                                 Haptic.selection()
                                 urge = u
-                                to(.outcome)
                             } label: {
-                                Text(u.label).surf(16, .semibold).foregroundStyle(Ocean.text)
+                                Text(u.label).surf(16, .semibold).foregroundStyle(on ? .white : Ocean.text)
                                     .padding(.horizontal, 20).padding(.vertical, 12)
-                                    .background(Capsule().fill(Color.rgba(6, 22, 34, 0.5)))
-                                    .overlay(Capsule().strokeBorder(Ocean.surfaceLine, lineWidth: 1.5))
+                                    .background(Capsule().fill(on ? Ocean.sandAccent : Color.rgba(6, 22, 34, 0.5)))
+                                    .overlay(Capsule().strokeBorder(on ? Ocean.sandAccent : Ocean.surfaceLine, lineWidth: 1.5))
                             }
                             .buttonStyle(Bare())
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                     .padding(.top, 26)
                     Spacer()
+                    VStack(spacing: 0) {
+                        Text("Honestly, did you ride it out?").surf(15, .bold).foregroundStyle(Ocean.sandDim)
+                            .padding(.bottom, 16)
+                        CTA(title: "I surfed it") { commit(.surfed) }
+                        Button { commit(.wiped) } label: {
+                            Text("I gave in this time · no shame").surf(15, .semibold).foregroundStyle(Ocean.sandDim)
+                                .multilineTextAlignment(.center).padding(12)
+                        }
+                        .buttonStyle(Bare())
+                        .padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .disabled(urge == nil)
+                    .opacity(urge == nil ? 0.3 : 1)
                 }
                 .transition(fadeIn(0.4))
-            case .outcome:
-                VStack(spacing: 0) {
-                    Spacer()
-                    VStack(alignment: .leading, spacing: 0) {
-                        Kicker(text: "Honestly", color: Ocean.sandAccent)
-                        h1("Did you ride\nit out?")
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Spacer()
-                    CTA(title: "I surfed it") { commit(.surfed) }
-                    Button { commit(.wiped) } label: {
-                        Text("I gave in this time · no shame").surf(14, .semibold).foregroundStyle(Ocean.sandDim)
-                            .multilineTextAlignment(.center).padding(10)
-                    }
-                    .buttonStyle(Bare())
-                    .padding(.top, 6)
-                }
-                .transition(fadeIn(0.4))
+            case .reveal:
+                reveal.transition(fadeIn(0.4))
             case .piece:
                 piece.transition(fadeIn(0.4))
             }
@@ -135,6 +145,7 @@ struct RideView: View {
         .padding(.bottom, 28)
         .task(id: phase) { await run(phase) }
         .onAppear {
+            waveNo = store.s.entries.count + 1
             // The greeting shows for a few breaths, then fades so the ride is just the ride.
             guard intercepted else { return }
             withAnimation(.easeInOut(duration: 0.6)) { showIntercept = true }
@@ -166,12 +177,12 @@ struct RideView: View {
                 CloseOrb(action: onDone).opacity(0.75)
             }
             if showIntercept {
+                // It sits on the bright sky at the start of the dive: sky ink, as in the first run.
                 VStack(spacing: 4) {
-                    Text("An urge sent you here.").surf(20, .bold).tracking(-0.2).foregroundStyle(Ocean.text)
-                    Text("Ride it out first.").surf(16, .semibold).foregroundStyle(Ocean.crest)
+                    Text("An urge sent you here.").surf(20, .bold).tracking(-0.2).foregroundStyle(Color(hex: 0x0a2a3a))
+                    Text("Ride it out first.").surf(16, .semibold).foregroundStyle(Color(hex: 0x0e6f96))
                 }
                 .multilineTextAlignment(.center)
-                .seaShadow(0.4)
                 .padding(.top, 10)
                 .padding(.horizontal, 8)
                 .transition(.opacity)
@@ -183,9 +194,26 @@ struct RideView: View {
                     .surf(16, .semibold).tracking(0.5).foregroundStyle(Ocean.crest).seaShadow(0.4)
             }
             Spacer()
-            Text(microTexts[microIdx])
-                .surf(20, .medium, lh: 28).tracking(-0.2).multilineTextAlignment(.center)
-                .foregroundStyle(Ocean.textDim).opacity(0.9).seaShadow(0.4)
+            ZStack {
+                if let note = peakNote {
+                    VStack(spacing: 8) {
+                        Text("From you, earlier").surf(13, .bold).tracking(1.2).textCase(.uppercase)
+                            .foregroundStyle(Ocean.crest)
+                        Text("“\(note)”").surf(20, .semibold, lh: 28).tracking(-0.2).foregroundStyle(Ocean.text)
+                            .lineLimit(6).minimumScaleFactor(0.8)
+                    }
+                    .transition(.opacity)
+                } else {
+                    Text(microTexts[microIdx])
+                        .surf(20, .medium, lh: 28).tracking(-0.2)
+                        .foregroundStyle(Ocean.textDim).opacity(0.9)
+                        .id(microIdx)
+                        .transition(.opacity)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .seaShadow(0.4)
+            .animation(.easeInOut(duration: 0.8), value: peakNote == nil ? microIdx : -1)
             Spacer().frame(height: 28)
             Button(action: endEarly) {
                 HStack(spacing: 6) {
@@ -312,7 +340,8 @@ struct RideView: View {
                 RevealWave(before: before, after: after)
                     .padding(.top, 26)
                     .enter(300, delay: 1150)
-                Text(after < before ? "The wave passed. You didn’t."
+                Text(outcome == .wiped ? "You gave in this time, and you still came here. That counts."
+                     : after < before ? "The wave passed. You didn’t."
                      : after == before ? "It held, and you held with it. That still counts."
                      : "Some waves are bigger. You still stayed with it.")
                     .surf(21, .semibold, lh: 29).foregroundStyle(Ocean.sandDim)
@@ -323,7 +352,7 @@ struct RideView: View {
                     .padding(.top, 16)
                     .enter(500, delay: 3750)
                 Spacer()
-                CTA(title: "Continue") { to(.temptation) }
+                CTA(title: "Continue") { landed.isEmpty ? finish() : to(.piece) }
                     .enter(500, delay: 4300, dy: -25)
             }
         }
@@ -379,6 +408,7 @@ struct RideView: View {
 
     private func commit(_ outcome: Outcome) {
         Haptic.success()
+        self.outcome = outcome
         let e = store.addEntry(urge: urge ?? .custom, before: before ?? 0, after: after ?? 0, outcome: outcome,
                                secondsRode: elapsed, viaGuard: intercepted)
         // The piece this wave earned lands next; it takes an empty slot by itself.
@@ -391,7 +421,7 @@ struct RideView: View {
         }
         onReef = landed.first.map { Reef.placed(store.s, c).contains($0.id) } ?? false
         owned = c.owned
-        to(.piece)
+        to(.reveal)
     }
 
     private func finish() {
