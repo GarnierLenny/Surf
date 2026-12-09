@@ -32,6 +32,18 @@ struct JournalTests {
         #expect(store.s.futureNotes.isEmpty)
     }
 
+    @Test func thisWeekIsTheLastSevenDaysNewestFirst() {
+        let cal = Calendar.current
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 14))!
+        func at(_ daysAgo: Int, _ hour: Int) -> Double {
+            cal.date(byAdding: .day, value: -daysAgo, to: cal.date(bySettingHour: hour, minute: 0, second: 0, of: now)!)!
+                .timeIntervalSince1970 * 1000
+        }
+        let list = [entry(at(6, 0) + 60_000, nil), entry(at(7, 23), nil), entry(at(0, 9), nil), entry(at(3, 22), nil)]
+        let week = thisWeek(list, now: now)
+        #expect(week.map(\.timestamp) == [at(0, 9), at(3, 22), at(6, 0) + 60_000])
+    }
+
     @Test func everyWaveNamesWhatItPlanted() {
         #expect(reefPiece(0) == "seagrass")
         #expect(reefPiece(4) == "a seahorse")

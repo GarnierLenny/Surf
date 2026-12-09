@@ -1,10 +1,10 @@
 import SwiftUI
 
 // The journal lives on the seabed, under the reef your waves grew. The sea sinks
-// to the sand: your why sits in the dark water above the reef, and everything else
-// is written on a sheet of sand that scrolls up over it. Values first, then your
-// hardest hour, the month, your notes to your future self, every wave with its own
-// little curve and what it planted, and an export.
+// to the sand: your why sits in the water above the reef, and the page continues
+// on the sand: values first, then your hardest hour, the month, your notes to your
+// future self, and this week's waves. Every wave, month by month, and the export
+// are one tap further, in All your waves.
 
 private let journalDepth = 0.975
 
@@ -36,6 +36,40 @@ private let reasonPhrase: [String: String] = [
     "Self-respect": "respect yourself", "Less anxiety": "feel less anxious",
 ]
 
+private let sinceFmt = formatter("d MMMM")
+private let longDayFmt = formatter("EEEE d MMMM")
+private let shortDayFmt = formatter("EEE d")
+
+/// Your waves from the last 7 days, today included, newest first.
+func thisWeek(_ entries: [WaveEntry], now: Date = Date()) -> [WaveEntry] {
+    let cal = Calendar.current
+    let start = cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: now))!
+    return entries.filter { date($0.timestamp) >= start }.sorted { $0.timestamp > $1.timestamp }
+}
+
+/// What each wave planted, by wave id: your nth wave ever planted the nth piece of the reef.
+private func plantedPieces(_ entries: [WaveEntry]) -> [String: String] {
+    var out: [String: String] = [:]
+    for (i, e) in entries.sorted(by: { $0.timestamp < $1.timestamp }).enumerated() {
+        if let p = reefPiece(i) { out[e.id] = p }
+    }
+    return out
+}
+
+private struct Group { let key: String, label: String; var items: [WaveEntry] }
+
+/// Newest first, one group per day (or per month), labelled.
+private func grouped(_ list: [WaveEntry], _ parts: Set<Calendar.Component>, _ label: (Double) -> String) -> [Group] {
+    var out: [Group] = []
+    let cal = Calendar.current
+    for e in list.sorted(by: { $0.timestamp > $1.timestamp }) {
+        let c = cal.dateComponents(parts, from: date(e.timestamp))
+        let key = "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+        if out.last?.key == key { out[out.count - 1].items.append(e) } else { out.append(Group(key: key, label: label(e.timestamp), items: [e])) }
+    }
+    return out
+}
+
 struct JournalView: View {
     let store: Store
     let sea: Sea
@@ -43,15 +77,32 @@ struct JournalView: View {
     let onDeep: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var openId: String?
-    @State private var draft = ""
     @State private var sandIn = false
     @State private var onSand = false // the sand has scrolled up under the close button
-    @State private var exportURL: URL?
+    @State private var showAll = false
 
     private var entries: [WaveEntry] { store.s.entries }
 
     var body: some View {
+        ZStack {
+            journal
+            if showAll {
+                AllWavesView(store: store) { withAnimation(Motion.drawer) { showAll = false } }
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                    .zIndex(1)
+            }
+        }
+        // Reading on the sand: no white clock on the sand.
+        .statusBarHidden(onSand || showAll)
+        .onAppear {
+            sea.depth.to(journalDepth, 1400, Easing.inOutCubic)
+            // The sand rises into place as the sea reaches the bottom.
+            withAnimation(reduceMotion ? .easeOut(duration: 0.3).delay(0.8)
+                                       : .timingCurve(0.23, 1, 0.32, 1, duration: 0.6).delay(0.8)) { sandIn = true }
+        }
+    }
+
+    private var journal: some View {
         GeometryReader { geo in
             // The page runs from the top of the screen: the water and the reef are its top,
             // drawn by a copy of the sea at the same depth, and scroll away with it like a page.
@@ -80,8 +131,6 @@ struct JournalView: View {
             }
             .ignoresSafeArea(edges: .top)
         }
-        // Reading on the sand: no white clock on the sand.
-        .statusBarHidden(onSand)
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
@@ -96,13 +145,6 @@ struct JournalView: View {
             .accessibilityLabel("Close")
             .padding(.trailing, 24).padding(.top, 12)
         }
-        .onAppear {
-            sea.depth.to(journalDepth, 1400, Easing.inOutCubic)
-            // The sand rises into place as the sea reaches the bottom.
-            withAnimation(reduceMotion ? .easeOut(duration: 0.3).delay(0.8)
-                                       : .timingCurve(0.23, 1, 0.32, 1, duration: 0.6).delay(0.8)) { sandIn = true }
-        }
-        .onChange(of: draft) { _, v in if let id = openId { store.setEntryNote(id: id, note: v) } }
     }
 
     // MARK: In the water
@@ -148,10 +190,7 @@ struct JournalView: View {
                 SeabedMonth(entries: entries)
             }
             NotesCard(store: store)
-            if !entries.isEmpty {
-                waves
-                export
-            }
+            if !entries.isEmpty { week }
         }
         .padding(.horizontal, 24)
         .padding(.top, 56)
@@ -181,57 +220,174 @@ struct JournalView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: Every wave
+    // MARK: This week, then everything
 
-    private struct DayGroup { let key: String, label: String; var items: [WaveEntry] }
-
-    private var waves: some View {
-        // Wave n planted the nth piece of the reef, counting from your first ever.
-        let order = Dictionary(entries.sorted { $0.timestamp < $1.timestamp }.enumerated().map { ($1.id, $0) },
-                               uniquingKeysWith: { a, _ in a })
-        return VStack(alignment: .leading, spacing: 24) {
-            ForEach(groups(entries), id: \.key) { g in
-                VStack(alignment: .leading, spacing: 8) {
-                    sectionLabel(g.label)
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(g.items.enumerated()), id: \.element.id) { i, e in
-                            row(e, planted: order[e.id].flatMap(reefPiece), divider: i > 0)
-                        }
+    /// The last 7 days only (six waves at most), so the journal stays short; the rest is one tap away.
+    private var week: some View {
+        let shown = Array(thisWeek(entries).prefix(6))
+        let planted = plantedPieces(entries)
+        let since = entries.map(\.timestamp).min().map { sinceFmt.string(from: date($0)) } ?? ""
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionLabel("This week")
+            if shown.isEmpty {
+                Text("No waves this week.").surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+            }
+            ForEach(grouped(shown, [.year, .month, .day], dayLabel), id: \.key) { g in
+                Text(g.label).surf(12, .medium).foregroundStyle(Ocean.sandDim).padding(.top, 8)
+                WaveList(store: store, entries: g.items, planted: planted)
+            }
+            Button {
+                Haptic.selection()
+                withAnimation(Motion.drawer) { showAll = true }
+            } label: {
+                HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("All \(entries.count) \(entries.count == 1 ? "wave" : "waves")").surf(15, .heavy)
+                            .foregroundStyle(Ocean.sandInk)
+                        Text("Every wave since \(since), month by month. Export from there.")
+                            .surf(12, .medium, lh: 16).foregroundStyle(Ocean.sandDim)
                     }
-                    .sandCard()
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold)).foregroundStyle(Ocean.sandInk)
+                }
+                .padding(.vertical, 16).padding(.horizontal, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .sandCard()
+            }
+            .buttonStyle(Pressable())
+            .padding(.top, 16)
+        }
+    }
+}
+
+// MARK: - All your waves
+
+/// Every wave, month by month, on the sand. Each month's heading stays pinned while
+/// you scroll through it and says how that month went. Export lives here.
+private struct AllWavesView: View {
+    let store: Store
+    let onBack: () -> Void
+    @State private var exportURL: URL?
+
+    var body: some View {
+        let entries = store.s.entries
+        let planted = plantedPieces(entries)
+        let since = entries.map(\.timestamp).min().map { longDayFmt.string(from: date($0)) } ?? ""
+        VStack(spacing: 0) {
+            HStack {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Ocean.sandInk)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(Color.rgba(255, 248, 228, 0.7)))
+                        .overlay(Circle().strokeBorder(Ocean.sandLine, lineWidth: 1))
+                        .padding(10)
+                }
+                .buttonStyle(Pressable())
+                .padding(-10)
+                .accessibilityLabel("Back to your waves")
+                Spacer()
+                if let url = exportURL {
+                    ShareLink(item: url) {
+                        Label("Export", systemImage: "square.and.arrow.up").surf(15, .heavy)
+                            .foregroundStyle(Ocean.sandAccentInk)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(Pressable())
+                    .accessibilityHint("Shares every wave as a file")
                 }
             }
+            .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 4)
+
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("All your waves").surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.sandInk)
+                        Text("\(entries.count) \(entries.count == 1 ? "wave" : "waves") since \(since).")
+                            .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandDim)
+                    }
+                    .padding(.top, 16).padding(.bottom, 8)
+                    ForEach(grouped(entries, [.year, .month], { monthFmt.string(from: date($0)) }), id: \.key) { m in
+                        Section {
+                            WaveList(store: store, entries: m.items, planted: planted, showDay: true).padding(.bottom, 16)
+                        } header: {
+                            monthHeader(m)
+                        }
+                    }
+                }
+                .padding(.horizontal, 24).padding(.bottom, 48)
+            }
+        }
+        .background(Color(hex: 0xe8c878).ignoresSafeArea())
+        // A temporary file, rewritten whenever a wave or a note changes.
+        .task(id: entries) {
+            let url = FileManager.default.temporaryDirectory.appending(path: "Surf waves.csv")
+            exportURL = (try? Data(csv(entries).utf8).write(to: url, options: .atomic)).map { url }
         }
     }
 
-    private func groups(_ list: [WaveEntry]) -> [DayGroup] {
-        var out: [DayGroup] = []
-        let cal = Calendar.current
-        for e in list.sorted(by: { $0.timestamp > $1.timestamp }) {
-            let c = cal.dateComponents([.year, .month, .day], from: date(e.timestamp))
-            let key = "\(c.year!)-\(c.month!)-\(c.day!)"
-            if out.last?.key == key { out[out.count - 1].items.append(e) } else { out.append(DayGroup(key: key, label: dayLabel(e.timestamp), items: [e])) }
+    private func monthHeader(_ m: Group) -> some View {
+        let surfed = m.items.filter { $0.outcome == .surfed }.count
+        return HStack(alignment: .firstTextBaseline) {
+            sectionLabel(m.label)
+            Spacer(minLength: 8)
+            Text("\(m.items.count) \(m.items.count == 1 ? "wave" : "waves") · \(Int((Double(surfed) / Double(m.items.count) * 100).rounded()))% surfed")
+                .surf(12, .medium).monospacedDigit().foregroundStyle(Ocean.sandDim)
         }
-        return out
+        .padding(.vertical, 12)
+        .background(Color(hex: 0xe8c878))
     }
+}
 
-    @ViewBuilder private func row(_ e: WaveEntry, planted: String?, divider: Bool) -> some View {
-        let open = openId == e.id
+// MARK: - Waves
+
+/// A card of waves, a hairline between them.
+private struct WaveList: View {
+    let store: Store
+    let entries: [WaveEntry]
+    let planted: [String: String]
+    var showDay = false
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
+                if i > 0 { Ocean.sandLine.frame(height: 1) }
+                WaveRow(store: store, entry: e, planted: planted[e.id], showDay: showDay)
+            }
+        }
+        .sandCard()
+    }
+}
+
+/// One wave: its curve, what it planted, the pull before and after. Tap it to leave a note.
+private struct WaveRow: View {
+    let store: Store
+    let entry: WaveEntry
+    let planted: String?
+    let showDay: Bool
+    @State private var open = false
+    @State private var draft = ""
+
+    var body: some View {
+        let e = entry
         let t = time(date(e.timestamp))
-        let meta = e.outcome == .wiped ? "\(t) · gave in this time" : planted.map { "\(t) · planted \($0)" } ?? t
+        let when = showDay ? "\(shortDayFmt.string(from: date(e.timestamp))) · \(t)" : t
+        let outcome = e.outcome == .wiped ? "gave in this time" : planted.map { "planted \($0)" }
+        // With the day, two even lines (day and time, then the outcome) instead of one that sometimes wraps.
+        let meta = showDay ? [when] + [outcome].compactMap { $0 } : [outcome.map { "\(when) · \($0)" } ?? when]
         VStack(spacing: 0) {
-            if divider { Ocean.sandLine.frame(height: 1) }
             Button {
                 Haptic.selection()
                 withAnimation(Motion.out) {
-                    if open { openId = nil } else { draft = e.note ?? ""; openId = e.id }
+                    if !open { draft = e.note ?? "" }
+                    open.toggle()
                 }
             } label: {
                 HStack(spacing: 16) {
                     WaveCurve(before: e.intensityBefore, after: e.intensityAfter).frame(width: 56, height: 28)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(e.urgeType.label).surf(15, .heavy).foregroundStyle(Ocean.sandInk)
-                        Text(meta).surf(12, .medium).foregroundStyle(Ocean.sandDim)
+                        ForEach(meta, id: \.self) { Text($0).surf(12, .medium).foregroundStyle(Ocean.sandDim) }
                         if !open, let note = e.note {
                             Text(note).surf(12, .medium).italic().lineLimit(1).foregroundStyle(Ocean.sandDim)
                         }
@@ -244,7 +400,7 @@ struct JournalView: View {
             }
             .buttonStyle(RowPress())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(e.urgeType.label), \(t), pull \(e.intensityBefore) to \(e.intensityAfter), \(e.outcome == .surfed ? "surfed" : "gave in")")
+            .accessibilityLabel("\(e.urgeType.label), \(when), pull \(e.intensityBefore) to \(e.intensityAfter), \(e.outcome == .surfed ? "surfed" : "gave in")")
             .accessibilityHint(open ? "Closes the note" : "Opens a note about this wave")
 
             if open {
@@ -261,26 +417,7 @@ struct JournalView: View {
                     .transition(.opacity)
             }
         }
-    }
-
-    // MARK: Export
-
-    private var export: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let url = exportURL {
-                ShareLink(item: url) {
-                    Text("Export your waves").surf(15, .heavy).foregroundStyle(Ocean.sandAccentInk)
-                }
-                .buttonStyle(Pressable())
-            }
-            Text("A file for you or your coach. It stays on your phone until you share it.")
-                .surf(12, .medium, lh: 16).foregroundStyle(Ocean.sandDim)
-        }
-        // A temporary file, rewritten whenever a wave or a note changes.
-        .task(id: entries) {
-            let url = FileManager.default.temporaryDirectory.appending(path: "Surf waves.csv")
-            exportURL = (try? Data(csv(entries).utf8).write(to: url, options: .atomic)).map { url }
-        }
+        .onChange(of: draft) { _, v in if open { store.setEntryNote(id: e.id, note: v) } }
     }
 }
 

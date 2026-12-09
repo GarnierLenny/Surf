@@ -51,6 +51,7 @@ enum Ocean {
 enum Motion {
     static let press = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.16)
     static let out = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
+    static let drawer = Animation.timingCurve(0.32, 0.72, 0, 1, duration: 0.4) // sheets and pushes, the iOS curve
     static let pressScale: CGFloat = 0.97
 }
 
