@@ -24,6 +24,7 @@
 		91CBD100C6FC3F30340ABA62 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157F700791BEE674A9C0EAAD /* OnboardingView.swift */; };
 		95613BBF1F409E913739310A /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11129B664346E1E25D73A7C6 /* Store.swift */; };
 		9916ABC44E2CD21D1B8E54AC /* bubble-5.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9BEC8DF580B483386694D24C /* bubble-5.m4a */; };
+		9E45F8BAE39D902A58B890F4 /* JournalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C734BAF38BC15E6FD066367 /* JournalTests.swift */; };
 		A7DAFBFEFCB8C73D19F6C147 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B39A4795F3524B1B47C79C5C /* SettingsView.swift */; };
 		A7F19ACA14551D65774B04B6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DDD1478F7A45E49E6DFED4BC /* Assets.xcassets */; };
 		BE4BCA268D3C2B1B7C29B1CA /* SurfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3ADA8C09D2EA8D958A27A83 /* SurfApp.swift */; };
@@ -53,6 +54,7 @@
 		36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */ = {isa = PBXFileReference; path = "ocean-deep.m4a"; sourceTree = "<group>"; };
 		4598FCF1681BD14278ED96FB /* Wordmark.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Wordmark.metal; sourceTree = "<group>"; };
 		52F815AF061C3909D4E54AC8 /* Surf.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Surf.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6C734BAF38BC15E6FD066367 /* JournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalTests.swift; sourceTree = "<group>"; };
 		774A1E81EDD8FD4FAA92EB67 /* Sound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sound.swift; sourceTree = "<group>"; };
 		7D97BF382772D37C89A7C274 /* Kit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kit.swift; sourceTree = "<group>"; };
 		99D7EACB2B3DB78E7B6E56DC /* RideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideView.swift; sourceTree = "<group>"; };
@@ -76,6 +78,7 @@
 		12E82A918F5D9C244AFC43F0 /* SurfTests */ = {
 			isa = PBXGroup;
 			children = (
+				6C734BAF38BC15E6FD066367 /* JournalTests.swift */,
 				3593D2693184C7AA0078DF6C /* MigrationTests.swift */,
 			);
 			path = SurfTests;
@@ -241,6 +244,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9E45F8BAE39D902A58B890F4 /* JournalTests.swift in Sources */,
 				192818F8123EF4749E7230E5 /* MigrationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

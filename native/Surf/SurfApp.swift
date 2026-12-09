@@ -98,7 +98,7 @@ struct RootView: View {
             case .about:
                 AboutView(sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
             case .journal:
-                JournalView(store: store, sea: sea) { go(.surface) }
+                JournalView(store: store, sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
             case .settings:
                 SettingsView(store: store, sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
             case .themes:

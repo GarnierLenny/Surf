@@ -35,6 +35,11 @@ struct DiveScene: View {
     static func surfaceY(_ depth: Double, _ h: Double) -> Double {
         band(depth, [0.08, 0.28], [h * 0.95, -300])
     }
+
+    /// Screen-space y of the sand line at a given depth (the journal lays its sand on it).
+    static func sandTop(_ depth: Double, _ h: Double) -> Double {
+        band(depth, [0.9, 1], [h + 120, h * 0.16])
+    }
 }
 
 /// Clamped piecewise-linear interpolation (Reanimated's interpolate with CLAMP).
@@ -269,6 +274,22 @@ private let breathStreaks = [
 private enum ReefKind { case algae, coral, shell, anemone, starfish, seahorse, clownfish, octopus, anchor }
 private let reefCycle: [ReefKind] = [.algae, .coral, .shell, .anemone, .starfish]
 private let reefMilestones: [Int: ReefKind] = [4: .seahorse, 9: .clownfish, 24: .octopus, 49: .anchor]
+
+/// What the wave at `index` (0 = your first ever) planted on the reef, or nil once the reef is full.
+func reefPiece(_ index: Int) -> String? {
+    guard index >= 0, index < DiveScene.reefCap else { return nil }
+    switch reefMilestones[index] ?? reefCycle[index % reefCycle.count] {
+    case .algae: return "seagrass"
+    case .coral: return "a coral"
+    case .shell: return "a shell"
+    case .anemone: return "an anemone"
+    case .starfish: return "a starfish"
+    case .seahorse: return "a seahorse"
+    case .clownfish: return "a clownfish"
+    case .octopus: return "an octopus"
+    case .anchor: return "an anchor"
+    }
+}
 // These plant their base under the sand line (drawn before the sand).
 private let reefBuried: Set<ReefKind> = [.algae, .coral, .anemone, .seahorse, .octopus, .anchor]
 private let algaeHues = [hex(0x2f9e6a), hex(0x37b277), hex(0x3fbc82)]
@@ -1022,7 +1043,7 @@ private struct Painter {
         let op = band(d, [0.9, 0.97, 1], [0, 1, 1])
         guard op > 0 else { return }
         // Surfaces on the final stretch and sits high, so the copy rests on sand.
-        let top = band(d, [0.9, 1], [h + 120, h * 0.16])
+        let top = DiveScene.sandTop(d, h)
         let c = ctx.group(op)
         let planted = (0..<min(reefCount, DiveScene.reefCap)).map(reefCfg)
         let sproutV = sea.sprout.at(now)

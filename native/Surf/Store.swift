@@ -151,6 +151,13 @@ final class Store {
         s.futureNotes.insert(n, at: 0)
     }
 
+    /// Edit a note in place; emptying it removes it.
+    func updateFutureNote(id: String, text: String) {
+        guard let i = s.futureNotes.firstIndex(where: { $0.id == id }) else { return }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { s.futureNotes.remove(at: i) } else { s.futureNotes[i].text = t }
+    }
+
     #if DEBUG
     /// Dev only: fill the journal with plausible waves so it can be judged full.
     func seedDemo() {

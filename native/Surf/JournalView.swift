@@ -1,22 +1,25 @@
 import SwiftUI
 
-// The journal: a shallow dive through your history over the living sea. The big
-// numbers first, then the month of swells, then every wave grouped by day. Tap a
-// wave to open it and leave a note after the fact.
+// The journal lives on the seabed, under the reef your waves grew. The sea sinks
+// to the sand: your why sits in the dark water above the reef, and everything else
+// is written on a sheet of sand that scrolls up over it. Values first, then your
+// hardest hour, the month, your notes to your future self, every wave with its own
+// little curve and what it planted, and an export.
 
-private let journalDepth = 0.42
+private let journalDepth = 0.975
 
+private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
+
+/// Words in English to match the copy; times in the phone's own clock (22:14 or 10:14 PM).
 private func formatter(_ f: String) -> DateFormatter {
     let d = DateFormatter()
     d.locale = Locale(identifier: "en_US")
     d.dateFormat = f
     return d
 }
-private let timeFmt = formatter("h:mm a")
-private let dayFmt = formatter("EEE, MMM d")
+private let dayFmt = formatter("EEEE, MMMM d")
 private let monthFmt = formatter("MMMM yyyy")
-
-private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
+private func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 
 private func dayLabel(_ ms: Double) -> String {
     let cal = Calendar.current
@@ -26,101 +29,183 @@ private func dayLabel(_ ms: Double) -> String {
     return dayFmt.string(from: date(ms))
 }
 
-/// JS-style number: 2 not 2.0, 1.5 stays 1.5.
-private func num(_ v: Double) -> String {
-    v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
-}
+/// Onboarding's reasons, as the end of "You surf to …".
+private let reasonPhrase: [String: String] = [
+    "Reclaim my time": "reclaim your time", "Sleep better": "sleep better", "Save money": "save money",
+    "Feel in control": "feel in control", "My health": "look after your health", "Be present": "be present",
+    "Self-respect": "respect yourself", "Less anxiety": "feel less anxious",
+]
 
 struct JournalView: View {
     let store: Store
     let sea: Sea
     let onClose: () -> Void
+    let onDeep: () -> Void
 
-    @State private var filter: UrgeType?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var openId: String?
     @State private var draft = ""
+    @State private var sandIn = false
+    @State private var onSand = false // the sand has scrolled up under the close button
+    @State private var exportURL: URL?
 
     private var entries: [WaveEntry] { store.s.entries }
-    private var filtered: [WaveEntry] { filter.map { f in entries.filter { $0.urgeType == f } } ?? entries }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        GeometryReader { geo in
+            // The sheet of sand starts where the scene draws its sand line.
+            let safeTop = geo.safeAreaInsets.top
+            let full = geo.size.height + safeTop + geo.safeAreaInsets.bottom
+            let water = DiveScene.sandTop(journalDepth, full) - safeTop
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Your waves").surf(36, .heavy).tracking(-0.5).foregroundStyle(Ocean.text).seaShadow()
-                    #if DEBUG
-                    HStack(spacing: 16) {
-                        Button("seed") { store.seedDemo() }
-                        Button("clear") { store.clear() }
-                    }
-                    .font(.system(size: 12, weight: .bold)).foregroundStyle(Ocean.urge).padding(.top, 10)
-                    #endif
-                    if entries.isEmpty {
-                        Text("No waves yet. The first one you ride shows up here.")
-                            .surf(18, lh: 26).foregroundStyle(Color(hex: 0xcfe3ee)).seaShadow().padding(.top, 28)
-                    } else {
-                        content
-                    }
+                    header.frame(minHeight: water, alignment: .top)
+                    sand
+                        .opacity(sandIn ? 1 : 0)
+                        .offset(y: sandIn || reduceMotion ? 0 : 120)
+                        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + 48 < safeTop + 64 } action: { v in
+                            withAnimation(Motion.out) { onSand = v }
+                        }
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 64)
-                .padding(.bottom, 48)
             }
-            CloseOrb(action: onClose).padding(.trailing, 24).padding(.top, 12)
+            // Once you're reading on the sand, the top becomes sand too: no clock, no cards under the button.
+            .overlay(alignment: .top) {
+                LinearGradient(stops: [.init(color: Color(hex: 0xe8c878), location: 0), .init(color: Color(hex: 0xe8c878), location: 0.7),
+                                       .init(color: Color(hex: 0xe8c878).opacity(0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: safeTop + 80)
+                    .offset(y: -safeTop)
+                    .opacity(onSand ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
         }
-        .onAppear { sea.depth.to(journalDepth, 1400, Easing.inOutCubic) }
+        .statusBarHidden(onSand)
+        .overlay(alignment: .topTrailing) {
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(onSand ? Ocean.sandInk : Ocean.text)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(onSand ? Color.rgba(255, 248, 228, 0.7) : Color.rgba(6, 22, 32, 0.45)))
+                    .overlay(Circle().strokeBorder(onSand ? Ocean.sandLine : Color.rgba(234, 244, 251, 0.14), lineWidth: 1))
+                    .padding(10)
+            }
+            .buttonStyle(Pressable())
+            .padding(-10)
+            .accessibilityLabel("Close")
+            .padding(.trailing, 24).padding(.top, 12)
+        }
+        .onAppear {
+            sea.depth.to(journalDepth, 1400, Easing.inOutCubic)
+            // The sand rises into place as the sea reaches the bottom.
+            withAnimation(reduceMotion ? .easeOut(duration: 0.3).delay(0.8)
+                                       : .timingCurve(0.23, 1, 0.32, 1, duration: 0.6).delay(0.8)) { sandIn = true }
+        }
         .onChange(of: draft) { _, v in if let id = openId { store.setEntryNote(id: id, note: v) } }
     }
 
-    @ViewBuilder private var content: some View {
-        let list = filtered
-        let total = list.count
-        let surfed = list.filter { $0.outcome == .surfed }.count
-        let avgDrop = total == 0 ? 0 : (Double(list.reduce(0) { $0 + $1.intensityBefore - $1.intensityAfter }) / Double(total) * 10).rounded() / 10
-        HStack(alignment: .top, spacing: 12) {
-            hero("\(total)", total == 1 ? "wave" : "waves")
-            hero("\(total == 0 ? 0 : Int((Double(surfed) / Double(total) * 100).rounded()))%", "surfed")
-            hero(avgDrop > 0 ? "−\(num(avgDrop))" : num(avgDrop), "avg. intensity")
-        }
-        .padding(.top, 24)
+    // MARK: In the water
 
-        // Filter chips, only when there is something to filter.
-        let present = UrgeType.allCases.filter { u in entries.contains { $0.urgeType == u } }
-        if present.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip("All", on: filter == nil) { pick(nil) }
-                    ForEach(present) { u in chip(u.label, on: filter == u) { pick(u) } }
-                }
-                .padding(.horizontal, 24)
+    private var whyLine: String? {
+        let t = store.s.whyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { return "“\(t)”" }
+        let parts = store.s.reasons.compactMap { reasonPhrase[$0] }.prefix(2)
+        return parts.isEmpty ? nil : "You surf to " + parts.joined(separator: " and ") + "."
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your waves").surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.text)
+            if let why = whyLine {
+                Text(why).surf(15, .medium, lh: 22).foregroundStyle(Color(hex: 0xcfe3ee))
             }
-            .padding(.horizontal, -24)
-            .padding(.top, 24)
-        }
-
-        SwellHeatmap(entries: list).padding(.top, 18)
-
-        // Every wave, day by day.
-        ForEach(groups(list), id: \.key) { g in
-            VStack(alignment: .leading, spacing: 10) {
-                Text(g.label).surf(13, .heavy).tracking(0.6).textCase(.uppercase).foregroundStyle(Ocean.label).seaShadow()
-                VStack(spacing: 0) {
-                    ForEach(Array(g.items.enumerated()), id: \.element.id) { i, e in
-                        row(e, divider: i > 0)
-                    }
-                }
-                .glassCard()
+            #if DEBUG
+            HStack(spacing: 16) {
+                Button("seed") { store.seedDemo() }
+                Button("clear") { store.clear() }
             }
-            .padding(.top, 26)
+            .font(.system(size: 12, weight: .bold)).foregroundStyle(Ocean.urge)
+            #endif
+        }
+        .seaShadow()
+        .padding(.horizontal, 24)
+        .padding(.top, 64)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: On the sand
+
+    private var sand: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            if entries.isEmpty {
+                Text("No waves yet. The first one you ride shows up here, and plants the first piece of your reef.")
+                    .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+            } else {
+                values
+                PatternsCard(entries: entries, onDeep: onDeep)
+                SeabedMonth(entries: entries)
+            }
+            NotesCard(store: store)
+            if !entries.isEmpty {
+                waves
+                export
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 56)
+        .padding(.bottom, 48)
+        .background(alignment: .top) { SandSheet().padding(.bottom, -1000) }
+    }
+
+    private var values: some View {
+        let total = entries.count
+        let surfed = entries.filter { $0.outcome == .surfed }.count
+        let before = Int((Double(entries.reduce(0) { $0 + $1.intensityBefore }) / Double(total)).rounded())
+        let after = Int((Double(entries.reduce(0) { $0 + $1.intensityAfter }) / Double(total)).rounded())
+        return HStack(alignment: .top, spacing: 16) {
+            value("\(total)", total == 1 ? "wave ridden" : "waves ridden")
+            value("\(Int((Double(surfed) / Double(total) * 100).rounded()))%", "surfed")
+            value("\(before) → \(after)", "average pull")
         }
     }
 
+    private func value(_ v: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(v).surf(22, .heavy).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(Ocean.sandInk)
+            Text(label).surf(12, .medium).foregroundStyle(Ocean.sandDim)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Every wave
+
     private struct DayGroup { let key: String, label: String; var items: [WaveEntry] }
+
+    private var waves: some View {
+        // Wave n planted the nth piece of the reef, counting from your first ever.
+        let order = Dictionary(entries.sorted { $0.timestamp < $1.timestamp }.enumerated().map { ($1.id, $0) },
+                               uniquingKeysWith: { a, _ in a })
+        return VStack(alignment: .leading, spacing: 24) {
+            ForEach(groups(entries), id: \.key) { g in
+                VStack(alignment: .leading, spacing: 8) {
+                    sectionLabel(g.label)
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(g.items.enumerated()), id: \.element.id) { i, e in
+                            row(e, planted: order[e.id].flatMap(reefPiece), divider: i > 0)
+                        }
+                    }
+                    .sandCard()
+                }
+            }
+        }
+    }
 
     private func groups(_ list: [WaveEntry]) -> [DayGroup] {
         var out: [DayGroup] = []
         let cal = Calendar.current
-        for e in list {
+        for e in list.sorted(by: { $0.timestamp > $1.timestamp }) {
             let c = cal.dateComponents([.year, .month, .day], from: date(e.timestamp))
             let key = "\(c.year!)-\(c.month!)-\(c.day!)"
             if out.last?.key == key { out[out.count - 1].items.append(e) } else { out.append(DayGroup(key: key, label: dayLabel(e.timestamp), items: [e])) }
@@ -128,103 +213,153 @@ struct JournalView: View {
         return out
     }
 
-    private func pick(_ f: UrgeType?) {
-        Haptic.selection()
-        filter = f
-        openId = nil
-    }
-
-    private func hero(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            // One line always: "100%" or a 3-digit count shrinks instead of wrapping.
-            // The hidden digit keeps the row height when the value shrinks, so labels line up.
-            ZStack(alignment: .leading) {
-                Text("0").surf(40, .heavy).hidden()
-                Text(value).surf(40, .heavy).tracking(-1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4)
-                    .foregroundStyle(Ocean.text)
-            }
-            Text(label).surf(13, .bold).foregroundStyle(Ocean.label)
-        }
-        .seaShadow()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func chip(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label).surf(14, .bold).foregroundStyle(on ? Ocean.crest : Ocean.textDim)
-                .padding(.horizontal, 14).frame(height: 36)
-                .background(Capsule().fill(on ? Color.rgba(90, 209, 230, 0.18) : Ocean.glass))
-                .overlay(Capsule().strokeBorder(on ? Ocean.crest : Ocean.glassLine, lineWidth: 1))
-        }
-        .buttonStyle(Bare())
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    @ViewBuilder private func row(_ e: WaveEntry, divider: Bool) -> some View {
+    @ViewBuilder private func row(_ e: WaveEntry, planted: String?, divider: Bool) -> some View {
         let open = openId == e.id
-        let dropped = e.intensityBefore - e.intensityAfter
+        let t = time(date(e.timestamp))
+        let meta = e.outcome == .wiped ? "\(t) · gave in this time" : planted.map { "\(t) · planted \($0)" } ?? t
         VStack(spacing: 0) {
-            if divider { Ocean.divider.frame(height: 1) }
+            if divider { Ocean.sandLine.frame(height: 1) }
             Button {
                 Haptic.selection()
-                if open { openId = nil } else { draft = e.note ?? ""; openId = e.id }
-            } label: {
-                HStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(e.outcome == .surfed ? Ocean.crest : Color.rgba(143, 176, 198, 0.35))
-                        .frame(width: 5, height: 38)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(e.urgeType.label).surf(17, .bold).foregroundStyle(Ocean.text)
-                        Text(timeFmt.string(from: date(e.timestamp))).surf(13, .semibold).foregroundStyle(Ocean.textFaint)
-                    }
-                    Spacer()
-                    Text("\(e.intensityBefore) → \(e.intensityAfter)\(dropped > 0 ? "  (−\(dropped))" : "")")
-                        .surf(15, .bold).monospacedDigit().foregroundStyle(Ocean.textDim)
+                withAnimation(Motion.out) {
+                    if open { openId = nil } else { draft = e.note ?? ""; openId = e.id }
                 }
-                .padding(.vertical, 15).padding(.horizontal, 16)
+            } label: {
+                HStack(spacing: 16) {
+                    WaveCurve(before: e.intensityBefore, after: e.intensityAfter).frame(width: 56, height: 28)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(e.urgeType.label).surf(15, .heavy).foregroundStyle(Ocean.sandInk)
+                        Text(meta).surf(12, .medium).foregroundStyle(Ocean.sandDim)
+                        if !open, let note = e.note {
+                            Text(note).surf(12, .medium).italic().lineLimit(1).foregroundStyle(Ocean.sandDim)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    Text("\(e.intensityBefore) → \(e.intensityAfter)").surf(15, .heavy).monospacedDigit()
+                        .foregroundStyle(Ocean.sandInk)
+                }
+                .padding(16)
             }
-            .buttonStyle(Bare())
-            .accessibilityHint(open ? "Closes the details" : "Opens the details and a note")
+            .buttonStyle(RowPress())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(e.urgeType.label), \(t), pull \(e.intensityBefore) to \(e.intensityAfter), \(e.outcome == .surfed ? "surfed" : "gave in")")
+            .accessibilityHint(open ? "Closes the note" : "Opens a note about this wave")
 
             if open {
-                VStack(spacing: 12) {
-                    HStack(alignment: .top, spacing: 10) {
-                        detail("Rode", "\(e.secondsRode)s")
-                        detail("Came in at", "\(e.intensityBefore)")
-                        detail("Left at", "\(e.intensityAfter)")
-                        detail("Outcome", e.outcome == .surfed ? "Surfed" : "Wiped",
-                               tint: e.outcome == .surfed ? Ocean.crest : Ocean.textDim)
-                    }
-                    TextField("", text: $draft,
-                              prompt: Text("Leave yourself a note about this one…").foregroundStyle(Ocean.textFaint),
-                              axis: .vertical)
-                        .surf(15, lh: 21).foregroundStyle(Ocean.text).tint(Ocean.crest)
-                        .lineLimit(2...8)
-                        .padding(12)
-                        .frame(minHeight: 64, alignment: .topLeading)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Color.rgba(6, 22, 32, 0.5)))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ocean.glassLine, lineWidth: 1))
-                }
-                .padding(.horizontal, 16).padding(.bottom, 16)
+                TextField("", text: $draft,
+                          prompt: Text("A line about this wave").foregroundStyle(Ocean.sandDim),
+                          axis: .vertical)
+                    .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk).tint(Ocean.sandAccent)
+                    .lineLimit(2...8)
+                    .padding(12)
+                    .frame(minHeight: 64, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.rgba(255, 248, 228, 0.6)))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.rgba(36, 23, 4, 0.28), lineWidth: 1))
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+                    .transition(.opacity)
             }
         }
     }
 
-    private func detail(_ label: String, _ value: String, tint: Color = Ocean.text) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).surf(11, .bold).tracking(0.4).textCase(.uppercase).foregroundStyle(Ocean.textFaint)
-            Text(value).surf(16, .bold).foregroundStyle(tint)
+    // MARK: Export
+
+    private var export: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let url = exportURL {
+                ShareLink(item: url) {
+                    Text("Export your waves").surf(15, .heavy).foregroundStyle(Ocean.sandAccentInk)
+                }
+                .buttonStyle(Pressable())
+            }
+            Text("A file for you or your coach. It stays on your phone until you share it.")
+                .surf(12, .medium, lh: 16).foregroundStyle(Ocean.sandDim)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        // A temporary file, rewritten whenever a wave or a note changes.
+        .task(id: entries) {
+            let url = FileManager.default.temporaryDirectory.appending(path: "Surf waves.csv")
+            exportURL = (try? Data(csv(entries).utf8).write(to: url, options: .atomic)).map { url }
+        }
     }
 }
 
-/// A month calendar where each day is your sea that day: teal for waves you surfed
-/// (brighter the more you rode), soft grey for a day you gave in but showed up,
-/// calm empty water otherwise. A blank day is never a red mark of shame.
-struct SwellHeatmap: View {
+// MARK: - Patterns
+
+private struct PatternsCard: View {
+    let entries: [WaveEntry]
+    let onDeep: () -> Void
+
+    var body: some View {
+        var counts = Array(repeating: 0, count: 24)
+        for e in entries { counts[Calendar.current.component(.hour, from: date(e.timestamp))] += 1 }
+        let peak = max(1, counts.max() ?? 1)
+        let hardest = counts.firstIndex(of: peak) ?? 0
+        return VStack(alignment: .leading, spacing: 16) {
+            sectionLabel("Your patterns")
+            if entries.count >= 3 {
+                HStack(alignment: .bottom, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(hourLabel(hardest)).surf(22, .heavy).monospacedDigit().foregroundStyle(Ocean.sandInk)
+                        Text("your hardest hour").surf(12, .medium).foregroundStyle(Ocean.sandDim)
+                    }
+                    .fixedSize()
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 8)
+                    HStack(alignment: .bottom, spacing: 3) {
+                        ForEach(0..<24, id: \.self) { h in
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(h == hardest ? Ocean.sandAccent : Ocean.sandInk.opacity(0.22))
+                                .frame(width: 3, height: max(2, 40 * CGFloat(counts[h]) / CGFloat(peak)))
+                        }
+                    }
+                    .frame(height: 40, alignment: .bottom)
+                    .accessibilityHidden(true)
+                }
+                if let line = dropLine {
+                    Text(line).surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+                }
+            } else {
+                Text("Your hardest hour shows up after a few waves.")
+                    .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+            }
+            Button(action: onDeep) {
+                HStack(spacing: 8) {
+                    Text("See all your patterns").surf(15, .heavy).foregroundStyle(Ocean.sandAccentInk)
+                    DeepTag()
+                }
+            }
+            .buttonStyle(Pressable())
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sandCard()
+    }
+
+    private func hourLabel(_ h: Int) -> String {
+        Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()).map(time) ?? "\(h):00"
+    }
+
+    /// The urge whose waves drop the most, counting urges with at least two waves.
+    private var dropLine: String? {
+        let byUrge = Dictionary(grouping: entries, by: \.urgeType).filter { $0.value.count >= 2 }
+        let avg = byUrge.mapValues { list -> (Int, Int) in
+            let n = Double(list.count)
+            return (Int((Double(list.reduce(0) { $0 + $1.intensityBefore }) / n).rounded()),
+                    Int((Double(list.reduce(0) { $0 + $1.intensityAfter }) / n).rounded()))
+        }
+        guard let best = avg.max(by: { $0.value.0 - $0.value.1 < $1.value.0 - $1.value.1 }),
+              best.value.0 > best.value.1 else { return nil }
+        let (b, a) = best.value
+        return avg.count > 1 ? "\(best.key.label) waves drop the most: \(b) → \(a)."
+                             : "Your \(best.key.label.lowercased()) waves drop from \(b) to \(a)."
+    }
+}
+
+// MARK: - The month
+
+/// A month on the sand: green for days you surfed (deeper the more you rode),
+/// a soft shadow for a day you gave in but showed up, plain sand otherwise.
+/// A blank day is never a mark of shame.
+private struct SeabedMonth: View {
     let entries: [WaveEntry]
     @State private var offset = 0 // months back from the current one
 
@@ -233,53 +368,40 @@ struct SwellHeatmap: View {
         let now = Date()
         let first = cal.date(byAdding: .month, value: offset, to: cal.date(from: cal.dateComponents([.year, .month], from: now))!)!
         let days = cal.range(of: .day, in: .month, for: first)!.count
-        let lead = cal.component(.weekday, from: first) - 1 // Sunday first, as in 1.0
+        let lead = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
         let ym = cal.dateComponents([.year, .month], from: first)
         let byDay = Dictionary(grouping: entries.filter {
             let c = cal.dateComponents([.year, .month], from: date($0.timestamp))
             return c.year == ym.year && c.month == ym.month
         }) { cal.component(.day, from: date($0.timestamp)) }
         let today = offset == 0 ? cal.component(.day, from: now) : -1
+        let letters = (0..<7).map { ["S", "M", "T", "W", "T", "F", "S"][(cal.firstWeekday - 1 + $0) % 7] }
 
-        VStack(spacing: 0) {
+        return VStack(spacing: 16) {
             HStack {
                 arrow("chevron.left", "Previous month", enabled: true) { step(-1) }
                 Spacer()
-                Text(monthFmt.string(from: first)).surf(17, .heavy).tracking(-0.3).foregroundStyle(Ocean.text)
+                Text(monthFmt.string(from: first)).surf(15, .heavy).foregroundStyle(Ocean.sandInk)
                 Spacer()
                 arrow("chevron.right", "Next month", enabled: offset < 0) { step(1) }
             }
-            .padding(.bottom, 14)
-
-            HStack(spacing: 0) {
-                ForEach(Array(["S", "M", "T", "W", "T", "F", "S"].enumerated()), id: \.offset) { _, d in
-                    Text(d).surf(12, .bold).foregroundStyle(Ocean.textFaint).frame(maxWidth: .infinity)
+            VStack(spacing: 4) {
+                HStack(spacing: 4) {
+                    ForEach(Array(letters.enumerated()), id: \.offset) { _, d in
+                        Text(d).surf(12, .medium).foregroundStyle(Ocean.sandDim).frame(maxWidth: .infinity)
+                    }
                 }
-            }
-            .padding(.bottom, 6)
-            .accessibilityHidden(true)
-
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
-                ForEach(0..<(lead + days), id: \.self) { i in
-                    let day = i - lead + 1
-                    if day < 1 {
-                        Color.clear.aspectRatio(1, contentMode: .fit)
-                    } else {
-                        tile(day, byDay[day] ?? [], today: day == today)
+                .accessibilityHidden(true)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                    ForEach(0..<(lead + days), id: \.self) { i in
+                        let day = i - lead + 1
+                        if day < 1 { Color.clear.frame(height: 36) } else { tile(day, byDay[day] ?? [], today: day == today) }
                     }
                 }
             }
-
-            HStack(spacing: 16) {
-                legend(Color.rgba(90, 209, 230, 0.85), "surfed")
-                legend(Color.rgba(143, 176, 198, 0.22), "gave in")
-                legend(.clear, "calm", bordered: true)
-            }
-            .padding(.top, 14)
-            .accessibilityHidden(true)
         }
-        .padding(16)
-        .glassCard()
+        .padding(24)
+        .sandCard()
     }
 
     private func step(_ delta: Int) {
@@ -289,12 +411,12 @@ struct SwellHeatmap: View {
 
     private func arrow(_ icon: String, _ label: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 16, weight: .bold))
-                .foregroundStyle(enabled ? Ocean.textDim : Ocean.textFaint)
-                .padding(10)
+            Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                .foregroundStyle(enabled ? Ocean.sandInk : Ocean.sandInk.opacity(0.25))
+                .frame(width: 44, height: 44)
         }
-        .buttonStyle(Bare())
-        .padding(-10)
+        .buttonStyle(Pressable())
+        .padding(-12)
         .disabled(!enabled)
         .accessibilityLabel(label)
     }
@@ -302,26 +424,179 @@ struct SwellHeatmap: View {
     private func tile(_ day: Int, _ list: [WaveEntry], today: Bool) -> some View {
         let surfed = list.filter { $0.outcome == .surfed }.count
         let fill: Color = list.isEmpty ? .clear
-            : surfed > 0 ? Color.rgba(90, 209, 230, min(1, 0.4 + Double(surfed) * 0.25))
-            : Color.rgba(143, 176, 198, 0.22)
-        let text: Color = list.isEmpty ? Ocean.textFaint : surfed > 0 ? Ocean.bgDeep : Ocean.textDim
+            : surfed > 0 ? Color.rgba(14, 111, 87, min(1, 0.45 + Double(surfed) * 0.18))
+            : Color.rgba(36, 23, 4, 0.12)
+        let ink: Color = surfed > 0 ? Color(hex: 0xfbf3dc) : Ocean.sandDim
+        let edge: Color = today ? Ocean.sandInk : list.isEmpty ? Color.rgba(36, 23, 4, 0.18) : .clear
         return RoundedRectangle(cornerRadius: 8)
             .fill(fill)
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(today ? Ocean.crest : list.isEmpty ? Ocean.surface : .clear,
-                                                                    lineWidth: today ? 2 : 1))
-            .overlay(Text("\(day)").font(.system(size: 12, weight: .bold)).monospacedDigit().foregroundStyle(text))
-            .aspectRatio(1, contentMode: .fit)
-            .padding(3)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(edge, lineWidth: today ? 2 : 1))
+            .overlay(Text("\(day)").font(.system(size: 12, weight: .heavy)).monospacedDigit().foregroundStyle(ink))
+            .frame(height: 36)
             .accessibilityElement()
             .accessibilityLabel(list.isEmpty ? "Day \(day), calm" : "Day \(day), \(list.count) \(list.count == 1 ? "wave" : "waves"), \(surfed) surfed")
     }
+}
 
-    private func legend(_ color: Color, _ label: String, bordered: Bool = false) -> some View {
-        HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 4).fill(color)
-                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(bordered ? Ocean.surfaceLine : .clear, lineWidth: 1))
-                .frame(width: 12, height: 12)
-            Text(label).surf(12, .semibold).foregroundStyle(Ocean.textFaint)
+// MARK: - Notes to your future self
+
+private struct NotesCard: View {
+    let store: Store
+    @State private var editing: String? // a note's id, or "new"
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let notes = store.s.futureNotes
+        VStack(alignment: .leading, spacing: 16) {
+            sectionLabel("Notes to your future self")
+            if notes.isEmpty && editing == nil {
+                Text("Write a line to read when a wave is big.").surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+            }
+            ForEach(notes) { n in
+                if editing == n.id {
+                    editor
+                } else {
+                    Button { start(n.id, n.text) } label: {
+                        Text("“\(n.text)”").surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(Pressable())
+                    .accessibilityHint("Edits this note")
+                }
+            }
+            if editing == "new" { editor }
+            if !notes.isEmpty || editing != nil {
+                Text("For the hard moments. Tap one to change it; empty it to let it go.")
+                    .surf(12, .medium, lh: 16).foregroundStyle(Ocean.sandDim)
+            }
+            Button(editing == nil ? (notes.isEmpty ? "Write one" : "Write another") : "Done") {
+                if editing == nil { start("new", "") } else { commit() }
+            }
+            .surf(15, .heavy).foregroundStyle(Ocean.sandAccentInk)
+            .buttonStyle(Pressable())
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sandCard()
+        .onChange(of: focused) { _, f in if !f && editing != nil { commit() } }
+    }
+
+    private var editor: some View {
+        TextField("", text: $text, prompt: Text("A line for the hard moment").foregroundStyle(Ocean.sandDim), axis: .vertical)
+            .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk).tint(Ocean.sandAccent)
+            .lineLimit(1...6)
+            .focused($focused)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.rgba(255, 248, 228, 0.6)))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.rgba(36, 23, 4, 0.28), lineWidth: 1))
+    }
+
+    private func start(_ id: String, _ t: String) {
+        if editing != nil { commit() }
+        editing = id
+        text = t
+        focused = true
+    }
+
+    private func commit() {
+        guard let id = editing else { return }
+        if id == "new" {
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { store.addFutureNote(text, origin: "journal") }
+        } else {
+            store.updateFutureNote(id: id, text: text)
+        }
+        editing = nil
+        focused = false
+    }
+}
+
+// MARK: - Pieces
+
+/// A wave's own little curve: where the pull started (the urge's red), a crest one
+/// step above the higher end, and where it settled (green).
+private struct WaveCurve: View {
+    let before: Int, after: Int
+    var body: some View {
+        Canvas { ctx, size in
+            let sx = size.width / 56, sy = size.height / 28
+            func y(_ v: Int) -> Double { (4 + (1 - Double(v) / 10) * 20) * sy }
+            let c = y(min(10, max(before, after) + 1))
+            var p = Path()
+            p.move(to: CGPoint(x: 1.5 * sx, y: y(before)))
+            p.addCurve(to: CGPoint(x: 22 * sx, y: c), control1: CGPoint(x: 10 * sx, y: c), control2: CGPoint(x: 16 * sx, y: c))
+            p.addCurve(to: CGPoint(x: 54.5 * sx, y: y(after)), control1: CGPoint(x: 28 * sx, y: c), control2: CGPoint(x: 44 * sx, y: y(after)))
+            ctx.stroke(p, with: .color(Ocean.sandInk.opacity(0.75)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            ctx.fill(Path(ellipseIn: CGRect(x: 1.5 * sx - 2.5, y: y(before) - 2.5, width: 5, height: 5)), with: .color(Ocean.urge))
+            ctx.fill(Path(ellipseIn: CGRect(x: 54.5 * sx - 2.5, y: y(after) - 2.5, width: 5, height: 5)), with: .color(Ocean.sandAccent))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The sand the journal is written on, one even colour so the band at the top always
+/// matches it. Its top fades in over the scene's own sand line, so the two read as one seabed.
+private struct SandSheet: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [Color(hex: 0xe8c878).opacity(0), Color(hex: 0xe8c878)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 48)
+            Color(hex: 0xe8c878)
         }
     }
+}
+
+/// The small dark pill that marks part of Surf Deep.
+private struct DeepTag: View {
+    var body: some View {
+        Text("DEEP").surf(12, .heavy).tracking(0.5).foregroundStyle(Ocean.crest)
+            .padding(.horizontal, 8).frame(height: 20)
+            .background(Capsule().fill(Ocean.deepGround))
+            .overlay(Capsule().strokeBorder(Color.rgba(90, 209, 230, 0.5), lineWidth: 1))
+            .accessibilityLabel("Surf Deep")
+    }
+}
+
+/// A row darkens a little while pressed (rows don't shrink inside a card).
+private struct RowPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .background(configuration.isPressed ? Ocean.sandLine : .clear)
+            .animation(Motion.out, value: configuration.isPressed)
+    }
+}
+
+private func sectionLabel(_ t: String) -> some View {
+    Text(t).surf(12, .heavy).tracking(1).textCase(.uppercase).foregroundStyle(Ocean.sandDim)
+        .accessibilityAddTraits(.isHeader)
+}
+
+private extension View {
+    func sandCard() -> some View {
+        background(RoundedRectangle(cornerRadius: 24).fill(Ocean.sandCard))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Ocean.sandLine, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+}
+
+// MARK: - Export
+
+private let csvDate: DateFormatter = {
+    let d = DateFormatter()
+    d.locale = Locale(identifier: "en_US_POSIX")
+    d.dateFormat = "yyyy-MM-dd,HH:mm"
+    return d
+}()
+
+func csv(_ entries: [WaveEntry]) -> String {
+    func field(_ s: String) -> String {
+        s.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" }) ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s
+    }
+    let rows = entries.sorted { $0.timestamp < $1.timestamp }.map { e in
+        [csvDate.string(from: date(e.timestamp)), e.urgeType.label, "\(e.intensityBefore)", "\(e.intensityAfter)",
+         e.outcome == .surfed ? "surfed" : "gave in", "\(e.secondsRode)", field(e.note ?? "")].joined(separator: ",")
+    }
+    return (["date,time,urge,pull before,pull after,outcome,seconds,note"] + rows).joined(separator: "\n") + "\n"
 }

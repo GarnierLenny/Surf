@@ -36,10 +36,34 @@ enum Ocean {
     static let glass = Color.rgba(15, 44, 64, 0.72)
     static let glassLine = Color.rgba(27, 71, 97, 0.8)
     static let divider = Color.rgba(27, 71, 97, 0.5)
-    // The seabed screens: dark ink on sand.
+    // The seabed screens: dark ink on sand (design system "Seabed" place: every
+    // text colour passes 4.5:1 on the whole sand gradient).
     static let sandInk = Color(hex: 0x241704)
-    static let sandDim = Color(hex: 0x5a4522)
-    static let sandAccent = Color(hex: 0x0e6f57)
+    static let sandDim = Color(hex: 0x43321a)
+    static let sandAccent = Color(hex: 0x0e6f57)     // fills: buttons, bars, the surfed days
+    static let sandAccentInk = Color(hex: 0x08453a)  // accent-coloured words
+    static let sandCard = Color.rgba(255, 248, 228, 0.45)
+    static let sandLine = Color.rgba(36, 23, 4, 0.12)
+    static let deepGround = Color(hex: 0x061620)
+}
+
+/// The design system's motion tokens (Motion section): quick controls, a slow sea.
+enum Motion {
+    static let press = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.16)
+    static let out = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.2)
+    static let pressScale: CGFloat = 0.97
+}
+
+/// Anything pressable shrinks a little at once; with Reduce Motion it dims instead.
+struct Pressable: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .scaleEffect(configuration.isPressed && !reduce ? Motion.pressScale : 1)
+            .opacity(configuration.isPressed && reduce ? 0.7 : 1)
+            .animation(Motion.press, value: configuration.isPressed)
+    }
 }
 
 enum UrgeType: String, Codable, CaseIterable, Identifiable {
