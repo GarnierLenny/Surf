@@ -928,26 +928,28 @@ private struct Painter {
         let op = band(d, cfg.appear, [0, 0.95, 0.95, 0])
         guard op > 0 else { return }
         let s = cfg.size
+        // An open mouth: upper jaw tip (0.58, -0.06), corner (0.28, 0.07), jutting lower jaw (0.64, 0.24).
         var body = Path()
-        body.m(s * 0.52, -s * 0.06)
-        body.q(s * 0.18, -s * 0.44, -s * 0.16, -s * 0.36)
+        body.m(s * 0.58, -s * 0.06)
+        body.q(s * 0.2, -s * 0.46, -s * 0.16, -s * 0.36)
         body.q(-s * 0.52, -s * 0.22, -s * 0.66, -s * 0.02)
         body.l(-s * 0.9, -s * 0.2)
         body.q(-s * 0.8, 0, -s * 0.9, s * 0.2)
         body.l(-s * 0.66, s * 0.06)
         body.q(-s * 0.3, s * 0.4, s * 0.12, s * 0.34)
-        body.q(s * 0.4, s * 0.3, s * 0.58, s * 0.2)
-        body.q(s * 0.3, s * 0.08, s * 0.52, -s * 0.06)
+        body.q(s * 0.42, s * 0.31, s * 0.64, s * 0.24)
+        body.l(s * 0.28, s * 0.07)
         body.z()
+        // Fangs rooted on each jaw, pointing into the gape and interlocking.
         var teeth = Path()
-        teeth.m(s * 0.42, -s * 0.03); teeth.l(s * 0.45, s * 0.06); teeth.l(s * 0.48, -s * 0.01); teeth.z()
-        teeth.m(s * 0.3, s * 0.02); teeth.l(s * 0.33, s * 0.1); teeth.l(s * 0.37, s * 0.03); teeth.z()
-        teeth.m(s * 0.5, s * 0.16); teeth.l(s * 0.5, s * 0.06); teeth.l(s * 0.55, s * 0.14); teeth.z()
-        teeth.m(s * 0.38, s * 0.22); teeth.l(s * 0.4, s * 0.12); teeth.l(s * 0.45, s * 0.2); teeth.z()
+        teeth.m(s * 0.38, s * 0.027); teeth.l(s * 0.44, s * 0.001); teeth.l(s * 0.41, s * 0.099); teeth.z()
+        teeth.m(s * 0.48, -s * 0.017); teeth.l(s * 0.54, -s * 0.043); teeth.l(s * 0.51, s * 0.055); teeth.z()
+        teeth.m(s * 0.43, s * 0.141); teeth.l(s * 0.49, s * 0.169); teeth.l(s * 0.46, s * 0.07); teeth.z()
+        teeth.m(s * 0.53, s * 0.188); teeth.l(s * 0.59, s * 0.216); teeth.l(s * 0.56, s * 0.117); teeth.z()
         let lx = s * 0.52 + sin(t * 0.0016 + cfg.phase) * 3
         let ly = -s * 0.56 + sin(t * 0.002 + cfg.phase) * 4
         var rod = Path()
-        rod.m(s * 0.14, -s * 0.38)
+        rod.m(s * 0.14, -s * 0.32) // rooted in the head, not floating above it
         rod.q(s * 0.3, -s * 0.72, lx, ly)
         let x = crossX(cfg, phaseK: 6, margin: 2, size: s)
         let y = h * cfg.y + rise(cfg, 3.5) + sin(t * 0.0009 + cfg.phase) * 9
