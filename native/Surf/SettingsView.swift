@@ -7,7 +7,9 @@ private let settingsDepth = 0.3
 struct SettingsView: View {
     @Bindable var store: Store
     let sea: Sea
-    let onClose: () -> Void
+    let onGuard: () -> Void
+    let onThemes: () -> Void
+    let onReplay: () -> Void
     let onDeep: () -> Void
 
     private var version: String {
@@ -15,7 +17,6 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Settings").surf(36, .heavy).tracking(-0.5).foregroundStyle(Ocean.text).seaShadow()
@@ -39,10 +40,13 @@ struct SettingsView: View {
 
                     section("Surf")
                     VStack(spacing: 0) {
+                        link("shield", "The Guard", "Ride a wave when a distracting app opens.", action: onGuard)
+                        Ocean.divider.frame(height: 1)
+                        link("paintbrush", "Your sea", "Change how your sea looks.", action: onThemes)
+                        Ocean.divider.frame(height: 1)
                         link("arrow.counterclockwise", "Replay the intro", "Take the dive through the science again.") {
                             Haptic.selection()
-                            store.s.hasOnboarded = false
-                            onClose()
+                            onReplay()
                         }
                         Ocean.divider.frame(height: 1)
                         link("heart", "Surf Deep", "Free forever. Deep is a one-time thank-you.", action: onDeep)
@@ -60,11 +64,9 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
                 .padding(.horizontal, 24)
-                .padding(.top, 64)
+                .padding(.top, 24)
                 .padding(.bottom, 48)
             }
-            CloseOrb(action: onClose).padding(.trailing, 24).padding(.top, 12)
-        }
         .onAppear { sea.depth.to(settingsDepth, 1200, Easing.inOutCubic) }
     }
 

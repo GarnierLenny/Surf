@@ -73,12 +73,11 @@ private func grouped(_ list: [WaveEntry], _ parts: Set<Calendar.Component>, _ la
 struct JournalView: View {
     let store: Store
     let sea: Sea
-    let onClose: () -> Void
     let onDeep: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sandIn = false
-    @State private var onSand = false // the sand has scrolled up under the close button
+    @State private var onSand = false // the sand has scrolled up under the status bar
     @State private var showAll = false
 
     private var entries: [WaveEntry] { store.s.entries }
@@ -130,20 +129,6 @@ struct JournalView: View {
                 }
             }
             .ignoresSafeArea(edges: .top)
-        }
-        .overlay(alignment: .topTrailing) {
-            Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(onSand ? Ocean.sandInk : Ocean.text)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(onSand ? Color.rgba(255, 248, 228, 0.7) : Color.rgba(6, 22, 32, 0.45)))
-                    .overlay(Circle().strokeBorder(onSand ? Ocean.sandLine : Color.rgba(234, 244, 251, 0.14), lineWidth: 1))
-                    .padding(10)
-            }
-            .buttonStyle(Pressable())
-            .padding(-10)
-            .accessibilityLabel("Close")
-            .padding(.trailing, 24).padding(.top, 12)
         }
     }
 
@@ -257,6 +242,55 @@ struct JournalView: View {
             .buttonStyle(Pressable())
             .padding(.top, 16)
         }
+    }
+}
+
+// MARK: - Your reef
+
+private let reefDepth = 0.965
+
+/// The reef tab: the seabed every wave planted, and the newest piece on a sand card.
+struct ReefView: View {
+    let store: Store
+    let sea: Sea
+
+    var body: some View {
+        let entries = store.s.entries.sorted { $0.timestamp < $1.timestamp }
+        let pieces = min(entries.count, DiveScene.reefCap)
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Your reef").surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.text)
+                Text("\(entries.count) \(entries.count == 1 ? "wave" : "waves") · \(pieces) \(pieces == 1 ? "piece" : "pieces") of life")
+                    .surf(15, .medium).monospacedDigit().foregroundStyle(Color(hex: 0xcfe3ee))
+            }
+            .seaShadow()
+            Spacer()
+            if let last = entries.last, let piece = reefPiece(entries.count - 1) {
+                let d = date(last.timestamp)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Wave \(entries.count) · \(piece)").surf(15, .heavy).foregroundStyle(Ocean.sandInk)
+                    Text("\(sinceFmt.string(from: d)) · \(time(d)) · \(last.urgeType.label.lowercased()) \(last.intensityBefore) → \(last.intensityAfter)")
+                        .surf(12, .medium).monospacedDigit().foregroundStyle(Ocean.sandDim)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .sandCard()
+                .accessibilityElement(children: .combine)
+            }
+            Text(nextLine(entries.count)).surf(12, .medium).foregroundStyle(Ocean.sandDim)
+                .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 8)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 24)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { sea.depth.to(reefDepth, 1400, Easing.inOutCubic) }
+    }
+
+    private func nextLine(_ count: Int) -> String {
+        if count >= DiveScene.reefCap { return "Your reef is full. Every wave still counts." }
+        if count == 0 { return "Ride your first wave to plant the first piece." }
+        return "Your next wave plants \(reefPiece(count) ?? "something new")."
     }
 }
 

@@ -13,29 +13,38 @@ struct SurfApp: App {
     }
 }
 
-enum Mode: String { case surface, ride, about, journal, settings, themes, guardian }
+/// Where you are among the tabs, all over one sea.
+enum Tab: Hashable { case surf, journal, reef, settings }
 
-/// The whole experience lives on one screen over one persistent sea: onboarding,
-/// the calm surface (home), the ride and every other screen are layers that
-/// cross-fade. The sea never redraws from scratch, so there is never a flash.
+/// Full-screen moments that cover the tabs: the ride (no tab bar during a dive),
+/// the science, the Guard and the seas. `.surface` means none: the tabs show.
+enum Mode: String { case surface, ride, about, themes, guardian }
+
+/// The whole experience lives over one persistent sea: onboarding, the four tabs
+/// (Apple's tab bar) and every full-screen moment are layers that cross-fade, and
+/// switching tabs moves the sea's depth instead of a page. The sea never redraws
+/// from scratch, so there is never a flash.
 struct RootView: View {
     let store: Store
     let sea: Sea
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var mode: Mode = .surface
+    @State private var tab: Tab = .surf
     // Opened by an interception (deep link) rather than tapped from home.
     @State private var rideIntercepted = false
     // A deep link asked for a wave; consumed once the app is ready.
     @State private var pendingRide = false
     @State private var showDeep = false
 
-    private var onHome: Bool { store.s.hasOnboarded && mode == .surface }
+    private var onHome: Bool { store.s.hasOnboarded && mode == .surface && tab == .surf }
 
     var body: some View {
         ZStack {
             Ocean.bg.ignoresSafeArea()
-            DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1)
+            // The tabs draw their own copy of the sea (their pages are opaque), so this one rests meanwhile.
+            DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1,
+                      paused: store.s.hasOnboarded && mode == .surface)
             layer
                 .id(store.s.hasOnboarded ? mode.rawValue : "onboarding")
                 .transition(.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.5)),
@@ -54,6 +63,7 @@ struct RootView: View {
             settle(onHome)
         }
         .onChange(of: onHome) { _, v in settle(v) }
+        .onChange(of: tab) { _, _ in Haptic.selection() }
         // A ride fades the ambience to bubbles; every other scene rests at full.
         .onChange(of: mode) { _, m in m == .ride ? Sound.beginRide() : Sound.endRide() }
         .onChange(of: store.s.soundEnabled) { _, v in Sound.setEnabled(v) }
@@ -76,8 +86,8 @@ struct RootView: View {
             go(.ride)
         }
         // Surface "The Guard" intro once, shortly after the home first settles.
-        .task(id: "\(store.s.hasOnboarded)\(store.s.guardIntroSeen)\(pendingRide)\(mode)") {
-            guard store.s.hasOnboarded, !store.s.guardIntroSeen, !pendingRide, mode == .surface else { return }
+        .task(id: "\(store.s.hasOnboarded)\(store.s.guardIntroSeen)\(pendingRide)\(mode)\(tab)") {
+            guard store.s.hasOnboarded, !store.s.guardIntroSeen, !pendingRide, onHome else { return }
             try? await Task.sleep(for: .milliseconds(1100))
             guard !Task.isCancelled else { return }
             store.s.guardIntroSeen = true
@@ -97,10 +107,6 @@ struct RootView: View {
                 }
             case .about:
                 AboutView(sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
-            case .journal:
-                JournalView(store: store, sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
-            case .settings:
-                SettingsView(store: store, sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
             case .themes:
                 ThemesView(store: store, sea: sea) { go(.surface) }
             case .guardian:
@@ -109,16 +115,60 @@ struct RootView: View {
                     go(.ride)
                 }
             case .surface:
-                HomeSurface(onRide: {
-                    Haptic.impact(.medium)
-                    rideIntercepted = false
-                    go(.ride)
-                }, onMode: { m in
-                    Haptic.selection()
-                    go(m)
-                })
+                tabs
             }
         }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            HomeSurface(onRide: {
+                Haptic.impact(.medium)
+                rideIntercepted = false
+                go(.ride)
+            }, onAbout: {
+                Haptic.selection()
+                go(.about)
+            })
+            .tabItem { Label("Surf", image: "tab-surf") }
+            .background { seaCopy }
+            .tag(Tab.surf)
+
+            JournalView(store: store, sea: sea, onDeep: openDeep)
+                .tabItem { Label("Journal", image: "tab-journal") }
+                .background { seaCopy }
+                .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
+                .tag(Tab.journal)
+
+            ReefView(store: store, sea: sea)
+                .tabItem { Label("Reef", image: "tab-reef") }
+                .background { seaCopy }
+                .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
+                .tag(Tab.reef)
+
+            SettingsView(store: store, sea: sea,
+                         onGuard: { go(.guardian) },
+                         onThemes: { go(.themes) },
+                         onReplay: {
+                             tab = .surf
+                             store.s.hasOnboarded = false
+                         },
+                         onDeep: openDeep)
+                .tabItem { Label("Settings", image: "tab-settings") }
+                .background { seaCopy }
+                .tag(Tab.settings)
+        }
+        // Cyan on the water. Apple's light bar on the sand ignores the tint: its selected tab is ink in the glass pill.
+        .tint(Ocean.crest)
+    }
+
+    /// Apple's tab pages paint an opaque background, so each tab sits on its own copy of the sea.
+    private var seaCopy: some View {
+        ZStack {
+            Ocean.bg
+            DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1)
+        }
+        .ignoresSafeArea()
     }
 
     private func go(_ m: Mode) {
@@ -147,9 +197,7 @@ struct RootView: View {
 /// The calm surface: the whole sea is the button.
 struct HomeSurface: View {
     let onRide: () -> Void
-    let onMode: (Mode) -> Void
-    // Deep ink: these icons sit on the bright sky, near the sun.
-    private let ink = Color(hex: 0x0d3247)
+    let onAbout: () -> Void
 
     var body: some View {
         ZStack {
@@ -160,13 +208,6 @@ struct HomeSurface: View {
                 .accessibilityHint("Starts a 90 second dive")
             GeometryReader { geo in
               VStack(spacing: 0) {
-                HStack(spacing: 20) {
-                    Spacer()
-                    icon("paintbrush", "Themes", .themes)
-                    icon("book", "Your waves", .journal)
-                    icon("shield", "The Guard", .guardian)
-                    icon("gearshape", "Settings", .settings)
-                }
                 // Pushed below the wordmark's submerged letters.
                 VStack(spacing: 8) {
                     Text("Ride a wave").surf(36, .heavy).tracking(-0.5)
@@ -178,7 +219,7 @@ struct HomeSurface: View {
                 .offset(y: (geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom) * 0.1)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                Button { onMode(.about) } label: {
+                Button(action: onAbout) {
                     HStack(spacing: 6) {
                         Text("Why 90 seconds works").surf(15, .semibold).opacity(0.85).seaShadow(0.5)
                         Image(systemName: "arrow.down").font(.system(size: 13, weight: .semibold))
@@ -194,18 +235,5 @@ struct HomeSurface: View {
               .padding(.bottom, 18)
             }
         }
-    }
-
-    private func icon(_ name: String, _ label: String, _ mode: Mode) -> some View {
-        Button { onMode(mode) } label: {
-            Image(systemName: name)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(ink)
-                .frame(width: 26, height: 26)
-                .padding(12)
-        }
-        .buttonStyle(Bare())
-        .padding(-12)
-        .accessibilityLabel(label)
     }
 }

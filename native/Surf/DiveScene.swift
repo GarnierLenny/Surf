@@ -7,6 +7,9 @@ import UIKit
 // sky, surface, open water, twilight, midnight, sand. Layers whose band is out of
 // view are skipped, so only what you see is drawn.
 
+/// One clock for every copy of the sea, so the tabs' copies swell in step with the root one.
+private let seaEpoch = Date().ms
+
 struct DiveScene: View {
     /// The depth the home rests at: the ocean surface.
     static let surfaceDepth = 0.16
@@ -16,13 +19,14 @@ struct DiveScene: View {
     let reefCount: Int
     /// Parallax scale: 1 = full plunge, 0.15 with Reduce Motion.
     let motion: Double
-    @State private var start = Date().ms
+    /// Stops drawing while something opaque covers this copy of the sea.
+    var paused = false
 
     var body: some View {
-        TimelineView(.animation) { tl in
+        TimelineView(.animation(paused: paused)) { tl in
             Canvas { ctx, size in
                 let now = tl.date.ms
-                let f = Frame(w: size.width, h: size.height, t: now - start, d: sea.depth.at(now), m: motion)
+                let f = Frame(w: size.width, h: size.height, t: now - seaEpoch, d: sea.depth.at(now), m: motion)
                 Painter(f: f, sea: sea, now: now, reefCount: reefCount).draw(ctx)
             }
         }
