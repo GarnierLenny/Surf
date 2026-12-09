@@ -38,7 +38,7 @@ struct RideView: View {
     let intercepted: Bool
     let onDone: () -> Void
 
-    private enum Phase { case diving, arrival, strength, now, reveal, temptation, outcome }
+    private enum Phase { case diving, arrival, strength, now, reveal, temptation, outcome, piece }
 
     @Environment(\.requestReview) private var requestReview
     @State private var phase: Phase = .diving
@@ -51,6 +51,9 @@ struct RideView: View {
     @State private var elapsed = 0
     @State private var early = false
     @State private var fill = Driven(0.15) // the pacer: 1 = full lungs, 0.15 = empty
+    @State private var landed: [Piece] = [] // what this wave earned, best first
+    @State private var onReef = false
+    @State private var owned = 0
 
     private var waveNo: Int { store.s.entries.count + 1 }
 
@@ -123,6 +126,8 @@ struct RideView: View {
                     .padding(.top, 6)
                 }
                 .transition(fadeIn(0.4))
+            case .piece:
+                piece.transition(fadeIn(0.4))
             }
         }
         .padding(.horizontal, 28)
@@ -207,9 +212,7 @@ struct RideView: View {
             guard !Task.isCancelled else { return }
             to(.strength)
         case .reveal:
-            // The planted reef item sprouts on the last beat; the phone applauds in three quiet taps.
-            sea.sprout.set(0)
-            sea.sprout.run([.init(to: 1, ms: 900, ease: Easing.out(Easing.back(2)), delay: 3900)])
+            // The phone applauds in three quiet taps.
             for (wait, tap) in [(350, 0), (2430, 1), (1570, 2)] {
                 try? await Task.sleep(for: .milliseconds(wait))
                 guard !Task.isCancelled else { return }
@@ -225,6 +228,8 @@ struct RideView: View {
 
     private func dive() async {
         Haptic.success()
+        let pace = "\(store.s.breathInSec)-\(store.s.breathOutSec)"
+        if !store.s.pacesTried.contains(pace) { store.s.pacesTried.append(pace) }
         let inMs = Double(store.s.breathInSec * 1000)
         let outMs = Double(store.s.breathOutSec * 1000)
         let net = (endDepth - DiveScene.surfaceDepth) / max(1, Double(rideSeconds * 1000) / (inMs + outMs))
@@ -317,12 +322,6 @@ struct RideView: View {
                     .surf(12, .heavy).tracking(1.6).foregroundStyle(Color.rgba(36, 23, 4, 0.45))
                     .padding(.top, 16)
                     .enter(500, delay: 3750)
-                if waveNo <= DiveScene.reefCap {
-                    Text("+ NEW GROWTH ON YOUR REEF")
-                        .surf(12, .heavy).tracking(1.6).foregroundStyle(Ocean.sandAccent)
-                        .padding(.top, 8)
-                        .enter(500, delay: 4050)
-                }
                 Spacer()
                 CTA(title: "Continue") { to(.temptation) }
                     .enter(500, delay: 4300, dy: -25)
@@ -330,17 +329,77 @@ struct RideView: View {
         }
     }
 
+    // MARK: The piece
+
+    /// The end of the dive: what this wave earned lands on the sand, with why.
+    @ViewBuilder private var piece: some View {
+        if let best = landed.first {
+            let count = Reef.collect(store.s).counts[best.id, default: 1]
+            VStack(spacing: 0) {
+                Spacer()
+                Image(best.image).resizable().scaledToFit().frame(width: 176, height: 176)
+                    .accessibilityHidden(true)
+                    .enter(600, delay: 200, dy: 24)
+                HStack(spacing: 8) {
+                    if best.tier != .common { TierChip(tier: best.tier) }
+                    if count > 1 {
+                        Text("×\(count)").surf(12, .heavy).monospacedDigit().foregroundStyle(Ocean.sandDim)
+                    }
+                }
+                .padding(.top, 16)
+                .enter(400, delay: 700)
+                Text(best.called.prefix(1).uppercased() + best.called.dropFirst() + ".")
+                    .surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.sandInk)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                    .enter(500, delay: 800, dy: 16)
+                Text(best.because).surf(17, .semibold, lh: 25).foregroundStyle(Ocean.sandDim)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                    .enter(500, delay: 1000)
+                if landed.count > 1 {
+                    Text("And " + landed.dropFirst().map(\.called).joined(separator: ", ") + ".")
+                        .surf(15, .semibold).foregroundStyle(Ocean.sandAccentInk)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 8)
+                        .enter(500, delay: 1200)
+                }
+                Spacer()
+                Text("\(onReef ? "On your reef" : "In your pieces") · \(owned) of \(Reef.catalogue.count)")
+                    .surf(15, .medium).monospacedDigit().foregroundStyle(Ocean.sandDim)
+                    .padding(.bottom, 16)
+                    .enter(400, delay: 1300)
+                CTA(title: "Continue") { finish() }
+                    .enter(500, delay: 1400, dy: -16)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
+        }
+    }
+
     private func commit(_ outcome: Outcome) {
         Haptic.success()
-        // The planted item now lives in the count; reset the sprout so the next one
-        // doesn't flash at full size.
-        sea.sprout.set(0)
-        store.addEntry(urge: urge ?? .custom, before: before ?? 0, after: after ?? 0, outcome: outcome, secondsRode: elapsed)
+        let e = store.addEntry(urge: urge ?? .custom, before: before ?? 0, after: after ?? 0, outcome: outcome,
+                               secondsRode: elapsed, viaGuard: intercepted)
+        // The piece this wave earned lands next; it takes an empty slot by itself.
+        var c = Reef.collect(store.s)
+        landed = c.earned(by: e.id)
+        if let best = landed.first, store.s.reefSlots != nil {
+            let slots = Reef.placed(store.s, c)
+            if !slots.contains(best.id), let empty = slots.firstIndex(of: "") { store.place(best.id, at: empty) }
+            c = Reef.collect(store.s)
+        }
+        onReef = landed.first.map { Reef.placed(store.s, c).contains($0.id) } ?? false
+        owned = c.owned
+        to(.piece)
+    }
+
+    private func finish() {
         onDone()
         // Ask for a rating after the 3rd and 10th surfed wave, once home has settled
         // (1.0.1). iOS shows it at most 3 times a year.
         let surfed = store.s.entries.filter { $0.outcome == .surfed }.count
-        if outcome == .surfed && (surfed == 3 || surfed == 10) {
+        if store.s.entries.first?.outcome == .surfed && (surfed == 3 || surfed == 10) {
             let ask = requestReview
             Task {
                 try? await Task.sleep(for: .seconds(2))

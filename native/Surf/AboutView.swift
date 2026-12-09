@@ -21,6 +21,7 @@ struct AboutView: View {
     let sea: Sea
     let onClose: () -> Void
     let onDeep: () -> Void
+    var onRead: () -> Void = {} // reached the last card
 
     @State private var page: Int? = 0
     @State private var lastX: CGFloat = 0
@@ -45,7 +46,10 @@ struct AboutView: View {
                 }
                 .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $page)
-                .onChange(of: page) { Haptic.selection() }
+                .onChange(of: page) {
+                    Haptic.selection()
+                    if page == cards.count - 1 { onRead() }
+                }
 
                 CloseOrb(action: onClose).padding(.trailing, 24).padding(.top, 12)
 

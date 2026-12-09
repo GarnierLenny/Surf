@@ -48,12 +48,9 @@ func thisWeek(_ entries: [WaveEntry], now: Date = Date()) -> [WaveEntry] {
 }
 
 /// What each wave planted, by wave id: your nth wave ever planted the nth piece of the reef.
-private func plantedPieces(_ entries: [WaveEntry]) -> [String: String] {
-    var out: [String: String] = [:]
-    for (i, e) in entries.sorted(by: { $0.timestamp < $1.timestamp }).enumerated() {
-        if let p = reefPiece(i) { out[e.id] = p }
-    }
-    return out
+/// What each wave brought to your reef, in words ("a coral").
+private func plantedPieces(_ state: SurfState) -> [String: String] {
+    Reef.collect(state).wavePiece.compactMapValues { Reef.piece($0)?.called }
 }
 
 private struct Group { let key: String, label: String; var items: [WaveEntry] }
@@ -121,7 +118,7 @@ struct JournalView: View {
                 .background(alignment: .top) {
                     ZStack {
                         Ocean.bg
-                        DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1)
+                        DiveScene(sea: sea, reef: Reef.placed(store.s, Reef.collect(store.s)), motion: reduceMotion ? 0.15 : 1)
                     }
                     .frame(height: full)
                     .frame(height: water + 120, alignment: .top)
@@ -210,7 +207,7 @@ struct JournalView: View {
     /// The last 7 days only (six waves at most), so the journal stays short; the rest is one tap away.
     private var week: some View {
         let shown = Array(thisWeek(entries).prefix(6))
-        let planted = plantedPieces(entries)
+        let planted = plantedPieces(store.s)
         let since = entries.map(\.timestamp).min().map { sinceFmt.string(from: date($0)) } ?? ""
         return VStack(alignment: .leading, spacing: 8) {
             sectionLabel("This week")
@@ -245,55 +242,6 @@ struct JournalView: View {
     }
 }
 
-// MARK: - Your reef
-
-private let reefDepth = 0.965
-
-/// The reef tab: the seabed every wave planted, and the newest piece on a sand card.
-struct ReefView: View {
-    let store: Store
-    let sea: Sea
-
-    var body: some View {
-        let entries = store.s.entries.sorted { $0.timestamp < $1.timestamp }
-        let pieces = min(entries.count, DiveScene.reefCap)
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Your reef").surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.text)
-                Text("\(entries.count) \(entries.count == 1 ? "wave" : "waves") · \(pieces) \(pieces == 1 ? "piece" : "pieces") of life")
-                    .surf(15, .medium).monospacedDigit().foregroundStyle(Color(hex: 0xcfe3ee))
-            }
-            .seaShadow()
-            Spacer()
-            if let last = entries.last, let piece = reefPiece(entries.count - 1) {
-                let d = date(last.timestamp)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Wave \(entries.count) · \(piece)").surf(15, .heavy).foregroundStyle(Ocean.sandInk)
-                    Text("\(sinceFmt.string(from: d)) · \(time(d)) · \(last.urgeType.label.lowercased()) \(last.intensityBefore) → \(last.intensityAfter)")
-                        .surf(12, .medium).monospacedDigit().foregroundStyle(Ocean.sandDim)
-                }
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .sandCard()
-                .accessibilityElement(children: .combine)
-            }
-            Text(nextLine(entries.count)).surf(12, .medium).foregroundStyle(Ocean.sandDim)
-                .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 8)
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { sea.depth.to(reefDepth, 1400, Easing.inOutCubic) }
-    }
-
-    private func nextLine(_ count: Int) -> String {
-        if count >= DiveScene.reefCap { return "Your reef is full. Every wave still counts." }
-        if count == 0 { return "Ride your first wave to plant the first piece." }
-        return "Your next wave plants \(reefPiece(count) ?? "something new")."
-    }
-}
-
 // MARK: - All your waves
 
 /// Every wave, month by month, on the sand. Each month's heading stays pinned while
@@ -305,7 +253,7 @@ private struct AllWavesView: View {
 
     var body: some View {
         let entries = store.s.entries
-        let planted = plantedPieces(entries)
+        let planted = plantedPieces(store.s)
         let since = entries.map(\.timestamp).min().map { longDayFmt.string(from: date($0)) } ?? ""
         VStack(spacing: 0) {
             HStack {
@@ -328,6 +276,7 @@ private struct AllWavesView: View {
                             .frame(minHeight: 44)
                     }
                     .buttonStyle(Pressable())
+                    .simultaneousGesture(TapGesture().onEnded { store.s.exported = true })
                     .accessibilityHint("Shares every wave as a file")
                 }
             }
@@ -406,7 +355,7 @@ private struct WaveRow: View {
         let e = entry
         let t = time(date(e.timestamp))
         let when = showDay ? "\(shortDayFmt.string(from: date(e.timestamp))) · \(t)" : t
-        let outcome = e.outcome == .wiped ? "gave in this time" : planted.map { "planted \($0)" }
+        let outcome = [e.outcome == .wiped ? "gave in this time" : nil, planted.map { "planted \($0)" }].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
         // With the day, two even lines (day and time, then the outcome) instead of one that sometimes wraps.
         let meta = showDay ? [when] + [outcome].compactMap { $0 } : [outcome.map { "\(when) · \($0)" } ?? when]
         VStack(spacing: 0) {
@@ -741,12 +690,12 @@ private struct RowPress: ButtonStyle {
     }
 }
 
-private func sectionLabel(_ t: String) -> some View {
+func sectionLabel(_ t: String) -> some View {
     Text(t).surf(12, .heavy).tracking(1).textCase(.uppercase).foregroundStyle(Ocean.sandDim)
         .accessibilityAddTraits(.isHeader)
 }
 
-private extension View {
+extension View {
     func sandCard() -> some View {
         background(RoundedRectangle(cornerRadius: 24).fill(Ocean.sandCard))
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Ocean.sandLine, lineWidth: 1))
@@ -772,4 +721,8 @@ func csv(_ entries: [WaveEntry]) -> String {
          e.outcome == .surfed ? "surfed" : "gave in", "\(e.secondsRode)", field(e.note ?? "")].joined(separator: ",")
     }
     return (["date,time,urge,pull before,pull after,outcome,seconds,note"] + rows).joined(separator: "\n") + "\n"
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

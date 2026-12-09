@@ -43,10 +43,4 @@ struct JournalTests {
         let week = thisWeek(list, now: now)
         #expect(week.map(\.timestamp) == [at(0, 9), at(3, 22), at(6, 0) + 60_000])
     }
-
-    @Test func everyWaveNamesWhatItPlanted() {
-        #expect(reefPiece(0) == "seagrass")
-        #expect(reefPiece(4) == "a seahorse")
-        #expect(reefPiece(DiveScene.reefCap) == nil)
-    }
 }

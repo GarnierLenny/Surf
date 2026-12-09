@@ -37,13 +37,16 @@ struct RootView: View {
     @State private var pendingRide = false
     @State private var showDeep = false
 
+    /// Your placed pieces, for every copy of the sea.
+    private var reef: [String] { Reef.placed(store.s, Reef.collect(store.s)) }
+
     private var onHome: Bool { store.s.hasOnboarded && mode == .surface && tab == .surf }
 
     var body: some View {
         ZStack {
             Ocean.bg.ignoresSafeArea()
             // The tabs draw their own copy of the sea (their pages are opaque), so this one rests meanwhile.
-            DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1,
+            DiveScene(sea: sea, reef: reef, motion: reduceMotion ? 0.15 : 1,
                       paused: store.s.hasOnboarded && mode == .surface)
             layer
                 .id(store.s.hasOnboarded ? mode.rawValue : "onboarding")
@@ -106,7 +109,7 @@ struct RootView: View {
                     go(.surface)
                 }
             case .about:
-                AboutView(sea: sea, onClose: { go(.surface) }, onDeep: openDeep)
+                AboutView(sea: sea, onClose: { go(.surface) }, onDeep: openDeep, onRead: { store.s.scienceRead = true })
             case .themes:
                 ThemesView(store: store, sea: sea) { go(.surface) }
             case .guardian:
@@ -140,7 +143,7 @@ struct RootView: View {
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
                 .tag(Tab.journal)
 
-            ReefView(store: store, sea: sea)
+            ReefView(store: store, sea: sea, onGuard: { go(.guardian) })
                 .tabItem { Label("Reef", image: "tab-reef") }
                 .background { seaCopy }
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
@@ -166,7 +169,7 @@ struct RootView: View {
     private var seaCopy: some View {
         ZStack {
             Ocean.bg
-            DiveScene(sea: sea, reefCount: store.s.entries.count, motion: reduceMotion ? 0.15 : 1)
+            DiveScene(sea: sea, reef: reef, motion: reduceMotion ? 0.15 : 1)
         }
         .ignoresSafeArea()
     }
@@ -184,7 +187,6 @@ struct RootView: View {
         if home {
             sea.surge.set(0)
             sea.breathAmp.set(0)
-            sea.sprout.set(0)
             sea.depth.to(DiveScene.surfaceDepth, 1600, Easing.inOutCubic)
             sea.wordmark.to(1, 700, delay: 500)
         } else {

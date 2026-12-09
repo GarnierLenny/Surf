@@ -16,6 +16,7 @@ struct WaveEntry: Codable, Identifiable, Equatable {
     var outcome: Outcome
     var secondsRode: Int
     var note: String? // an afterthought, written from the journal
+    var viaGuard: Bool? // the Guard caught it: an app was opening and you rode instead
 }
 
 /// A message the user leaves for the moment an urge peaks. `calm` notes come from
@@ -43,6 +44,10 @@ struct SurfState: Equatable {
     var whyText = ""
     var urgeTiming: [String: [TimeBucket]] = [:] // keyed by UrgeType.rawValue
     var futureNotes: [FutureNote] = []
+    var reefSlots: [String]? // your arrangement ("" = empty); nil until you arrange it yourself
+    var pacesTried: [String] = [] // "4-6": the breathing paces you rode with
+    var scienceRead = false
+    var exported = false
 }
 
 extension SurfState: Codable {
@@ -64,6 +69,10 @@ extension SurfState: Codable {
         whyText = try c.decodeIfPresent(String.self, forKey: .whyText) ?? d.whyText
         urgeTiming = try c.decodeIfPresent([String: [TimeBucket]].self, forKey: .urgeTiming) ?? d.urgeTiming
         futureNotes = try c.decodeIfPresent([FutureNote].self, forKey: .futureNotes) ?? d.futureNotes
+        reefSlots = try c.decodeIfPresent([String].self, forKey: .reefSlots)
+        pacesTried = try c.decodeIfPresent([String].self, forKey: .pacesTried) ?? d.pacesTried
+        scienceRead = try c.decodeIfPresent(Bool.self, forKey: .scienceRead) ?? d.scienceRead
+        exported = try c.decodeIfPresent(Bool.self, forKey: .exported) ?? d.exported
     }
 }
 
@@ -112,11 +121,23 @@ final class Store {
         "\(Int(Date().timeIntervalSince1970 * 1000))-\(Int.random(in: 0...1_000_000))"
     }
 
-    func addEntry(urge: UrgeType, before: Int, after: Int, outcome: Outcome, secondsRode: Int) {
+    @discardableResult
+    func addEntry(urge: UrgeType, before: Int, after: Int, outcome: Outcome, secondsRode: Int, viaGuard: Bool = false) -> WaveEntry {
         let e = WaveEntry(id: Self.makeId(), timestamp: Date().timeIntervalSince1970 * 1000, urgeType: urge,
-                          intensityBefore: before, intensityAfter: after, outcome: outcome, secondsRode: secondsRode)
+                          intensityBefore: before, intensityAfter: after, outcome: outcome, secondsRode: secondsRode,
+                          viaGuard: viaGuard ? true : nil)
         s.entries.insert(e, at: 0)
         s.lastUrge = urge
+        return e
+    }
+
+    /// Puts a piece in a slot ("" empties it). A piece already elsewhere on the reef swaps places.
+    func place(_ id: String, at slot: Int) {
+        var slots = Reef.placed(s, Reef.collect(s))
+        guard slots.indices.contains(slot) else { return }
+        if !id.isEmpty, let other = slots.firstIndex(of: id) { slots[other] = slots[slot] }
+        slots[slot] = id
+        s.reefSlots = slots
     }
 
     func setEntryNote(id: String, note: String) {

@@ -176,7 +176,6 @@ final class Sea {
     let breathT = Driven(0)                    // breath filaments: phase progress 0…1
     var breathDir: Double = 1                  // 1 = sinking exhale, -1 = rising inhale
     let breathAmp = Driven(0)                  // filaments' master intensity
-    let sprout = Driven(0)                     // growth of the reef item being planted
     let wordmark = Driven(0)                   // the SURF wordmark's gate, 1 only on home
 }
 

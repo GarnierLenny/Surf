@@ -13,10 +13,10 @@ private let seaEpoch = Date().ms
 struct DiveScene: View {
     /// The depth the home rests at: the ocean surface.
     static let surfaceDepth = 0.16
-    static let reefCap = 56
 
     let sea: Sea
-    let reefCount: Int
+    /// Your placed pieces, slot by slot ("" = empty).
+    let reef: [String]
     /// Parallax scale: 1 = full plunge, 0.15 with Reduce Motion.
     let motion: Double
     /// Stops drawing while something opaque covers this copy of the sea.
@@ -27,7 +27,7 @@ struct DiveScene: View {
             Canvas { ctx, size in
                 let now = tl.date.ms
                 let f = Frame(w: size.width, h: size.height, t: now - seaEpoch, d: sea.depth.at(now), m: motion)
-                Painter(f: f, sea: sea, now: now, reefCount: reefCount).draw(ctx)
+                Painter(f: f, sea: sea, now: now, reef: reef).draw(ctx)
             }
         }
         .ignoresSafeArea()
@@ -270,50 +270,25 @@ private let breathStreaks = [
     BreathStreak(x: 0.45, sf: 0.62, len: 56, w: 1.2, d: 0.34, dur: 0.45, inhale: true),
 ]
 
-// MARK: - The living reef
-// Every wave you ride plants one piece of life on your seabed, in a fixed
-// sequence: bare sand slowly becomes your reef. Milestones (waves 5, 10, 25, 50)
-// plant rarer creatures. The crab and the garden eels live there from wave zero.
+// MARK: - The reef
+// The pieces you placed stand on the seabed, two rows: three at the back, four in
+// front. Their drawings are the app's piece assets (Reef.swift says who earns what).
+// The crab and the garden eels live there from wave zero.
 
-private enum ReefKind { case algae, coral, shell, anemone, starfish, seahorse, clownfish, octopus, anchor }
-private let reefCycle: [ReefKind] = [.algae, .coral, .shell, .anemone, .starfish]
-private let reefMilestones: [Int: ReefKind] = [4: .seahorse, 9: .clownfish, 24: .octopus, 49: .anchor]
-
-/// What the wave at `index` (0 = your first ever) planted on the reef, or nil once the reef is full.
-func reefPiece(_ index: Int) -> String? {
-    guard index >= 0, index < DiveScene.reefCap else { return nil }
-    switch reefMilestones[index] ?? reefCycle[index % reefCycle.count] {
-    case .algae: return "seagrass"
-    case .coral: return "a coral"
-    case .shell: return "a shell"
-    case .anemone: return "an anemone"
-    case .starfish: return "a starfish"
-    case .seahorse: return "a seahorse"
-    case .clownfish: return "a clownfish"
-    case .octopus: return "an octopus"
-    case .anchor: return "an anchor"
+extension DiveScene {
+    /// Where each slot stands, for a screen `w` wide whose sand starts at `top`.
+    static func reefSpots(w: Double, top: Double) -> [(x: Double, base: Double, k: Double)] {
+        let u = w / 390
+        return [(0.22, 30, 2.0), (0.5, 22, 2.0), (0.78, 30, 2.0),
+                (0.13, 100, 2.4), (0.38, 108, 2.4), (0.62, 108, 2.4), (0.87, 100, 2.4)]
+            .map { (x: w * $0.0, base: top + $0.1 * u, k: $0.2 * u) }
     }
 }
-// These plant their base under the sand line (drawn before the sand).
-private let reefBuried: Set<ReefKind> = [.algae, .coral, .anemone, .seahorse, .octopus, .anchor]
-private let algaeHues = [hex(0x2f9e6a), hex(0x37b277), hex(0x3fbc82)]
-private let coralHues = [hex(0xe0745a), hex(0xd95f7a), hex(0xe88a4a)]
-private let anemoneHues = [hex(0xd95f9a), hex(0xc86fb4), hex(0xb878d6)]
-private let shellHues = [hex(0xeadfc0), hex(0xe4cfa4), hex(0xdfc092)]
-private let starHues = [hex(0xe8875a), hex(0xd97a4a), hex(0xe89a6a)]
 
-private struct ReefCfg { let kind: ReefKind; let x, yOff, s, phase: Double; let hue: Int }
-
-/// Deterministic layout: golden-ratio spacing, stable forever.
-private func reefCfg(_ i: Int) -> ReefCfg {
-    let yOff = Double(8 + (i * 37) % 26)
-    return ReefCfg(kind: reefMilestones[i] ?? reefCycle[i % reefCycle.count],
-                   x: 0.06 + mod(Double(i) * 0.618034, 1) * 0.88,
-                   yOff: yOff,
-                   s: (0.78 + Double((i * 53) % 40) / 100) * (0.88 + yOff / 220),
-                   phase: Double(i * 97),
-                   hue: i % 3)
-}
+/// Pieces that swim rather than stand: they bob instead of sway.
+private let reefSwimmers: Set<String> = ["clownfish", "jellyfish", "turtle", "ray", "puffer", "lanternfish", "butterflyfish",
+                                         "parrotfish", "dolphin", "manta", "otter", "moonjelly", "whaleshark", "bluewhale",
+                                         "cuttlefish", "shrimp", "seadragon"]
 
 private let eels: [(fx: Double, h: Double, phase: Double)] = [
     (0.09, 34, 0.5), (0.15, 26, 2.1), (0.46, 38, 3.9), (0.87, 30, 1.3), (0.94, 24, 5.2),
@@ -361,7 +336,7 @@ private struct Painter {
     let f: Frame
     let sea: Sea
     let now: Double
-    let reefCount: Int
+    let reef: [String]
 
     var w: Double { f.w }
     var h: Double { f.h }
@@ -1049,13 +1024,6 @@ private struct Painter {
         // Surfaces on the final stretch and sits high, so the copy rests on sand.
         let top = DiveScene.sandTop(d, h)
         let c = ctx.group(op)
-        let planted = (0..<min(reefCount, DiveScene.reefCap)).map(reefCfg)
-        let sproutV = sea.sprout.at(now)
-        let sprouting = reefCount < DiveScene.reefCap && sproutV > 0 ? reefCfg(reefCount) : nil
-
-        for cfg in planted where reefBuried.contains(cfg.kind) { reefItem(c, cfg, top, 1) }
-        if let s = sprouting, reefBuried.contains(s.kind) { reefItem(c, s, top, sproutV) }
-
         var sand = Path()
         sand.m(0, top + 14)
         for i in 0...14 {
@@ -1066,8 +1034,20 @@ private struct Painter {
         c.fill(sand, with: .linearGradient(Gradient(colors: [hex(0xe8c878), hex(0xc79a4e)]),
                                            startPoint: CGPoint(x: 0, y: top - 10), endPoint: CGPoint(x: 0, y: h)))
 
-        for cfg in planted where !reefBuried.contains(cfg.kind) { reefItem(c, cfg, top, 1) }
-        if let s = sprouting, !reefBuried.contains(s.kind) { reefItem(c, s, top, sproutV) }
+        // Your pieces: back row first, so the front row stands in front of it. At the very
+        // bottom of a ride the front row steps aside, so the questions stay clear.
+        let front = band(d, [0.98, 0.995], [1, 0])
+        for (i, spot) in DiveScene.reefSpots(w: w, top: top).enumerated() where i < reef.count && !reef[i].isEmpty {
+            let op = i < 3 ? 1 : front
+            guard op > 0 else { continue }
+            let id = reef[i]
+            let swims = reefSwimmers.contains(id)
+            let g = c.group(op, x: spot.x, y: spot.base + (swims ? sin(t * 0.0012 + Double(i)) * 3 - 8 * spot.k : 0),
+                            sx: spot.k, sy: spot.k, rot: swims ? 0 : sin(t * 0.0015 + Double(i) * 1.7) * 0.035)
+            if !swims { c.group(op).fill(Path(ellipseIn: CGRect(x: spot.x - 17 * spot.k, y: spot.base - 3 * spot.k, width: 34 * spot.k, height: 7 * spot.k)),
+                               rgba(36, 23, 4, 0.12)) }
+            g.draw(g.resolve(Image(Reef.piece(id)?.image ?? "piece-\(id)")), in: CGRect(x: -24, y: -44, width: 48, height: 48))
+        }
 
         // Garden eels easing in and out of their burrows.
         var eelPath = Path()
@@ -1097,101 +1077,6 @@ private struct Painter {
         crab.circle(3, -2, 1.1, hex(0x2a1208))
     }
 
-    func reefItem(_ ctx: GraphicsContext, _ cfg: ReefCfg, _ top: Double, _ grow: Double) {
-        let k = cfg.s * grow
-        let ph = cfg.phase
-        var c = ctx.group(1, x: w * cfg.x, y: top + cfg.yOff, sx: k, sy: k)
-        switch cfg.kind {
-        case .algae:
-            let sway = sin(t * 0.0018 + ph) * 10
-            var p = Path()
-            p.m(0, 0); p.q(sway * 0.5, -36, sway, -66)
-            c.stroke(p, algaeHues[cfg.hue], 5.5, round: true)
-        case .coral:
-            c.rotate(by: .radians(sin(t * 0.0015 + ph) * 0.04))
-            let s = 24.0
-            var p = Path()
-            p.m(0, 0); p.l(0, -s)
-            p.m(0, -s * 0.5); p.l(-s * 0.6, -s * 1.1)
-            p.m(0, -s * 0.6); p.l(s * 0.6, -s * 1.2)
-            p.m(0, -s * 0.85); p.l(-s * 0.3, -s * 1.4)
-            c.stroke(p, coralHues[cfg.hue], 4.5, round: true, roundJoin: true)
-        case .anemone:
-            var p = Path()
-            for i in 0..<8 {
-                let di = Double(i)
-                let a = -Double.pi / 2 + (di / 7 - 0.5) * 1.9
-                let sway = sin(t * 0.002 + ph + di) * 3
-                let bx = cos(a) * 4
-                p.m(bx, 0)
-                p.q(bx + cos(a) * 11 + sway * 0.5, sin(a) * 11, bx + cos(a) * 22 + sway, sin(a) * 22)
-            }
-            c.stroke(p, anemoneHues[cfg.hue], 3.5, round: true)
-        case .shell:
-            var body = Path()
-            body.m(-11, 0); body.q(-11, -16, 0, -17); body.q(11, -16, 11, 0); body.z()
-            var ridges = Path()
-            ridges.m(0, -1); ridges.l(-5.5, -14); ridges.m(0, -1); ridges.l(0, -16); ridges.m(0, -1); ridges.l(5.5, -14)
-            c.fill(body, shellHues[cfg.hue])
-            c.stroke(ridges, rgba(36, 23, 4, 0.28), 1.4, round: true)
-        case .starfish:
-            c.rotate(by: .radians(ph * 0.01))
-            var p = Path()
-            for i in 0..<10 {
-                let a = Double(i) * .pi / 5 - .pi / 2
-                let rad = i % 2 == 0 ? 10.0 : 4.2
-                i == 0 ? p.m(cos(a) * rad, sin(a) * rad) : p.l(cos(a) * rad, sin(a) * rad)
-            }
-            p.z()
-            c.fill(p, starHues[cfg.hue])
-        case .seahorse:
-            let lean = sin(t * 0.0012 + ph) * 2
-            var body = Path()
-            body.m(-6 + lean, -40); body.q(8 + lean, -36, 6, -22); body.q(4, -10, 2, -7); body.q(-5, 0, 1, 3); body.q(6, 5, 3, 1)
-            var snout = Path()
-            snout.m(-6, -40); snout.l(-15, -37)
-            c.stroke(body, hex(0xe8c060), 7, round: true)
-            c.stroke(snout, hex(0xe8c060), 3.5, round: true)
-            c.circle(-4, -41, 1.6, hex(0x0b1a22))
-        case .clownfish:
-            // Hovers over the reef instead of resting on it.
-            c = ctx.group(1, x: w * cfg.x + sin(t * 0.0009 + ph) * 8,
-                          y: top + cfg.yOff - 30 + sin(t * 0.0015 + ph) * 5, sx: k, sy: k)
-            var body = Path()
-            body.oval(-9, -6, 18, 12)
-            body.m(-8, 0); body.l(-14, -5); body.l(-14, 5); body.z()
-            var stripes = Path()
-            stripes.oval(-4.4, -5.6, 3.2, 11.2)
-            stripes.oval(3.2, -4.8, 2.8, 9.6)
-            c.fill(body, hex(0xe8823f))
-            c.fill(stripes, hex(0xf4efe2))
-            c.circle(5.5, -1.5, 1.3, hex(0x0b1a22))
-        case .octopus:
-            var head = Path()
-            head.m(-10, 0); head.q(-11, -17, 0, -17); head.q(11, -17, 10, 0); head.z()
-            var arms = Path()
-            for i in -2...2 {
-                let di = Double(i)
-                arms.m(di * 4.2, -2)
-                arms.q(di * 5 + sin(t * 0.003 + di + ph) * 3, 6, di * 6.4 + sin(t * 0.002 + di * 1.4 + ph) * 4, 12)
-            }
-            c.stroke(arms, hex(0x9a6fc0), 3, round: true)
-            c.fill(head, hex(0x9a6fc0))
-            c.circle(-3.5, -8, 1.4, hex(0x0b1a22))
-            c.circle(3.5, -8, 1.4, hex(0x0b1a22))
-        case .anchor:
-            c.rotate(by: .radians(-0.14))
-            var p = Path()
-            p.oval(-3.5, -37, 7, 7)
-            p.m(0, -30); p.l(0, 6)
-            p.m(-8, -24); p.l(8, -24)
-            p.m(-14, -8); p.q(0, 12, 14, -8)
-            c.stroke(p, rgba(52, 72, 92, 0.9), 3.5, round: true)
-        }
-    }
-
-    // Vertical speed streaks, only during the onboarding's between-step surge.
-    // They rush the way the world moves past you: up while diving, down surfacing.
     func speedStreaks(_ ctx: GraphicsContext) {
         let op = sea.surge.at(now) * 0.35
         guard op > 0 else { return }
