@@ -16,7 +16,7 @@ struct WaveTheme: Identifiable {
 let waveThemes = [
     WaveTheme(id: "night-sea", name: "Night Sea", supporter: false, waveTop: Color(hex: 0x2f8fa8), waveBottom: Color(hex: 0x0e3c52), crest: Color(hex: 0x5ad1e6)),
     WaveTheme(id: "dawn", name: "Dawn", supporter: false, earn: "7 days at sea", waveTop: Color(hex: 0xe8956b), waveBottom: Color(hex: 0x4a2f4e), crest: Color(hex: 0xffd9a0)),
-    WaveTheme(id: "lagoon", name: "Lagoon", supporter: false, earn: "60 days at sea", waveTop: Color(hex: 0x3fd6cf), waveBottom: Color(hex: 0x0f7f92), crest: Color(hex: 0xf0ffff)),
+    WaveTheme(id: "lagoon", name: "Lagoon", supporter: false, earn: "60 days at sea", waveTop: Color(hex: 0x7ef0e0), waveBottom: Color(hex: 0x22b4bf), crest: Color(hex: 0xf4fffd)),
     WaveTheme(id: "golden-hour", name: "Golden hour", supporter: false, earn: "250 waves", waveTop: Color(hex: 0xe0a040), waveBottom: Color(hex: 0x5a3a1e), crest: Color(hex: 0xfff0c0)),
     WaveTheme(id: "moonlit", name: "Moonlit", supporter: false, earn: "50 waves after 9 pm", waveTop: Color(hex: 0x2a4a6a), waveBottom: Color(hex: 0x0e1a2e), crest: Color(hex: 0xcfe0f5)),
     WaveTheme(id: "kelp-forest", name: "Kelp forest", supporter: false, earn: "150 days at sea", waveTop: Color(hex: 0x3f8a6a), waveBottom: Color(hex: 0x123a2a), crest: Color(hex: 0xe6f8ec)),
@@ -176,6 +176,9 @@ private let wordSize: Double = {
     return pvW * 0.84 / (w / 100)
 }()
 
+/// Seas whose underwater letters keep the shader's own aqua.
+private let aquaSeas: Set<String> = ["night-sea", "lagoon"]
+
 private func wordText(_ color: Color) -> Text {
     Text("SURF").font(.custom("HelveticaNeue-Medium", size: wordSize)).tracking(wordSize * 0.03).foregroundStyle(color)
 }
@@ -276,13 +279,15 @@ struct SeaPreview: View {
                 }
                 line(rain(18, 39, 0.26, 0.34, 5, 4, 42), .color(rgba(220, 235, 242, 0.18)), 0.5)
                 line(rain(16, 0, 0.28, 0.3, 8, 5, 5), .color(rgba(220, 235, 242, 0.32)), 0.7)
-            case "lagoon":
-                ctx.fill(full, with: grad([Color(hex: 0x4fbde8), Color(hex: 0x9fe0f4), Color(hex: 0xe6fbff)], 0, seaY + 4, [0, 0.55, 1]))
-                dot(blur(5), pvW * 0.2, pvH * 0.3, 7, rgba(255, 255, 255, 0.8))
-                dot(blur(6), pvW * 0.3, pvH * 0.28, 9, rgba(255, 255, 255, 0.8))
-                dot(blur(5), pvW * 0.46, pvH * 0.42, 6, rgba(255, 255, 255, 0.7))
-                dot(blur(9), pvW * 0.78, pvH * 0.18, 14, rgba(255, 255, 240, 0.8))
-                dot(ctx, pvW * 0.78, pvH * 0.18, 7, .white)
+            case "lagoon": // dreamy: a warm haze on the horizon, pastel clouds, a big soft sun
+                ctx.fill(full, with: grad([Color(hex: 0x86dcf2), Color(hex: 0xc4f2f2), Color(hex: 0xfff0dc)], 0, seaY + 4, [0, 0.5, 1]))
+                dot(blur(16), pvW * 0.74, pvH * 0.2, 26, rgba(255, 250, 230, 0.75))
+                dot(blur(6), pvW * 0.74, pvH * 0.2, 10, rgba(255, 255, 245, 0.95))
+                dot(ctx, pvW * 0.74, pvH * 0.2, 6.5, .white)
+                oval(pvW * 0.04, pvH * 0.3, pvW * 0.34, 7, rgba(255, 236, 240, 0.8), 3.5)
+                oval(pvW * 0.14, pvH * 0.27, pvW * 0.2, 6, rgba(255, 255, 255, 0.85), 3)
+                oval(pvW * 0.44, pvH * 0.44, pvW * 0.4, 5, rgba(255, 228, 236, 0.7), 3.5)
+                oval(pvW * 0.02, pvH * 0.52, pvW * 0.96, 6, rgba(255, 244, 226, 0.7), 4) // the haze
             case "golden-hour":
                 ctx.fill(full, with: grad([Color(hex: 0xc2733a), Color(hex: 0xf2a85a), Color(hex: 0xffe2a4)], 0, seaY + 4, [0, 0.55, 1]))
                 oval(pvW * 0.42, pvH * 0.22, pvW * 0.5, 2.4, rgba(255, 214, 150, 0.8), 1.2)
@@ -331,7 +336,9 @@ struct SeaPreview: View {
             var mid = ctx
             mid.opacity = 0.9
             mid.fill(swellPath(seaY - 0.5, 2.0, 1.6, 1.3, closed: true), with: .color(theme.waveTop))
-            ctx.fill(swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true), with: .color(theme.waveBottom))
+            // The water deepens from the sea's bright surface colour to its deep one, as on home.
+            ctx.fill(swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true),
+                     with: grad([theme.waveTop, theme.waveBottom], seaY, pvH))
 
             // What lives on or under each sea's surface.
             func streak(_ x: Double, _ color: Color) {
@@ -346,6 +353,29 @@ struct SeaPreview: View {
             case "dawn": streak(pvW * 0.5, Color(hex: 0xffd9a0))
             case "golden-hour": streak(pvW * 0.28, Color(hex: 0xffe7a8))
             case "moonlit": streak(pvW * 0.74, Color(hex: 0xdfeaf7))
+            case "lagoon":
+                // Clear, shallow water: the sand shows through, with sunlight rippling over it.
+                var sand = Path()
+                sand.move(to: CGPoint(x: 0, y: pvH * 0.86))
+                sand.addQuadCurve(to: CGPoint(x: pvW, y: pvH * 0.9), control: CGPoint(x: pvW * 0.5, y: pvH * 0.8))
+                sand.addLine(to: CGPoint(x: pvW, y: pvH)); sand.addLine(to: CGPoint(x: 0, y: pvH)); sand.closeSubpath()
+                var sandCtx = ctx
+                sandCtx.opacity = 0.92
+                sandCtx.fill(sand, with: grad([Color(hex: 0xfbecc8), Color(hex: 0xeed49c)], pvH * 0.8, pvH))
+                var ripples = Path()
+                for (i, y) in [0.8, 0.86, 0.93].enumerated() {
+                    for k in 0..<4 {
+                        let x0 = pvW * (Double(k) * 0.27 + Double(i % 2) * 0.12)
+                        ripples.move(to: CGPoint(x: x0, y: pvH * y))
+                        ripples.addQuadCurve(to: CGPoint(x: x0 + pvW * 0.16, y: pvH * y + 1),
+                                             control: CGPoint(x: x0 + pvW * 0.08, y: pvH * y - 3))
+                    }
+                }
+                line(ripples, .color(rgba(255, 255, 255, 0.55)), 0.9, blurR: 0.4)
+                for (x, y, r) in [(0.2, 0.71, 1.1), (0.42, 0.69, 0.8), (0.63, 0.72, 1.2), (0.82, 0.7, 0.9), (0.33, 0.76, 0.7)] {
+                    dot(blur(1.2), pvW * x, pvH * y, r * 2.2, rgba(255, 255, 255, 0.5))
+                    dot(ctx, pvW * x, pvH * y, r, .white)
+                }
             case "kelp-forest":
                 var kelp = Path()
                 for (x, h, sway) in [(0.12, 0.26, 3.0), (0.3, 0.2, -2.5), (0.7, 0.24, 2.5), (0.88, 0.18, -3.0)] {
@@ -383,8 +413,10 @@ struct SeaPreview: View {
             refr.clip(to: water)
             // The shader paints Night Sea's aqua; each sea takes its own crest colour instead
             // (filters run last-added first, so these two apply after the shader).
-            refr.addFilter(.colorMultiply(theme.crest))
-            refr.addFilter(.grayscale(1))
+            if !aquaSeas.contains(theme.id) {
+                refr.addFilter(.colorMultiply(theme.crest))
+                refr.addFilter(.grayscale(1))
+            }
             refr.addFilter(.layerShader(
                 ShaderLibrary.wordmark(.float(seaY), .float(1e9), .float(0), .float(0), .float(wordSize * 0.4),
                                        .float(wordSize * 0.03), .float(wordSize * 0.065), .float(2.2), .float(1)),
@@ -393,7 +425,8 @@ struct SeaPreview: View {
             refr.drawLayer { $0.draw(white, in: box) }
             var air = ctx
             air.clip(to: skyAbove(seaY + 2, 2.6, 2.2, 2.4))
-            air.addFilter(.shadow(color: rgba(6, 34, 48, 0.3), radius: 2, x: 0, y: 1.5))
+            // A soft shadow in the sea's deep colour keeps the white letters clear on any sky.
+            air.addFilter(.shadow(color: theme.waveBottom.opacity(0.6), radius: 2, x: 0, y: 1.2))
             air.draw(word, in: box)
 
             // The foam rides on top of the letters, as on home.
