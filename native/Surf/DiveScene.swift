@@ -185,6 +185,10 @@ private let fish = [
     Swimmer(y: 0.54, size: 20, speed: 0.035, dir: 1, phase: 500, color: hex(0x2f5a72), appear: [0.6, 0.72, 0.92, 1]),
     Swimmer(y: 0.6, size: 16, speed: 0.05, dir: -1, phase: 640, color: hex(0x456f88), appear: [0.64, 0.76, 0.94, 1]),
 ]
+/// The four bright shallow fish and the mid one, as rigs with their haze (the three deep fish stay silhouettes).
+private let reefFish: [(rig: Rig, haze: Double)] = [
+    (SeaRigs.clownfish, 0.1), (SeaRigs.butterflyfish, 0.2), (SeaRigs.parrotfish, 0.3), (SeaRigs.butterflyfish, 0.4), (SeaRigs.lanternfish, 0.5),
+]
 private let dolphins = [
     Swimmer(y: 0.42, size: 74, speed: 0.06, dir: 1, phase: 60, appear: [0.14, 0.18, 0.34, 0.44]),
     Swimmer(y: 0.52, size: 56, speed: 0.055, dir: 1, phase: 520, appear: [0.16, 0.22, 0.38, 0.48]),
@@ -360,12 +364,12 @@ private struct Painter {
         godRays(ctx)
         whaleLayer(ctx)
         mantaLayer(ctx)
-        fish.forEach { fishLayer(ctx, $0) }
+        for (i, cfg) in fish.enumerated() { fishLayer(ctx, cfg, i) }
         dolphins.forEach { dolphin(ctx, $0) }
         turtleLayer(ctx)
         shoals.forEach { shoal(ctx, $0) }
         baitBallLayer(ctx)
-        jellies.forEach { jelly(ctx, $0) }
+        for (i, cfg) in jellies.enumerated() { jelly(ctx, cfg, i) }
         squidLayer(ctx)
         combJellies.forEach { combJelly(ctx, $0) }
         bubbles.forEach { bubble(ctx, $0) }
@@ -388,6 +392,75 @@ private struct Painter {
         let span = w + size * margin * 2
         let p = mod(t * s.speed + s.phase * phaseK, span)
         return s.dir > 0 ? p - size * margin : w - p + size * margin
+    }
+
+    // MARK: Rigged swimmers (parts from SeaRigs.swift, generated from the reef pieces' art)
+
+    /// The water's own colour at this depth: creatures are mixed toward it, so they sit in the sea.
+    var waterColor: Color { gradientColor(max(d, 0.4), gradStops, gradTop) }
+
+    /// Draws at `op` as one composite, so overlapping parts never show through each other while fading.
+    func layered(_ ctx: GraphicsContext, _ op: Double, _ body: (GraphicsContext) -> Void) {
+        guard op > 0 else { return }
+        var c = ctx
+        c.opacity *= op
+        c.drawLayer { body($0) }
+    }
+
+    /// Where a part is at `clock` seconds: sine-eased, around its pivot. `amp` scales the gesture.
+    func rigTransform(_ mo: RigMotion, _ clock: Double, _ amp: Double) -> CGAffineTransform {
+        let tau = clock - mo.d
+        func frac(_ v: Double) -> Double { v - v.rounded(.down) }
+        func ease(_ v: Double) -> Double { (1 - cos(.pi * v)) / 2 }
+        let a = mo.a * amp * .pi / 180
+        let tr: CGAffineTransform
+        switch mo.kind {
+        case .swing:
+            tr = CGAffineTransform(rotationAngle: -a * cos(.pi * tau / mo.t))
+        case .stroke: // out in 42% of the cycle, back in the rest
+            let u = frac(tau / (mo.t * 2))
+            tr = CGAffineTransform(rotationAngle: a * (u < 0.42 ? -cos(.pi * u / 0.42) : cos(.pi * (u - 0.42) / 0.58)))
+        case .skew:
+            tr = CGAffineTransform(a: 1, b: tan(-a * cos(.pi * tau / mo.t)), c: 0, d: 1, tx: 0, ty: 0)
+        case .bell:
+            let u = frac(tau / mo.t)
+            let e = (u < 0.3 ? ease(u / 0.3) : 1 - ease((u - 0.3) / 0.7)) * amp
+            tr = CGAffineTransform(scaleX: 1 - 0.12 * e, y: 1 + 0.07 * e)
+        case .skirt:
+            tr = CGAffineTransform(scaleX: 1, y: 1 + (0.05 - 0.19 * ease(tau / mo.t)) * amp)
+        }
+        return CGAffineTransform(translationX: -mo.x, y: -mo.y).concatenating(tr)
+            .concatenating(CGAffineTransform(translationX: mo.x, y: mo.y))
+    }
+
+    /// A rigged creature at (x, y), `k` points per art unit, facing the way it moves (the art faces left).
+    /// Its parts move on `clock` (seconds; the scene's own by default). `haze` mixes it toward the water.
+    func drawRig(_ ctx: GraphicsContext, _ rig: Rig, x: Double, y: Double, k: Double, dir: Double, op: Double,
+                 haze: Double = 0, clock: Double? = nil, amp: Double = 1, rot: Double = 0) {
+        let clk = clock ?? t / 1000
+        let a = amp * min(m, 1)
+        layered(ctx, op) { layer in
+            var c = layer
+            c.translateBy(x: x, y: y)
+            c.scaleBy(x: -dir * k, y: k)
+            if rot != 0 { c.rotate(by: .radians(rot)) }
+            if rig.shiftY != 0 { c.translateBy(x: 0, y: rig.shiftY) }
+            if let root = rig.root { c.concatenate(rigTransform(root, clk, a)) }
+            for part in rig.parts {
+                var pc = c
+                if let mo = part.motion { pc.concatenate(rigTransform(mo, clk, a)) }
+                for s in part.shapes {
+                    var sc = pc
+                    if let clip = s.clip { sc.clip(to: clip) }
+                    if s.stroke > 0 { sc.stroke(s.path, s.color, s.stroke, round: true) } else { sc.fill(s.path, s.color) }
+                }
+            }
+            if haze > 0 { // only where the creature is: the background is untouched
+                var hz = layer
+                hz.blendMode = .sourceAtop
+                hz.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(waterColor.opacity(haze)))
+            }
+        }
     }
 
     // MARK: Sky
@@ -585,90 +658,63 @@ private struct Painter {
         }
     }
 
-    func whalePath(_ s: Double) -> Path {
-        var p = Path()
-        p.m(s * 0.9, 0)
-        p.q(s * 0.9, -s * 0.4, s * 0.2, -s * 0.4)
-        p.q(-s * 0.6, -s * 0.34, -s * 0.95, -s * 0.12)
-        p.l(-s * 1.28, -s * 0.34)
-        p.q(-s * 1.05, 0, -s * 1.28, s * 0.34)
-        p.l(-s * 0.95, s * 0.12)
-        p.q(-s * 0.6, s * 0.38, s * 0.2, s * 0.44)
-        p.q(s * 0.9, s * 0.46, s * 0.9, 0)
-        p.z()
-        p.m(s * 0.1, s * 0.3) // pectoral fin
-        p.q(-s * 0.1, s * 0.72, -s * 0.35, s * 0.6)
-        p.q(-s * 0.12, s * 0.42, s * 0.1, s * 0.3)
-        p.z()
-        return p
-    }
-
     // A whale and her calf drifting through the abyss.
     func whaleLayer(_ ctx: GraphicsContext) {
         let cfg = whale
-        let op = band(d, cfg.appear, [0, 0.7, 0.7, 0])
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0])
         guard op > 0 else { return }
         let s = w * cfg.size
         let span = w + s * 3.2
         let prog = mod(t * cfg.speed + cfg.phase, span)
         let x = cfg.dir > 0 ? prog - s * 1.6 : w - prog + s * 1.6
         let y = h * cfg.y + rise(cfg, 3) + sin(t * 0.0006 + cfg.phase) * 12
-        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
-        let body = whalePath(s)
-        c.fill(body, cfg.color)
-        c.circle(s * 0.52, -s * 0.08, 2.4, rgba(10, 26, 36, 0.9))
-        let calf = c.group(1, x: -s * 0.5, y: -s * 0.62, sx: 0.42, sy: 0.42)
-        calf.fill(body, rgba(30, 68, 90, 0.66))
-        calf.circle(s * 0.52, -s * 0.08, 2.2, rgba(10, 26, 36, 0.8))
+        // The calf swims behind and above, beating faster (2.4 s against 4).
+        drawRig(ctx, SeaRigs.whale, x: x - cfg.dir * s * 0.5, y: y - s * 0.62 + sin(t * 0.0006 + cfg.phase - 1.5) * 4, k: s / 68, dir: cfg.dir,
+                op: op * 0.9, haze: 0.7, clock: t / 1000 * 1.67)
+        drawRig(ctx, SeaRigs.whale, x: x, y: y, k: s / 27, dir: cfg.dir, op: op, haze: 0.7)
     }
 
     // A manta ray gliding across the twilight boundary.
     func mantaLayer(_ ctx: GraphicsContext) {
         let cfg = manta
-        let op = band(d, cfg.appear, [0, 0.85, 0.85, 0])
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0])
         guard op > 0 else { return }
         let s = w * cfg.size
-        let flap = sin(t * 0.0014 + cfg.phase)
-        var wings = Path()
-        wings.m(-s * 0.2, s * 0.01) // far wing, below
-        wings.q(s * 0.02, s * 0.12, s * 0.14, s * 0.3 + flap * s * 0.09)
-        wings.q(-s * 0.06, s * 0.14, -s * 0.3, s * 0.04)
-        wings.z()
-        wings.m(s * 0.48, 0) // body
-        wings.q(s * 0.2, -s * 0.09, -s * 0.34, -s * 0.03)
-        wings.q(-s * 0.44, 0, -s * 0.34, s * 0.05)
-        wings.q(s * 0.2, s * 0.09, s * 0.48, 0)
-        wings.z()
-        wings.m(-s * 0.26, -s * 0.02) // near wing, above
-        wings.q(0, -s * 0.14, s * 0.18, -s * 0.36 - flap * s * 0.13)
-        wings.q(-s * 0.04, -s * 0.16, -s * 0.4, -s * 0.03)
-        wings.z()
-        var tail = Path()
-        tail.m(-s * 0.4, 0)
-        tail.q(-s * 0.62, flap * 6, -s * 0.85, -flap * 8)
         let span = w + s * 3
         let prog = mod(t * cfg.speed + cfg.phase * 8, span)
         let x = cfg.dir > 0 ? prog - s * 1.5 : w - prog + s * 1.5
         let y = h * cfg.y + rise(cfg, 4) + sin(t * 0.0008 + cfg.phase) * 14
-        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
-        c.fill(wings, rgba(38, 72, 96, 0.85))
-        c.stroke(tail, rgba(38, 72, 96, 0.85), 2.5, round: true)
+        // Seen from above: banked toward the way it glides.
+        drawRig(ctx, SeaRigs.manta, x: x, y: y, k: s * 0.0255, dir: cfg.dir, op: op, haze: 0.3, rot: -0.6)
     }
 
     // Fish drift up as you descend; bright reef fish in the shallows, dark ones deep.
-    func fishLayer(_ ctx: GraphicsContext, _ cfg: Swimmer) {
+    func fishLayer(_ ctx: GraphicsContext, _ cfg: Swimmer, _ i: Int) {
         let op = band(d, cfg.appear, [0, 1, 1, 0])
         guard op > 0 else { return }
         let s = cfg.size
-        var p = Path()
-        p.oval(-s * 0.5, -s * 0.3, s, s * 0.6)
-        p.m(-s * 0.42, 0); p.l(-s * 0.85, -s * 0.34); p.l(-s * 0.64, 0); p.l(-s * 0.85, s * 0.34); p.z() // forked tail
-        p.m(-s * 0.05, -s * 0.26); p.l(s * 0.14, -s * 0.52); p.l(s * 0.26, -s * 0.24); p.z() // dorsal fin
         let x = crossX(cfg, phaseK: 1, margin: 1.5, size: s)
         let y = h * cfg.y + rise(cfg) + sin(t * 0.002 + cfg.phase) * 7
-        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
-        c.fill(p, cfg.color)
-        c.circle(s * 0.28, -s * 0.05, 1.6, hex(0x0b1a22))
+        if i < reefFish.count {
+            drawRig(ctx, reefFish[i].rig, x: x, y: y, k: s / 32, dir: cfg.dir, op: op, haze: reefFish[i].haze, clock: t / 1000 + cfg.phase * 0.37)
+            return
+        }
+        // The deep ones stay silhouettes, with a tail that beats at its joint.
+        var body = Path()
+        body.oval(-s * 0.5, -s * 0.3, s, s * 0.6)
+        body.m(-s * 0.05, -s * 0.26); body.l(s * 0.14, -s * 0.52); body.l(s * 0.26, -s * 0.24); body.z() // dorsal fin
+        var tail = Path()
+        tail.m(-s * 0.4, 0); tail.l(-s * 0.85, -s * 0.34); tail.l(-s * 0.64, 0); tail.l(-s * 0.85, s * 0.34); tail.z() // forked
+        layered(ctx, op) { layer in
+            let c = layer.group(1, x: x, y: y, sx: cfg.dir)
+            var tc = c
+            tc.translateBy(x: -s * 0.42, y: 0)
+            tc.rotate(by: .radians(sin(t * 0.009 + cfg.phase) * 0.26 * min(m, 1)))
+            tc.translateBy(x: s * 0.42, y: 0)
+            tc.fill(tail, cfg.color)
+            c.fill(body, cfg.color)
+            c.circle(s * 0.28, -s * 0.05, 1.6, hex(0x0b1a22))
+        }
     }
 
     // Dolphins in the sunlit blue: close enough to glide past the home now and then.
@@ -676,29 +722,12 @@ private struct Painter {
         let op = band(d, cfg.appear, [0, 0.95, 0.95, 0])
         guard op > 0 else { return }
         let s = cfg.size
-        var p = Path()
-        p.m(s * 0.56, -s * 0.01)
-        p.q(s * 0.4, -s * 0.14, s * 0.12, -s * 0.16)
-        p.l(s * 0.02, -s * 0.36)
-        p.q(-s * 0.08, -s * 0.22, -s * 0.16, -s * 0.15)
-        p.q(-s * 0.38, -s * 0.1, -s * 0.5, -s * 0.03)
-        p.l(-s * 0.64, -s * 0.18)
-        p.q(-s * 0.56, -s * 0.01, -s * 0.64, s * 0.14)
-        p.l(-s * 0.48, s * 0.04)
-        p.q(-s * 0.2, s * 0.15, s * 0.1, s * 0.15)
-        p.q(s * 0.38, s * 0.12, s * 0.56, -s * 0.01)
-        p.z()
-        p.m(s * 0.16, s * 0.06) // pectoral fin
-        p.q(s * 0.05, s * 0.3, -s * 0.06, s * 0.34)
-        p.q(s * 0.02, s * 0.16, s * 0.1, s * 0.05)
-        p.z()
         let x = crossX(cfg, phaseK: 4, margin: 2, size: s)
-        // Porpoising: a long swimming undulation, the nose pitching along it.
-        let y = h * cfg.y + rise(cfg) + sin(t * 0.0016 + cfg.phase) * 16
-        let pitch = cos(t * 0.0016 + cfg.phase) * 0.12
-        let c = ctx.group(op, x: x, y: y, sx: cfg.dir, rot: pitch)
-        c.fill(p, hex(0x7fb2d0))
-        c.circle(s * 0.34, -s * 0.05, 1.8, hex(0x0b1a22))
+        // Porpoising: a long swimming undulation, the nose pitching along it, the tail beating in time.
+        let swim = t * 0.0016 + cfg.phase
+        let y = h * cfg.y + rise(cfg) + sin(swim) * 16
+        drawRig(ctx, SeaRigs.dolphin, x: x, y: y, k: s / 38, dir: cfg.dir, op: op, haze: 0.2,
+                clock: swim * 1.8 / .pi, rot: -cos(swim) * 0.12)
     }
 
     // A sea turtle rowing through the sunlit zone.
@@ -707,31 +736,9 @@ private struct Painter {
         let op = band(d, cfg.appear, [0, 0.95, 0.95, 0])
         guard op > 0 else { return }
         let s = cfg.size
-        var body = Path()
-        body.oval(-s * 0.5, -s * 0.12, s, s * 0.3)
-        body.oval(s * 0.42, -s * 0.14, s * 0.3, s * 0.26)
-        var shell = Path()
-        shell.m(-s * 0.48, -s * 0.02)
-        shell.q(-s * 0.3, -s * 0.46, 0, -s * 0.48)
-        shell.q(s * 0.34, -s * 0.44, s * 0.44, -s * 0.02)
-        shell.z()
-        let k = sin(t * 0.0021 + cfg.phase)
-        var fl = Path()
-        fl.m(s * 0.16, s * 0.06)
-        fl.q(s * 0.02, s * 0.28 + k * s * 0.1, -s * 0.1, s * 0.44 + k * s * 0.16)
-        fl.q(s * 0.12, s * 0.3, s * 0.24, s * 0.1)
-        fl.z()
-        fl.m(-s * 0.3, s * 0.08)
-        fl.q(-s * 0.42, s * 0.2 + k * s * 0.06, -s * 0.54, s * 0.24 + k * s * 0.08)
-        fl.q(-s * 0.38, s * 0.16, -s * 0.26, s * 0.1)
-        fl.z()
         let x = crossX(cfg, phaseK: 5, margin: 2, size: s)
         let y = h * cfg.y + rise(cfg) + sin(t * 0.0011 + cfg.phase) * 10
-        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
-        c.fill(fl, hex(0x3f8f6e))
-        c.fill(body, hex(0x57b389))
-        c.fill(shell, hex(0x2f7d5f))
-        c.circle(s * 0.6, -s * 0.04, 2, hex(0x0b1a22))
+        drawRig(ctx, SeaRigs.turtle, x: x, y: y, k: s / 35, dir: cfg.dir, op: op, haze: 0.1)
     }
 
     // A shoal of tiny fish moving as one shimmering cluster.
@@ -777,59 +784,31 @@ private struct Painter {
     }
 
     // Jellyfish drift and pulse in the twilight and midnight zones.
-    func jelly(_ ctx: GraphicsContext, _ cfg: Swimmer) {
-        let op = band(d, cfg.appear, [0, 0.85, 0.85, 0])
+    func jelly(_ ctx: GraphicsContext, _ cfg: Swimmer, _ i: Int) {
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0])
         guard op > 0 else { return }
         let s = cfg.size
-        var bell = Path()
-        bell.m(-s * 0.5, 0)
-        bell.q(-s * 0.55, -s * 0.8, 0, -s * 0.8)
-        bell.q(s * 0.55, -s * 0.8, s * 0.5, 0)
-        bell.q(s * 0.33, s * 0.1, s * 0.16, 0)
-        bell.q(s * 0.08, s * 0.1, 0, 0)
-        bell.q(-s * 0.08, s * 0.1, -s * 0.16, 0)
-        bell.q(-s * 0.33, s * 0.1, -s * 0.5, 0)
-        bell.z()
-        var tent = Path()
-        for i in -2...2 {
-            let di = Double(i), bx = di * s * 0.15
-            tent.m(bx, 0)
-            tent.q(bx + sin(t * 0.003 + di + cfg.phase) * 6, s * 0.5, bx + sin(t * 0.002 + di) * 9, s * 0.95)
-        }
-        let pulse = 1 + sin(t * 0.002 + cfg.phase) * 0.12
+        let k = s / 34
+        let clock = t / 1000 + cfg.phase
+        // The push: after the bell squeezes it rises, then sinks back (2.8 s, with the bell).
+        let u = clock / 2.8 - (clock / 2.8).rounded(.down)
+        func ease(_ v: Double) -> Double { (1 - cos(.pi * v)) / 2 }
+        let lift = (u < 0.3 ? 2 * ease(u / 0.3) : u < 0.65 ? 2 - 12 * ease((u - 0.3) / 0.35) : -10 + 10 * ease((u - 0.65) / 0.35)) * k * min(m, 1)
         let x = w * cfg.x + sin(t * cfg.drift + cfg.phase) * 22
-        let y = h * 0.5 + rise(cfg) + sin(t * 0.0012 + cfg.phase) * 14
-        let c = ctx.group(op, x: x, y: y, sx: 2 - pulse, sy: pulse)
-        c.stroke(tent, cfg.color, 2, round: true)
-        c.blurred(4).fill(bell, cfg.color)
+        let y = h * 0.5 + rise(cfg) + sin(t * 0.0012 + cfg.phase) * 14 + lift
+        ctx.group(op * 0.7).blurred(s * 0.3).circle(x, y - s * 0.15, s * 0.6, cfg.color)
+        drawRig(ctx, i == 1 ? SeaRigs.moonjelly : SeaRigs.jellyfish, x: x, y: y, k: k, dir: -1, op: op, haze: i == 0 ? 0.1 : 0.3, clock: clock)
     }
 
-    // A small squid drifting through the twilight, tentacles trailing.
+    // A cuttlefish hovering through the twilight: its fin skirt ripples, its arms sway.
     func squidLayer(_ ctx: GraphicsContext) {
         let cfg = squid
-        let op = band(d, cfg.appear, [0, 0.8, 0.8, 0])
+        let op = band(d, cfg.appear, [0, 0.9, 0.9, 0])
         guard op > 0 else { return }
         let s = cfg.size
-        var mantle = Path()
-        mantle.m(s * 0.7, 0)
-        mantle.q(s * 0.3, -s * 0.26, -s * 0.1, -s * 0.2)
-        mantle.q(-s * 0.32, 0, -s * 0.1, s * 0.2)
-        mantle.q(s * 0.3, s * 0.26, s * 0.7, 0)
-        mantle.z()
-        mantle.m(s * 0.44, -s * 0.1); mantle.l(s * 0.66, -s * 0.32); mantle.l(s * 0.7, -s * 0.02); mantle.z()
-        var tent = Path()
-        for i in -2...2 {
-            let di = Double(i)
-            tent.m(-s * 0.22, di * s * 0.07)
-            tent.q(-s * 0.55, di * s * 0.12 + sin(t * 0.003 + di + cfg.phase) * 4,
-                   -s * 0.9, di * s * 0.16 + sin(t * 0.0024 + di * 1.7 + cfg.phase) * 6)
-        }
         let x = crossX(cfg, phaseK: 3, margin: 2, size: s)
         let y = h * cfg.y + rise(cfg) + sin(t * 0.0013 + cfg.phase) * 9
-        let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
-        c.stroke(tent, rgba(214, 164, 222, 0.6), 2, round: true)
-        c.fill(mantle, rgba(214, 164, 222, 0.55))
-        c.circle(-s * 0.06, 0, 2.6, hex(0x0b1a22))
+        drawRig(ctx, SeaRigs.cuttlefish, x: x, y: y, k: s / 29, dir: cfg.dir, op: op, haze: 0.5)
     }
 
     // Comb jellies: glassy bells with rows of running rainbow lights.
@@ -933,8 +912,6 @@ private struct Painter {
         body.m(s * 0.58, -s * 0.06)
         body.q(s * 0.2, -s * 0.46, -s * 0.16, -s * 0.36)
         body.q(-s * 0.52, -s * 0.22, -s * 0.66, -s * 0.02)
-        body.l(-s * 0.9, -s * 0.2)
-        body.q(-s * 0.8, 0, -s * 0.9, s * 0.2)
         body.l(-s * 0.66, s * 0.06)
         body.q(-s * 0.3, s * 0.4, s * 0.12, s * 0.34)
         body.q(s * 0.42, s * 0.31, s * 0.64, s * 0.24)
@@ -946,19 +923,32 @@ private struct Painter {
         teeth.m(s * 0.48, -s * 0.017); teeth.l(s * 0.54, -s * 0.043); teeth.l(s * 0.51, s * 0.055); teeth.z()
         teeth.m(s * 0.43, s * 0.141); teeth.l(s * 0.49, s * 0.169); teeth.l(s * 0.46, s * 0.07); teeth.z()
         teeth.m(s * 0.53, s * 0.188); teeth.l(s * 0.59, s * 0.216); teeth.l(s * 0.56, s * 0.117); teeth.z()
-        let lx = s * 0.52 + sin(t * 0.0016 + cfg.phase) * 3
-        let ly = -s * 0.56 + sin(t * 0.002 + cfg.phase) * 4
+        // The tail fin is its own part, overlapping the joint: it swings 12° each way in 1.4 s.
+        var tail = Path()
+        tail.m(-s * 0.6, -s * 0.07); tail.l(-s * 0.9, -s * 0.2); tail.q(-s * 0.8, 0, -s * 0.9, s * 0.2); tail.l(-s * 0.6, s * 0.11); tail.z()
+        let lx = s * 0.52, ly = -s * 0.56
         var rod = Path()
         rod.m(s * 0.14, -s * 0.32) // rooted in the head, not floating above it
         rod.q(s * 0.3, -s * 0.72, lx, ly)
+        let gesture = min(m, 1)
         let x = crossX(cfg, phaseK: 6, margin: 2, size: s)
         let y = h * cfg.y + rise(cfg, 3.5) + sin(t * 0.0009 + cfg.phase) * 9
         let c = ctx.group(op, x: x, y: y, sx: cfg.dir)
+        var tc = c
+        tc.translateBy(x: -s * 0.6, y: s * 0.02)
+        tc.rotate(by: .radians(-cos(.pi * t / 1400) * 0.21 * gesture))
+        tc.translateBy(x: s * 0.6, y: -s * 0.02)
+        tc.fill(tail, hex(0x0d1e2c))
         c.fill(body, hex(0x0d1e2c))
         c.fill(teeth, hex(0xcfe8f0))
         c.circle(s * 0.2, -s * 0.14, 2.6, hex(0x9fd2e2))
-        c.stroke(rod, rgba(174, 242, 255, 0.65), 2, round: true)
-        let lure = c.group(0.65 + 0.35 * sin(t * 0.003 + cfg.phase), x: lx, y: ly)
+        // The rod and its lure sway 7° each way around the rod's base, 3.2 s.
+        var rc = c
+        rc.translateBy(x: s * 0.14, y: -s * 0.32)
+        rc.rotate(by: .radians(-cos(.pi * t / 3200 + cfg.phase) * 0.122 * gesture))
+        rc.translateBy(x: -s * 0.14, y: s * 0.32)
+        rc.stroke(rod, rgba(174, 242, 255, 0.65), 2, round: true)
+        let lure = rc.group(0.65 + 0.35 * sin(t * 0.003 + cfg.phase), x: lx, y: ly)
         lure.blurred(10).circle(0, 0, 8, hex(0xaef2ff))
         lure.circle(0, 0, 3.2, hex(0xeefcff))
     }
@@ -1021,11 +1011,15 @@ private struct Painter {
     // MARK: Seabed and reef
 
     func seabed(_ ctx: GraphicsContext) {
-        let op = band(d, [0.9, 0.97, 1], [0, 1, 1])
-        guard op > 0 else { return }
+        // Full by the Reef tab's resting depth (0.965), and faded as one composite: `opacity` on a context applies to each
+        // draw on its own, which let the sand's edge show through the pieces.
+        let op = band(d, [0.9, 0.96, 1], [0, 1, 1])
+        layered(ctx, op) { seabedContent($0) }
+    }
+
+    func seabedContent(_ c: GraphicsContext) {
         // Surfaces on the final stretch and sits high, so the copy rests on sand.
         let top = DiveScene.sandTop(d, h)
-        let c = ctx.group(op)
         var sand = Path()
         sand.m(0, top + 14)
         for i in 0...14 {
@@ -1044,11 +1038,19 @@ private struct Painter {
             guard op > 0 else { continue }
             let id = reef[i]
             let swims = reefSwimmers.contains(id)
-            let g = c.group(op, x: spot.x, y: spot.base + (swims ? sin(t * 0.0012 + Double(i)) * 3 - 8 * spot.k : 0),
-                            sx: spot.k, sy: spot.k, rot: swims ? 0 : sin(t * 0.0015 + Double(i) * 1.7) * 0.035)
-            if !swims { c.group(op).fill(Path(ellipseIn: CGRect(x: spot.x - 17 * spot.k, y: spot.base - 3 * spot.k, width: 34 * spot.k, height: 7 * spot.k)),
-                               rgba(36, 23, 4, 0.12)) }
-            g.draw(g.resolve(Image(Reef.piece(id)?.image ?? "piece-\(id)")), in: CGRect(x: -24, y: -44, width: 48, height: 48))
+            let image = Reef.piece(id)?.image ?? "piece-\(id)"
+            let y = spot.base + (swims ? sin(t * 0.0012 + Double(i)) * 3 - 8 * spot.k : 0)
+            layered(c, op) { l in
+                if !swims { l.fill(Path(ellipseIn: CGRect(x: spot.x - 17 * spot.k, y: spot.base - 3 * spot.k, width: 34 * spot.k, height: 7 * spot.k)),
+                                   rgba(36, 23, 4, 0.12)) }
+                if swims, let rig = SeaRigs.byName[String(image.dropFirst(6))] {
+                    // A placed swimmer swims in place, gently (the image's centre is 20 units above its base).
+                    drawRig(l, rig, x: spot.x, y: y - 20 * spot.k, k: spot.k, dir: -1, op: 1, clock: t / 1000 * 0.7 + Double(i), amp: 0.6)
+                } else {
+                    let g = l.group(1, x: spot.x, y: y, sx: spot.k, sy: spot.k, rot: swims ? 0 : sin(t * 0.0015 + Double(i) * 1.7) * 0.035)
+                    g.draw(g.resolve(Image(image)), in: CGRect(x: -24, y: -44, width: 48, height: 48))
+                }
+            }
         }
 
         // Garden eels easing in and out of their burrows.

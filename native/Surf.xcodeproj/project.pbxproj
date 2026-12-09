@@ -15,6 +15,7 @@
 		3603B112FF1D5EA6E983ED4A /* bubble-3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9FFA496F902F653E0842EF5E /* bubble-3.m4a */; };
 		403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93763E4F15243E682B8D7DA /* ReefViews.swift */; };
 		4C690CE508CFE48763BEF369 /* ocean-deep.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */; };
+		566D29C10730ED192361352F /* SeaRigs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 541561C6E64184A141C2AF17 /* SeaRigs.swift */; };
 		5774D664A38FD78AD9B37883 /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14334C2B0F535A818C2060A /* JournalView.swift */; };
 		60BDA2CED8895275BB1E2F36 /* Kit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D97BF382772D37C89A7C274 /* Kit.swift */; };
 		69BBCAC96DFF94F3E6DE400D /* ocean-surface.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B88F2E717B95A21FFF29AB29 /* ocean-surface.m4a */; };
@@ -58,6 +59,7 @@
 		36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */ = {isa = PBXFileReference; path = "ocean-deep.m4a"; sourceTree = "<group>"; };
 		4598FCF1681BD14278ED96FB /* Wordmark.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Wordmark.metal; sourceTree = "<group>"; };
 		52F815AF061C3909D4E54AC8 /* Surf.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Surf.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		541561C6E64184A141C2AF17 /* SeaRigs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeaRigs.swift; sourceTree = "<group>"; };
 		6C734BAF38BC15E6FD066367 /* JournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalTests.swift; sourceTree = "<group>"; };
 		774A1E81EDD8FD4FAA92EB67 /* Sound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sound.swift; sourceTree = "<group>"; };
 		7D97BF382772D37C89A7C274 /* Kit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kit.swift; sourceTree = "<group>"; };
@@ -120,6 +122,7 @@
 				CEAED92CD8C320CBACA418C1 /* Reef.swift */,
 				C93763E4F15243E682B8D7DA /* ReefViews.swift */,
 				99D7EACB2B3DB78E7B6E56DC /* RideView.swift */,
+				541561C6E64184A141C2AF17 /* SeaRigs.swift */,
 				B39A4795F3524B1B47C79C5C /* SettingsView.swift */,
 				774A1E81EDD8FD4FAA92EB67 /* Sound.swift */,
 				11129B664346E1E25D73A7C6 /* Store.swift */,
@@ -271,6 +274,7 @@
 				6A3345C7B01EC8283B0F1A0F /* Reef.swift in Sources */,
 				403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */,
 				35DDA655D054C41007A6B737 /* RideView.swift in Sources */,
+				566D29C10730ED192361352F /* SeaRigs.swift in Sources */,
 				A7DAFBFEFCB8C73D19F6C147 /* SettingsView.swift in Sources */,
 				2B488268B5EFDEF749808D10 /* Sound.swift in Sources */,
 				95613BBF1F409E913739310A /* Store.swift in Sources */,
