@@ -341,13 +341,26 @@ struct SeaPreview: View {
                      with: grad([theme.waveTop, theme.waveBottom], seaY, pvH))
 
             // What lives on or under each sea's surface.
+            // The sun's glitter path: a soft column of light under the sun, then thin glints that
+            // taper at both ends, packed tight at the horizon and spreading apart toward you.
             func streak(_ x: Double, _ color: Color) {
-                var p = Path()
-                for (i, w) in [14.0, 10, 12, 7, 8, 5].enumerated() {
-                    let y = seaY + 7 + Double(i) * 5.5
-                    p.move(to: CGPoint(x: x - w / 2, y: y)); p.addLine(to: CGPoint(x: x + w / 2, y: y))
+                let top = seaY + 3, depth = pvH - top
+                let fade = { (a: Double) in GraphicsContext.Shading.linearGradient(
+                    Gradient(colors: [color.opacity(a), color.opacity(0)]),
+                    startPoint: CGPoint(x: x, y: top), endPoint: CGPoint(x: x, y: pvH)) }
+                blur(5).fill(Path(ellipseIn: CGRect(x: x - 10, y: top - 3, width: 20, height: depth * 0.9)), with: fade(0.4))
+                let rows: [(Double, [(Double, Double)])] = [
+                    (2.5, [(0, 13)]), (5, [(-2.5, 7), (3, 5)]), (8, [(0.5, 10)]), (11.5, [(-4, 5), (2.5, 7)]),
+                    (15.5, [(-1, 8), (5, 3.5)]), (20.5, [(-5, 4), (1.5, 6)]), (26.5, [(-2, 5), (4.5, 3)]), (33, [(0.5, 4)]),
+                ]
+                var glints = Path()
+                for (dy, row) in rows {
+                    for (dx, w) in row {
+                        glints.addEllipse(in: CGRect(x: x + dx - w / 2, y: top + dy - 0.6, width: w, height: 1.2))
+                    }
                 }
-                line(p, .color(color), 1, opacity: 0.6)
+                blur(1.2).fill(glints, with: fade(0.6))
+                ctx.fill(glints, with: fade(0.95))
             }
             switch theme.id {
             case "dawn": streak(pvW * 0.5, Color(hex: 0xffd9a0))
