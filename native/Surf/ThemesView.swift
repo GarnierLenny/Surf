@@ -160,6 +160,32 @@ private func hem(_ x0: Double, _ x1: Double, _ cols: Int, base: (Double) -> Doub
     return p
 }
 
+/// Everything above the front swell: the sky side of the waterline.
+private func skyAbove(_ y: Double, _ amp: Double, _ freq: Double, _ phase: Double) -> Path {
+    var p = swellPath(y, amp, freq, phase, closed: false)
+    p.addLine(to: CGPoint(x: pvW, y: 0))
+    p.addLine(to: CGPoint(x: 0, y: 0))
+    p.closeSubpath()
+    return p
+}
+
+/// The wordmark at preview scale: home's font, nearly the card's width.
+private let wordSize: Double = {
+    let font = UIFont(name: "HelveticaNeue-Medium", size: 100) ?? .systemFont(ofSize: 100, weight: .medium)
+    let w = ("SURF" as NSString).size(withAttributes: [.font: font]).width + 9
+    return pvW * 0.84 / (w / 100)
+}()
+
+/// White letters shading into the sea's own crest toward the water.
+private func previewWord(_ theme: WaveTheme) -> (Text, Double) {
+    let font = UIFont(name: "HelveticaNeue-Medium", size: wordSize) ?? .systemFont(ofSize: wordSize, weight: .medium)
+    let width = ("SURF" as NSString).size(withAttributes: [.font: font]).width + wordSize * 0.09
+    let text = Text("SURF").font(.custom("HelveticaNeue-Medium", size: wordSize)).tracking(wordSize * 0.03)
+        .foregroundStyle(LinearGradient(colors: [.white, .white, theme.crest],
+                                        startPoint: .top, endPoint: .bottom))
+    return (text, width)
+}
+
 struct SeaPreview: View {
     let theme: WaveTheme
 
@@ -198,8 +224,8 @@ struct SeaPreview: View {
                 oval(pvW * 0.08, pvH * 0.55, pvW * 0.34, 4.5, rgba(74, 36, 60, 0.85), 2.5)
                 oval(pvW * 0.1, pvH * 0.585, pvW * 0.28, 1.8, rgba(255, 150, 95, 0.9), 1.2)
                 // A huge sun melting into the horizon.
-                dot(blur(9), pvW * 0.5, seaY - 6, 15, Color(hex: 0xffd9a0))
-                dot(ctx, pvW * 0.5, seaY - 6, 9, Color(hex: 0xffd9a0))
+                dot(blur(9), pvW * 0.5, seaY - 27, 15, Color(hex: 0xffd9a0))
+                dot(ctx, pvW * 0.5, seaY - 27, 8, Color(hex: 0xffd9a0))
             case "aurora":
                 ctx.fill(full, with: grad([Color(hex: 0x02060f), Color(hex: 0x071a2a), Color(hex: 0x0c3033)], 0, seaY + 4, [0, 0.55, 1]))
                 drawStars(ctx, starsA)
@@ -258,8 +284,8 @@ struct SeaPreview: View {
                 oval(pvW * 0.42, pvH * 0.22, pvW * 0.5, 2.4, rgba(255, 214, 150, 0.8), 1.2)
                 oval(pvW * 0.5, pvH * 0.3, pvW * 0.42, 2, rgba(255, 200, 130, 0.7), 1.2)
                 oval(pvW * 0.06, pvH * 0.14, pvW * 0.3, 2, rgba(255, 220, 160, 0.6), 1.2)
-                dot(blur(10), pvW * 0.28, seaY - 12, 18, rgba(255, 196, 110, 0.75))
-                dot(ctx, pvW * 0.28, seaY - 12, 11, Color(hex: 0xffd27a))
+                dot(blur(10), pvW * 0.28, seaY - 30, 18, rgba(255, 196, 110, 0.75))
+                dot(ctx, pvW * 0.28, seaY - 30, 10, Color(hex: 0xffd27a))
             case "moonlit":
                 ctx.fill(full, with: grad([Color(hex: 0x060e22), Color(hex: 0x12223e), Color(hex: 0x22365a)], 0, seaY + 4, [0, 0.55, 1]))
                 drawStars(ctx, starsA)
@@ -302,14 +328,6 @@ struct SeaPreview: View {
             mid.opacity = 0.9
             mid.fill(swellPath(seaY - 0.5, 2.0, 1.6, 1.3, closed: true), with: .color(theme.waveTop))
             ctx.fill(swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true), with: .color(theme.waveBottom))
-            let foam = swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: false)
-            if theme.id == "bioluminescent" { // a crest that glows instead of foaming
-                line(foam, .color(rgba(143, 252, 224, 0.6)), 4, blurR: 3)
-                line(foam, .color(rgba(143, 252, 224, 0.95)), 1.4)
-            } else {
-                line(foam, .color(rgba(191, 232, 242, 0.35)), 4)
-                line(foam, .color(rgba(255, 255, 255, 0.85)), 1.4)
-            }
 
             // What lives on or under each sea's surface.
             func streak(_ x: Double, _ color: Color) {
@@ -340,6 +358,33 @@ struct SeaPreview: View {
                     dot(ctx, x, y, r, Color(hex: 0xc8fff0))
                 }
             default: break
+            }
+
+            // SURF standing on the water, as on home, frozen: the letters' lower half under
+            // the surface, faint and slightly bent, the upper half white against the sky.
+            let (text, wordW) = previewWord(theme)
+            let word = ctx.resolve(text)
+            let baseline = seaY + wordSize * 0.36
+            let box = CGRect(x: (pvW - wordW) / 2, y: baseline - word.firstBaseline(in: CGSize(width: pvW * 2, height: pvH)),
+                             width: pvW * 2, height: pvH)
+            var under = ctx
+            under.clip(to: swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true))
+            under.opacity = 0.4
+            under.addFilter(.blur(radius: 0.6))
+            under.draw(word, in: box.offsetBy(dx: 0.8, dy: 1.2))
+            var air = ctx
+            air.clip(to: skyAbove(seaY + 2, 2.6, 2.2, 2.4))
+            air.addFilter(.shadow(color: rgba(6, 34, 48, 0.3), radius: 2, x: 0, y: 1.5))
+            air.draw(word, in: box)
+
+            // The foam rides on top of the letters, as on home.
+            let foam = swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: false)
+            if theme.id == "bioluminescent" { // a crest that glows instead of foaming
+                line(foam, .color(rgba(143, 252, 224, 0.6)), 4, blurR: 3)
+                line(foam, .color(rgba(143, 252, 224, 0.95)), 1.4)
+            } else {
+                line(foam, .color(rgba(191, 232, 242, 0.35)), 4)
+                line(foam, .color(rgba(255, 255, 255, 0.85)), 1.4)
             }
         }
     }

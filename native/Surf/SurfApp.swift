@@ -64,8 +64,10 @@ struct RootView: View {
             Sound.setEnabled(store.s.soundEnabled)
             Sound.endRide()
             settle(onHome)
+            wordmark(showsWordmark)
         }
         .onChange(of: onHome) { _, v in settle(v) }
+        .onChange(of: showsWordmark) { _, v in wordmark(v) }
         .onChange(of: tab) { _, _ in Haptic.selection() }
         // A ride fades the ambience to bubbles; every other scene rests at full.
         .onChange(of: mode) { _, m in m == .ride ? Sound.beginRide() : Sound.endRide() }
@@ -182,17 +184,23 @@ struct RootView: View {
         withAnimation(.easeInOut(duration: 0.35)) { showDeep = true }
     }
 
-    /// Back at rest on the surface: rise gently, and show the wordmark only there.
+    /// Back at rest on the surface: rise gently.
     private func settle(_ home: Bool) {
         if home {
             sea.surge.set(0)
             sea.breathAmp.set(0)
             sea.depth.to(DiveScene.surfaceDepth, 1600, Easing.inOutCubic)
-            sea.wordmark.to(1, 700, delay: 500)
-        } else {
-            sea.wordmark.to(0, 200)
         }
         Sound.setOnHome(home)
+    }
+
+    /// The SURF wordmark stands on the water at home, and behind the sea picker.
+    private var showsWordmark: Bool {
+        store.s.hasOnboarded && ((mode == .surface && tab == .surf) || mode == .themes)
+    }
+
+    private func wordmark(_ on: Bool) {
+        on ? sea.wordmark.to(1, 700, delay: 500) : sea.wordmark.to(0, 200)
     }
 }
 
