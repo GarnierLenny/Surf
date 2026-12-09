@@ -176,6 +176,10 @@ private let wordSize: Double = {
     return pvW * 0.84 / (w / 100)
 }()
 
+private func wordText(_ color: Color) -> Text {
+    Text("SURF").font(.custom("HelveticaNeue-Medium", size: wordSize)).tracking(wordSize * 0.03).foregroundStyle(color)
+}
+
 /// White letters shading into the sea's own crest toward the water.
 private func previewWord(_ theme: WaveTheme) -> (Text, Double) {
     let font = UIFont(name: "HelveticaNeue-Medium", size: wordSize) ?? .systemFont(ofSize: wordSize, weight: .medium)
@@ -367,11 +371,26 @@ struct SeaPreview: View {
             let baseline = seaY + wordSize * 0.36
             let box = CGRect(x: (pvW - wordW) / 2, y: baseline - word.firstBaseline(in: CGSize(width: pvW * 2, height: pvH)),
                              width: pvW * 2, height: pvH)
-            var under = ctx
-            under.clip(to: swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true))
-            under.opacity = 0.4
-            under.addFilter(.blur(radius: 0.6))
-            under.draw(word, in: box.offsetBy(dx: 0.8, dy: 1.2))
+            // Under the water, as on home: a dim deep copy, then the letters bent by the
+            // same refraction shader, frozen at one moment (a flat crest, clipped to the swell).
+            let water = swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true)
+            var deep = ctx
+            deep.clip(to: water)
+            deep.opacity = 0.35
+            deep.addFilter(.blur(radius: 0.7))
+            deep.draw(ctx.resolve(wordText(theme.waveTop)), in: box.offsetBy(dx: 0, dy: wordSize * 0.09))
+            var refr = ctx
+            refr.clip(to: water)
+            // The shader paints Night Sea's aqua; each sea takes its own crest colour instead
+            // (filters run last-added first, so these two apply after the shader).
+            refr.addFilter(.colorMultiply(theme.crest))
+            refr.addFilter(.grayscale(1))
+            refr.addFilter(.layerShader(
+                ShaderLibrary.wordmark(.float(seaY), .float(1e9), .float(0), .float(0), .float(wordSize * 0.4),
+                                       .float(wordSize * 0.03), .float(wordSize * 0.065), .float(2.2), .float(1)),
+                maxSampleOffset: CGSize(width: wordSize * 0.2, height: 0)))
+            let white = ctx.resolve(wordText(.white))
+            refr.drawLayer { $0.draw(white, in: box) }
             var air = ctx
             air.clip(to: skyAbove(seaY + 2, 2.6, 2.2, 2.4))
             air.addFilter(.shadow(color: rgba(6, 34, 48, 0.3), radius: 2, x: 0, y: 1.5))
