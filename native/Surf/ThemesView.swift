@@ -359,9 +359,10 @@ struct SeaPreview: View {
                 sand.move(to: CGPoint(x: 0, y: pvH * 0.86))
                 sand.addQuadCurve(to: CGPoint(x: pvW, y: pvH * 0.9), control: CGPoint(x: pvW * 0.5, y: pvH * 0.8))
                 sand.addLine(to: CGPoint(x: pvW, y: pvH)); sand.addLine(to: CGPoint(x: 0, y: pvH)); sand.closeSubpath()
-                var sandCtx = ctx
-                sandCtx.opacity = 0.92
-                sandCtx.fill(sand, with: grad([Color(hex: 0xfbecc8), Color(hex: 0xeed49c)], pvH * 0.8, pvH))
+                // Seen through the water: half see-through so the aqua tints it, a soft edge.
+                var sandCtx = blur(2.5)
+                sandCtx.opacity = 0.5
+                sandCtx.fill(sand, with: grad([Color(hex: 0xfff0c4), Color(hex: 0xf2d898)], pvH * 0.8, pvH))
                 var ripples = Path()
                 for (i, y) in [0.8, 0.86, 0.93].enumerated() {
                     for k in 0..<4 {
@@ -371,7 +372,7 @@ struct SeaPreview: View {
                                              control: CGPoint(x: x0 + pvW * 0.08, y: pvH * y - 3))
                     }
                 }
-                line(ripples, .color(rgba(255, 255, 255, 0.55)), 0.9, blurR: 0.4)
+                line(ripples, .color(rgba(255, 255, 255, 0.4)), 0.9, blurR: 0.6)
                 for (x, y, r) in [(0.2, 0.71, 1.1), (0.42, 0.69, 0.8), (0.63, 0.72, 1.2), (0.82, 0.7, 0.9), (0.33, 0.76, 0.7)] {
                     dot(blur(1.2), pvW * x, pvH * y, r * 2.2, rgba(255, 255, 255, 0.5))
                     dot(ctx, pvW * x, pvH * y, r, .white)
