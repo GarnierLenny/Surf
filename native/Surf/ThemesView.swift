@@ -3,16 +3,24 @@ import SwiftUI
 // The theme picker, camera-filter style: the living sea stays full-screen and a
 // snap carousel floats at the bottom. Each card is a little painted seascape of its
 // world. Only Night Sea is real for now; the others are coming soon (M2).
+// Earn the days, Deep adds the nights: the day seas are earned by riding, the
+// night seas (alive with weather and sound) come with Deep.
 
 struct WaveTheme: Identifiable {
     let id: String, name: String
     let supporter: Bool
+    var earn: String? = nil // how the sea is earned, for the earned ones
     let waveTop: Color, waveBottom: Color, crest: Color
 }
 
 let waveThemes = [
     WaveTheme(id: "night-sea", name: "Night Sea", supporter: false, waveTop: Color(hex: 0x2f8fa8), waveBottom: Color(hex: 0x0e3c52), crest: Color(hex: 0x5ad1e6)),
-    WaveTheme(id: "dawn", name: "Dawn", supporter: true, waveTop: Color(hex: 0xe8956b), waveBottom: Color(hex: 0x4a2f4e), crest: Color(hex: 0xffd9a0)),
+    WaveTheme(id: "dawn", name: "Dawn", supporter: false, earn: "7 days at sea", waveTop: Color(hex: 0xe8956b), waveBottom: Color(hex: 0x4a2f4e), crest: Color(hex: 0xffd9a0)),
+    WaveTheme(id: "lagoon", name: "Lagoon", supporter: false, earn: "60 days at sea", waveTop: Color(hex: 0x3fd6cf), waveBottom: Color(hex: 0x0f7f92), crest: Color(hex: 0xf0ffff)),
+    WaveTheme(id: "golden-hour", name: "Golden hour", supporter: false, earn: "250 waves", waveTop: Color(hex: 0xe0a040), waveBottom: Color(hex: 0x5a3a1e), crest: Color(hex: 0xfff0c0)),
+    WaveTheme(id: "moonlit", name: "Moonlit", supporter: false, earn: "50 waves after 9 pm", waveTop: Color(hex: 0x2a4a6a), waveBottom: Color(hex: 0x0e1a2e), crest: Color(hex: 0xcfe0f5)),
+    WaveTheme(id: "kelp-forest", name: "Kelp forest", supporter: false, earn: "150 days at sea", waveTop: Color(hex: 0x3f8a6a), waveBottom: Color(hex: 0x123a2a), crest: Color(hex: 0xe6f8ec)),
+    WaveTheme(id: "bioluminescent", name: "Bioluminescent", supporter: true, waveTop: Color(hex: 0x0a2a40), waveBottom: Color(hex: 0x04101c), crest: Color(hex: 0x8ffce0)),
     WaveTheme(id: "aurora", name: "Aurora", supporter: true, waveTop: Color(hex: 0x3fbc82), waveBottom: Color(hex: 0x12304a), crest: Color(hex: 0x8ffce0)),
     WaveTheme(id: "midnight-bloom", name: "Midnight Bloom", supporter: true, waveTop: Color(hex: 0x4a3f86), waveBottom: Color(hex: 0x0a1226), crest: Color(hex: 0xb98af0)),
     WaveTheme(id: "storm", name: "Storm", supporter: true, waveTop: Color(hex: 0x4a5a66), waveBottom: Color(hex: 0x141e26), crest: Color(hex: 0x9fb4c2)),
@@ -36,7 +44,8 @@ struct ThemesView: View {
                 VStack(spacing: 4) {
                     Spacer()
                     Text(theme.name).surf(24, .heavy).tracking(-0.4).foregroundStyle(Ocean.text).seaShadow()
-                    Text(theme.id == store.s.activeThemeId ? "The sea you live on" : "Coming soon")
+                    Text(theme.id == store.s.activeThemeId ? "The sea you live on"
+                         : theme.earn.map { "Coming soon · earn it with \($0)" } ?? "Coming soon · with Deep")
                         .surf(14, .semibold).foregroundStyle(Ocean.label).seaShadow().padding(.bottom, 16)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: itemGap) {
@@ -87,7 +96,7 @@ struct ThemesView: View {
         .frame(width: itemW, height: itemH, alignment: .top)
         .glassCard()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(t.name), \(current ? "current" : "coming soon")")
+        .accessibilityLabel("\(t.name), \(current ? "current" : "coming soon, " + (t.earn.map { "earned with \($0)" } ?? "with Deep"))")
     }
 }
 
@@ -237,6 +246,38 @@ struct SeaPreview: View {
                 }
                 line(rain(18, 39, 0.26, 0.34, 5, 4, 42), .color(rgba(220, 235, 242, 0.18)), 0.5)
                 line(rain(16, 0, 0.28, 0.3, 8, 5, 5), .color(rgba(220, 235, 242, 0.32)), 0.7)
+            case "lagoon":
+                ctx.fill(full, with: grad([Color(hex: 0x4fbde8), Color(hex: 0x9fe0f4), Color(hex: 0xe6fbff)], 0, seaY + 4, [0, 0.55, 1]))
+                dot(blur(5), pvW * 0.2, pvH * 0.3, 7, rgba(255, 255, 255, 0.8))
+                dot(blur(6), pvW * 0.3, pvH * 0.28, 9, rgba(255, 255, 255, 0.8))
+                dot(blur(5), pvW * 0.46, pvH * 0.42, 6, rgba(255, 255, 255, 0.7))
+                dot(blur(9), pvW * 0.78, pvH * 0.18, 14, rgba(255, 255, 240, 0.8))
+                dot(ctx, pvW * 0.78, pvH * 0.18, 7, .white)
+            case "golden-hour":
+                ctx.fill(full, with: grad([Color(hex: 0xc2733a), Color(hex: 0xf2a85a), Color(hex: 0xffe2a4)], 0, seaY + 4, [0, 0.55, 1]))
+                oval(pvW * 0.42, pvH * 0.22, pvW * 0.5, 2.4, rgba(255, 214, 150, 0.8), 1.2)
+                oval(pvW * 0.5, pvH * 0.3, pvW * 0.42, 2, rgba(255, 200, 130, 0.7), 1.2)
+                oval(pvW * 0.06, pvH * 0.14, pvW * 0.3, 2, rgba(255, 220, 160, 0.6), 1.2)
+                dot(blur(10), pvW * 0.28, seaY - 12, 18, rgba(255, 196, 110, 0.75))
+                dot(ctx, pvW * 0.28, seaY - 12, 11, Color(hex: 0xffd27a))
+            case "moonlit":
+                ctx.fill(full, with: grad([Color(hex: 0x060e22), Color(hex: 0x12223e), Color(hex: 0x22365a)], 0, seaY + 4, [0, 0.55, 1]))
+                drawStars(ctx, starsA)
+                dot(blur(8), pvW * 0.74, pvH * 0.2, 12, rgba(220, 232, 250, 0.35))
+                dot(ctx, pvW * 0.74, pvH * 0.2, 7, Color(hex: 0xe6eef5))
+                dot(ctx, pvW * 0.74 + 2, pvH * 0.2 - 1.5, 2, rgba(180, 196, 220, 0.5))
+            case "kelp-forest":
+                ctx.fill(full, with: grad([Color(hex: 0x86c4a2), Color(hex: 0xbfe3cc), Color(hex: 0xe4f6e8)], 0, seaY + 4, [0, 0.55, 1]))
+                oval(pvW * 0.02, pvH * 0.44, pvW * 0.6, 4, rgba(255, 255, 255, 0.45), 3)
+                oval(pvW * 0.4, pvH * 0.5, pvW * 0.58, 3.5, rgba(255, 255, 255, 0.4), 3)
+                dot(blur(8), pvW * 0.72, pvH * 0.2, 12, rgba(245, 255, 225, 0.7))
+                dot(ctx, pvW * 0.72, pvH * 0.2, 6.5, Color(hex: 0xfbffe8))
+            case "bioluminescent":
+                ctx.fill(full, with: grad([Color(hex: 0x01040a), Color(hex: 0x05101f), Color(hex: 0x0a1a30)], 0, seaY + 4, [0, 0.55, 1]))
+                drawStars(ctx, starsB)
+                dot(blur(4), pvW * 0.76, pvH * 0.2, 6, rgba(220, 232, 250, 0.25))
+                dot(ctx, pvW * 0.76, pvH * 0.2, 4, Color(hex: 0xe6eef5))
+                dot(ctx, pvW * 0.76 + 1.6, pvH * 0.2 - 1.2, 3.4, Color(hex: 0x01040a))
             default: // Night Sea: a gentle day, soft clouds and a pair of distant birds
                 ctx.fill(full, with: grad([Color(hex: 0x5aa9d6), Color(hex: 0xa8d4ec), Color(hex: 0xd6eaf2)], 0, seaY + 4, [0, 0.55, 1]))
                 dot(blur(5), pvW * 0.24, pvH * 0.38, 7, rgba(255, 255, 255, 0.7))
@@ -262,8 +303,44 @@ struct SeaPreview: View {
             mid.fill(swellPath(seaY - 0.5, 2.0, 1.6, 1.3, closed: true), with: .color(theme.waveTop))
             ctx.fill(swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: true), with: .color(theme.waveBottom))
             let foam = swellPath(seaY + 2, 2.6, 2.2, 2.4, closed: false)
-            line(foam, .color(rgba(191, 232, 242, 0.35)), 4)
-            line(foam, .color(rgba(255, 255, 255, 0.85)), 1.4)
+            if theme.id == "bioluminescent" { // a crest that glows instead of foaming
+                line(foam, .color(rgba(143, 252, 224, 0.6)), 4, blurR: 3)
+                line(foam, .color(rgba(143, 252, 224, 0.95)), 1.4)
+            } else {
+                line(foam, .color(rgba(191, 232, 242, 0.35)), 4)
+                line(foam, .color(rgba(255, 255, 255, 0.85)), 1.4)
+            }
+
+            // What lives on or under each sea's surface.
+            func streak(_ x: Double, _ color: Color) {
+                var p = Path()
+                for (i, w) in [14.0, 10, 12, 7, 8, 5].enumerated() {
+                    let y = seaY + 7 + Double(i) * 5.5
+                    p.move(to: CGPoint(x: x - w / 2, y: y)); p.addLine(to: CGPoint(x: x + w / 2, y: y))
+                }
+                line(p, .color(color), 1, opacity: 0.6)
+            }
+            switch theme.id {
+            case "dawn": streak(pvW * 0.5, Color(hex: 0xffd9a0))
+            case "golden-hour": streak(pvW * 0.28, Color(hex: 0xffe7a8))
+            case "moonlit": streak(pvW * 0.74, Color(hex: 0xdfeaf7))
+            case "kelp-forest":
+                var kelp = Path()
+                for (x, h, sway) in [(0.12, 0.26, 3.0), (0.3, 0.2, -2.5), (0.7, 0.24, 2.5), (0.88, 0.18, -3.0)] {
+                    kelp.move(to: CGPoint(x: pvW * x, y: pvH))
+                    kelp.addQuadCurve(to: CGPoint(x: pvW * x + sway, y: pvH * (1 - h)), control: CGPoint(x: pvW * x - sway * 2, y: pvH * (1 - h / 2)))
+                }
+                line(kelp, .color(rgba(30, 80, 52, 0.7)), 3.2)
+            case "bioluminescent":
+                for i in 0..<16 {
+                    let d = Double(i)
+                    let x = pvW * (0.04 + rand(d * 2 + 1, 9.1) * 0.92), y = seaY + 6 + rand(d * 2 + 2, 9.1) * (pvH - seaY - 8)
+                    let r = 0.7 + rand(d * 3 + 3, 9.1) * 0.9
+                    dot(blur(2), x, y, r * 2.6, rgba(143, 252, 224, 0.45))
+                    dot(ctx, x, y, r, Color(hex: 0xc8fff0))
+                }
+            default: break
+            }
         }
     }
 
