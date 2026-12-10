@@ -1232,8 +1232,8 @@ extension Painter {
 // MARK: - The free seas' own skies and water (ported from their picker cards)
 
 extension Painter {
-    /// The five earned seas draw their sky and water the way their picker cards do.
-    var dressed: Bool { ["dawn", "lagoon", "golden-hour", "moonlit", "kelp-forest"].contains(th.id) }
+    /// Sunlit and the five earned seas draw their sky and water the way their picker cards do.
+    var dressed: Bool { ["night-sea", "dawn", "lagoon", "golden-hour", "moonlit", "kelp-forest"].contains(th.id) }
 
     /// The card is 112 points wide with its waterline 74 points down: sizes scale by the
     /// width, heights in the sky by the waterline, so everything sits against the horizon.
@@ -1260,6 +1260,22 @@ extension Painter {
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: sy + 10)))
         }
         switch th.id {
+        case "night-sea": // Sunlit: a clear sky paling down to the horizon, soft clouds, two birds
+            sky([0x5aa9d6, 0xa8d4ec, 0xd6eaf2], [0, 0.55, 1])
+            c.blurred(5 * k).circle(w * 0.24 + drift, y(0.38), 7 * k, rgba(255, 255, 255, 0.7))
+            c.blurred(6 * k).circle(w * 0.33 + drift, y(0.36), 9 * k, rgba(255, 255, 255, 0.7))
+            c.blurred(5 * k).circle(w * 0.62 + drift, y(0.14), 6 * k, rgba(255, 255, 255, 0.7))
+            var birds = Path()
+            for (i, (bx, by, size)) in [(0.4, 0.3, 3.2), (0.52, 0.24, 2.4)].enumerated() {
+                let x = w * bx + sin(t * 0.0003 + Double(i)) * w * 0.04
+                let yy = y(by) + sin(t * 0.001 + Double(i) * 2) * 3 * k
+                let flap = (0.6 + 0.4 * sin(t * 0.008 + Double(i) * 1.7)) * size * 0.9 * k
+                birds.m(x - size * k, yy)
+                birds.q(x - size * k / 2, yy - flap, x, yy)
+                birds.q(x + size * k / 2, yy - flap, x + size * k, yy)
+            }
+            c.stroke(birds, rgba(13, 50, 71, 0.5), 0.7 * k, round: true, roundJoin: true)
+            light(w * 0.76, y(0.2), glow: 11, blur: 7, hex(0xfff6d8), core: 6, hex(0xfff6d8))
         case "dawn":
             sky([0x1c1633, 0x7a3f63, 0xff9e6b], [0, 0.55, 1])
             // Sunrise clouds: dark silhouettes with their undersides burning.
