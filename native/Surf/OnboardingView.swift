@@ -218,7 +218,7 @@ struct OnboardingView: View {
     // MARK: Copy helpers
 
     private var urgesSentence: String {
-        let l = store.s.selectedUrges.map { $0.label.lowercased() }
+        let l = store.s.selectedUrges.map(\.doing)
         switch l.count {
         case 0: return "the pulls that catch you"
         case 1: return l[0]
@@ -348,7 +348,7 @@ struct OnboardingView: View {
             case .future:
                 kicker("A note for the hard moment")
                 h1("Write to your\nfuture self.")
-                lede("When an urge is at its peak, we’ll show you this. From the calm you, to the you who’s about to cave.")
+                lede("When an urge is at its peak, we’ll show you this. From the calm you, to the you in the middle of one.")
                 input("You’ve got this. Remember why you started…", text: $noteText, tall: true)
             case .mirror:
                 kicker("Here’s what we heard")

@@ -85,6 +85,21 @@ enum UrgeType: String, Codable, CaseIterable, Identifiable {
         case .custom: "Other"
         }
     }
+    /// As it reads in a sentence: "You're here to ride scrolling and vaping."
+    var doing: String {
+        switch self {
+        case .scroll: "scrolling"
+        case .smoke: "smoking"
+        case .vape: "vaping"
+        case .drink: "drinking"
+        case .snack: "snacking"
+        case .shop: "shopping"
+        case .porn: "porn"
+        case .weed: "weed"
+        case .gamble: "betting"
+        case .custom: "something else"
+        }
+    }
     /// Its SF Symbol, for the chips you pick it from.
     var symbol: String {
         switch self {
