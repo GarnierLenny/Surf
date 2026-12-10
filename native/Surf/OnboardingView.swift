@@ -53,6 +53,7 @@ struct OnboardingView: View {
     @State private var surfacing = false
     @State private var noteText = ""
     @State private var felt = false // the first wave under your thumb has passed
+    @State private var waveStage: String? // what that wave is doing, while you hold it
     @State private var picking = false
     @State private var draft = FamilyActivitySelection()
     @State private var guardProblem: String?
@@ -241,13 +242,23 @@ struct OnboardingView: View {
             Spacer(minLength: 24)
             switch step {
             case .feel:
-                VStack(alignment: .leading, spacing: 0) {
-                    h1(felt ? "It passed." : "Put your thumb\non the water.")
-                    lede(felt ? "You didn’t fight it. You just watched it go. Every wave goes down. Every single time."
-                              : "Something will rise. You don’t have to do anything. Just stay with it.")
+                // Once your thumb is down, the wave's stages take the title's place: up here,
+                // not under your thumb. The title keeps its room, so the ring never moves.
+                ZStack(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        h1(felt ? "It passed." : "Put your thumb\non the water.")
+                        lede(felt ? "You didn’t fight it. You just watched it go. Every wave goes down. Every single time."
+                                  : "Something will rise. You don’t have to do anything. Just stay with it.")
+                    }
+                    .opacity(waveStage == nil ? 1 : 0)
+                    if let waveStage {
+                        Text(waveStage).surf(32, .heavy, lh: 36).tracking(-0.4).foregroundStyle(sc.ink)
+                            .id(waveStage)
+                            .transition(.opacity)
+                    }
                 }
-                .modifier(Recede(sea: sea, on: !felt))
-                FeelWave(sea: sea) { withAnimation(.easeInOut(duration: 0.5)) { felt = true } }
+                .animation(.easeInOut(duration: 0.4), value: waveStage)
+                FeelWave(sea: sea, stage: $waveStage) { withAnimation(.easeInOut(duration: 0.5)) { felt = true } }
                     .frame(maxWidth: .infinity, minHeight: 320)
             case .urges:
                 kicker("What you ride")

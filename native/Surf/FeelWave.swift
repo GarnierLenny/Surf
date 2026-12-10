@@ -18,15 +18,18 @@ private func pull(_ t: Double) -> Double {
 
 private let captions: [(until: Double, text: String)] = [
     (2, "Something’s rising."),
-    (4.5, "It wants you to act. You don’t have to."),
-    (7, "This is the peak. Just watch it."),
-    (10, "It’s already going down."),
+    (4.5, "It wants you to act.\nYou don’t have to."),
+    (7, "This is the peak.\nJust watch it."),
+    (10, "It’s already\ngoing down."),
     (rideSeconds, "Almost gone."),
 ]
 
 struct FeelWave: View {
     /// The sea behind the screen: its own waves rise into the urge and fall with it.
     let sea: Sea
+    /// What the wave is doing, for the title's place (your thumb hides the ring's surroundings).
+    /// Nil before your first touch and once it has passed.
+    @Binding var stage: String?
     let onPassed: () -> Void
 
     @State private var holding = false
@@ -46,14 +49,13 @@ struct FeelWave: View {
                     ring(t: t, f: f)
                         .position(center)
 
-                    Text(caption(t))
+                    Text("Hold here")
                         .surf(15, .semibold)
                         .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
                         .seaShadow(0.35)
-                        .frame(width: geo.size.width)
                         .position(x: center.x, y: center.y + 84)
-                        .animation(.easeInOut(duration: 0.4), value: caption(t))
+                        .opacity(holding || elapsed > 0 || passed ? 0 : 1)
+                        .animation(.easeInOut(duration: 0.3), value: holding)
                 }
             }
             .onChange(of: f, initial: true) {
@@ -61,6 +63,7 @@ struct FeelWave: View {
                 sea.urgeX = 1 - t / rideSeconds
                 sea.quake = holding ? f : 0
             }
+            .onChange(of: stageText(t), initial: true) { stage = stageText(t) }
         }
         .onAppear { haptics.prepare() }
         .onDisappear {
@@ -77,10 +80,10 @@ struct FeelWave: View {
         return min(elapsed + date.timeIntervalSince(since), rideSeconds)
     }
 
-    private func caption(_ t: Double) -> String {
-        if passed { return "" }
-        if !holding { return elapsed > 0 ? "Stay with it. Put your thumb back." : "Hold here" }
-        return captions.first { t < $0.until }?.text ?? ""
+    private func stageText(_ t: Double) -> String? {
+        guard !passed, holding || elapsed > 0 else { return nil }
+        if !holding { return "Stay with it.\nPut your thumb back." }
+        return captions.first { t < $0.until }?.text
     }
 
     private func calm() {
@@ -144,18 +147,6 @@ struct FeelWave: View {
         calm()
         Haptic.impact(.soft)
         onPassed()
-    }
-}
-
-/// The words step back as the wave rises: at its crest there is only the wave to watch.
-struct Recede: ViewModifier {
-    let sea: Sea
-    let on: Bool
-
-    func body(content: Content) -> some View {
-        TimelineView(.animation(paused: !on)) { _ in
-            content.opacity(on ? 1 - 0.9 * sea.urge : 1)
-        }
     }
 }
 
