@@ -14,7 +14,7 @@ struct SurfApp: App {
 }
 
 /// Where you are among the tabs, all over one sea.
-enum Tab: Hashable { case surf, journal, reef, settings }
+enum Tab: Hashable { case surf, journal, reef, you }
 
 /// Full-screen moments that cover the tabs: the ride (no tab bar during a dive),
 /// the science, the Guard and the seas. `.surface` means none: the tabs show.
@@ -159,17 +159,19 @@ struct RootView: View {
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
                 .tag(Tab.reef)
 
-            SettingsView(store: store, sea: sea,
-                         onGuard: { go(.guardian) },
-                         onThemes: { go(.themes) },
-                         onReplay: {
-                             tab = .surf
-                             store.s.hasOnboarded = false
-                         },
-                         onDeep: openDeep)
-                .tabItem { Label("Settings", image: "tab-settings") }
+            YouView(store: store, sea: sea,
+                    onGuard: { go(.guardian) },
+                    onThemes: { go(.themes) },
+                    onReplay: {
+                        tab = .surf
+                        store.s.hasOnboarded = false
+                    },
+                    onJournal: { tab = .journal },
+                    onReef: { tab = .reef })
+                .tabItem { Label { Text("You") } icon: { Image(uiImage: SeaFace.tabIcon(Face.current(store.s, Reef.collect(store.s)))) } }
                 .background { seaCopy }
-                .tag(Tab.settings)
+                .toolbarColorScheme(.light, for: .tabBar) // dark ink in the shallows
+                .tag(Tab.you)
         }
         // Cyan on the water. Apple's light bar on the sand ignores the tint: its selected tab is ink in the glass pill.
         .tint(Ocean.crest)

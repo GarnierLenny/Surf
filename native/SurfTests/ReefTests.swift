@@ -29,6 +29,17 @@ struct ReefTests {
         #expect(c.wavePiece["w\(Int(t0 + 4 * day))"] == "coral")
     }
 
+    @Test func yourFaceIsYourPickOnlyWhileYouHaveIt() {
+        var s = state([wave(t0), wave(t0 + 2 * day)])
+        let c = Reef.collect(s, calendar: cal)
+        #expect(Face.current(s, c)?.id == "seahorse") // the first wave's piece until you pick
+        s.face = "seagrass"
+        #expect(Face.current(s, c)?.id == "seagrass")
+        s.face = "bluewhale" // not earned: never shown
+        #expect(Face.current(s, c)?.id == "seahorse")
+        #expect(Face.current(SurfState(), Reef.collect(SurfState(), calendar: cal)) == nil)
+    }
+
     @Test func theGuardBringsATurtleAndAComebackAPufferfish() {
         let c = Reef.collect(state([wave(t0), wave(t0 + 2 * day, guardCaught: true), wave(t0 + 12 * day)]), calendar: cal)
         #expect(c.wavePiece["w\(Int(t0 + 2 * day))"] == "turtle")

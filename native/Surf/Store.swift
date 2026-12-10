@@ -48,6 +48,7 @@ struct SurfState: Equatable {
     var pacesTried: [String] = [] // "4-6": the breathing paces you rode with
     var scienceRead = false
     var exported = false
+    var face: String? // the piece you show as yourself; nil = your first one
 }
 
 extension SurfState: Codable {
@@ -73,6 +74,7 @@ extension SurfState: Codable {
         pacesTried = try c.decodeIfPresent([String].self, forKey: .pacesTried) ?? d.pacesTried
         scienceRead = try c.decodeIfPresent(Bool.self, forKey: .scienceRead) ?? d.scienceRead
         exported = try c.decodeIfPresent(Bool.self, forKey: .exported) ?? d.exported
+        face = try c.decodeIfPresent(String.self, forKey: .face)
     }
 }
 
