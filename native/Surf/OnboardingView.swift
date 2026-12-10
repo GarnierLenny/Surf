@@ -395,9 +395,7 @@ struct OnboardingView: View {
                 kicker("Guard one app")
                 h1("Start with\none app.")
                 lede("Blocking everything at once rarely lasts. One is enough to begin.")
-                AppSlot(app: guardModel.app, sc: sc, action: chooseApp)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 28)
+                GuardRow(app: guardModel.app, sc: sc, action: chooseApp).padding(.top, 24)
                 if let guardProblem { hint(guardProblem) }
                 hint("Only this phone knows which one.")
             case .checkIns:
@@ -661,49 +659,45 @@ private struct Lantern: View {
 
 // MARK: - The Guard step's one app
 
-/// One slot, for one app: empty, it invites a tap; filled, it shows the app with the sea's
-/// shield on it and what happens when it opens.
-private struct AppSlot: View {
+/// The one app, as a row like the check-in's: empty, it says what happens; filled, it shows the
+/// app (Apple draws it, Surf never sees which) and lets you change it.
+private struct GuardRow: View {
     let app: ApplicationToken?
     let sc: Scheme
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 12) {
-                ZStack(alignment: .bottomTrailing) {
-                    RoundedRectangle(cornerRadius: 20)
-                        .fill(app == nil ? Color.clear : sc.inputBg)
-                        .overlay(RoundedRectangle(cornerRadius: 20)
-                            .strokeBorder(sc.line, style: StrokeStyle(lineWidth: 1.5, dash: app == nil ? [5, 5] : [])))
-                        .overlay {
-                            if let app {
-                                // Apple draws the app (Surf never sees it) and its view takes all the room
-                                // it's given, so it gets a fixed size.
-                                Label(app).labelStyle(.iconOnly).font(.system(size: 40)).frame(width: 56, height: 56)
-                            } else {
-                                Image(systemName: "plus").font(.system(size: 26, weight: .semibold)).foregroundStyle(sc.inkDim)
-                            }
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 11)
+                    .strokeBorder(sc.line, style: StrokeStyle(lineWidth: 1.5, dash: app == nil ? [4, 4] : []))
+                    .overlay {
+                        if let app {
+                            // Apple's view takes all the room it's given: fixed sizes.
+                            Label(app).labelStyle(.iconOnly).font(.system(size: 28)).frame(width: 36, height: 36)
+                        } else {
+                            Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(sc.inkDim)
                         }
-                        .frame(width: 84, height: 84)
-                    if app != nil {
-                        Image(systemName: "water.waves").font(.system(size: 13, weight: .bold)).foregroundStyle(Ocean.bgDeep)
-                            .frame(width: 30, height: 30).background(Circle().fill(Ocean.crest))
-                            .offset(x: 9, y: 9)
                     }
-                }
-                Group {
-                    if let app {
-                        Label(app).labelStyle(.titleOnly).font(.system(size: 15, weight: .bold)).foregroundStyle(sc.ink)
-                            .lineLimit(1).frame(height: 20)
-                    } else {
-                        Text("The app that pulls you most").surf(15, .bold).foregroundStyle(sc.inkDim)
+                    .frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Group {
+                        if let app {
+                            Label(app).labelStyle(.titleOnly).font(.system(size: 16, weight: .semibold))
+                        } else {
+                            Text("The app that pulls you most").surf(16, .semibold)
+                        }
                     }
+                    .foregroundStyle(sc.ink).lineLimit(1).frame(height: 21)
+                    Text("When it opens, a wave rises first.").surf(13, .semibold).foregroundStyle(sc.inkDim)
                 }
-                Text("When it opens, a wave rises first.\nYou can always carry on.")
-                    .surf(13, .semibold).foregroundStyle(sc.inkDim).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                if app != nil { Text("Change").surf(14, .bold).foregroundStyle(sc.accent) }
             }
+            .padding(.horizontal, 14)
+            .frame(height: 72)
+            .background(RoundedRectangle(cornerRadius: 16).fill(sc.inputBg))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(app == nil ? sc.line : sc.accent, lineWidth: 1.5))
         }
         .buttonStyle(Bare())
         .accessibilityLabel(app == nil ? "Choose the app that pulls you" : "Change the guarded app")
@@ -869,7 +863,7 @@ private struct CheckInPreview: View {
                     Spacer()
                     Text("now").font(.system(size: 12)).foregroundStyle(.secondary)
                 }
-                Text("A gentle check-in").font(.system(size: 15, weight: .semibold))
+                Text("A gentle check-in 🌊").font(.system(size: 15, weight: .semibold))
                 Text(message).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
             }
         }

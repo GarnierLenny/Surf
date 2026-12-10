@@ -35,24 +35,24 @@ enum CheckIns {
     }
 
     private static let lines = [
-        "This is often when it rises. If it comes, ride it: Surf is one tap away.",
-        "No need to push anything away. If a wave comes, breathe with the sea for 90 seconds.",
-        "Checking in. However today went, your reef is still growing.",
-        "If the pull is here, let it rise and fall. One tap, 90 seconds.",
-        "A wave can't stay up forever. If one is building, ride it here.",
-        "Whatever you choose, nothing resets. Surf is here if you want it.",
+        "This is often when it rises. If it comes, ride it: Surf is one tap away. 🏄",
+        "No need to push anything away. If a wave comes, breathe with the sea for 90 seconds. 🌬️",
+        "Checking in. However today went, your reef is still growing. 🪸",
+        "If the pull is here, let it rise and fall. One tap, 90 seconds. 🫧",
+        "A wave can't stay up forever. If one is building, ride it here. ⏳",
+        "Whatever you choose, nothing resets. Surf is here if you want it. 🐚",
     ]
 
     /// How you said you feel just before (first run), said back on alternate days. A feeling,
     /// never the urge.
     private static let feelingLines: [String: String] = [
-        "Bored": "Bored? That’s often when it starts. If the pull comes, ride it here: one tap, 90 seconds.",
-        "Stressed": "Stressed? Breathe with the sea for 90 seconds before anything else.",
-        "Lonely": "Feeling alone? That’s often when it rises. Surf is one tap away.",
-        "Tired": "Tired? This is often when the pull is strongest. Ride it here, 90 seconds.",
-        "Anxious": "Anxious? Let it rise and fall with the sea. One tap, 90 seconds.",
-        "Restless": "Restless? Let the wave pass before you decide. One tap, 90 seconds.",
-        "Celebrating": "Celebrating? Enjoy it. If a wave comes, Surf is one tap away.",
+        "Bored": "Bored? 🥱 That’s often when it starts. If the pull comes, ride it here: one tap, 90 seconds.",
+        "Stressed": "Stressed? 😮‍💨 Breathe with the sea for 90 seconds before anything else.",
+        "Lonely": "Feeling alone? 🫂 That’s often when it rises. Surf is one tap away.",
+        "Tired": "Tired? 😴 This is often when the pull is strongest. Ride it here, 90 seconds.",
+        "Anxious": "Anxious? 💭 Let it rise and fall with the sea. One tap, 90 seconds.",
+        "Restless": "Restless? 🌀 Let the wave pass before you decide. One tap, 90 seconds.",
+        "Celebrating": "Celebrating? 🎉 Enjoy it. If a wave comes, Surf is one tap away.",
     ]
 
     /// The check-in's words on day n: every other day, how you feel just before it hits.
@@ -90,10 +90,10 @@ enum CheckIns {
                 let c = UNMutableNotificationContent()
                 let n = cal.ordinality(of: .day, in: .era, for: when) ?? day
                 if let note, n % 7 == 3, k == 0 {
-                    c.title = "A note from you"
+                    c.title = "A note from you 💌"
                     c.body = "“\(note)”"
                 } else {
-                    c.title = "A gentle check-in"
+                    c.title = "A gentle check-in 🌊"
                     c.body = line(for: s, n + k)
                 }
                 c.userInfo = ["ride": true]
@@ -106,7 +106,7 @@ enum CheckIns {
         guard let back = cal.date(byAdding: .day, value: 7, to: now),
               let when = cal.date(bySettingHour: first / 60, minute: first % 60, second: 0, of: back) else { return }
         let c = UNMutableNotificationContent()
-        c.title = "Your reef is just as you left it"
+        c.title = "Your reef is just as you left it 🪸"
         c.body = "Nothing reset, nothing lost. A wave is one tap away whenever you want one."
         try? await center.add(UNNotificationRequest(identifier: "comeback", content: c,
                                                     trigger: UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)))
