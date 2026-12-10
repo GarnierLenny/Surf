@@ -87,6 +87,7 @@ struct YouView: View {
                 label("Surf comes to you")
                 GuardCard(app: guardModel.isOn ? guardModel.app : nil, caught: guarded.count,
                           since: guarded.map(\.timestamp).min().map(day), action: onGuard)
+                CheckInRow(store: store).padding(.top, 12)
 
                 label("Your dive")
                 VStack(spacing: 0) {
@@ -425,6 +426,96 @@ private struct GuardCard: View {
         }
         .padding(20)
         .shallowCard()
+    }
+}
+
+/// The daily check-in: its time, and a sheet to turn it on or off and move it.
+private struct CheckInRow: View {
+    @Bindable var store: Store
+    @State private var open = false
+
+    var body: some View {
+        let at = store.s.checkIn
+        let hard = CheckIns.hardest(store.s).map { ["morning": "mornings", "midday": "middays", "evening": "evenings",
+                                                     "late": "late nights", "allday": "all day"][$0.rawValue] ?? "" }
+        Button {
+            Haptic.selection()
+            open = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bell").font(.system(size: 17, weight: .semibold)).foregroundStyle(Shallows.ink)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Shallows.line))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(at.map { "Check-in at \(CheckIns.label($0))" } ?? "Daily check-in").surf(15, .heavy).foregroundStyle(Shallows.ink)
+                    Text(at == nil ? "Off · a nudge at your hardest time" : hard.map { "Your hardest time: \($0)" } ?? "Once a day")
+                        .surf(12, .semibold).foregroundStyle(Shallows.dim)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Shallows.dim)
+            }
+            .padding(16)
+            .frame(minHeight: 76)
+            .shallowCard()
+        }
+        .buttonStyle(Pressable())
+        .accessibilityElement(children: .combine)
+        .sheet(isPresented: $open) { CheckInSheet(store: store) }
+    }
+}
+
+private struct CheckInSheet: View {
+    @Bindable var store: Store
+    @State private var refused = false
+
+    private var time: Binding<Date> {
+        Binding(get: {
+            let m = store.s.checkIn ?? CheckIns.minutes(for: CheckIns.hardest(store.s))
+            return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
+        }, set: { d in
+            let p = Calendar.current.dateComponents([.hour, .minute], from: d)
+            store.s.checkIn = (p.hour ?? 19) * 60 + (p.minute ?? 0)
+        })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Daily check-in").surf(22, .heavy).foregroundStyle(Shallows.ink)
+            Toggle(isOn: Binding(get: { store.s.checkIn != nil }, set: { on in
+                Haptic.selection()
+                if on {
+                    Task { refused = !(await CheckIns.enable(store)) }
+                } else {
+                    store.s.checkIn = nil
+                }
+            })) {
+                Text("Check in once a day").surf(15, .semibold).foregroundStyle(Shallows.ink)
+            }
+            .tint(Shallows.toggle)
+            .padding(.top, 24)
+            if store.s.checkIn != nil {
+                DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden()
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 8)
+            }
+            if refused {
+                Text("Notifications are off for Surf. You can allow them in the Settings app.")
+                    .surf(12, .semibold).foregroundStyle(Shallows.ink).padding(.top, 12)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("· Skipped on days you’ve already ridden.")
+                Text("· If you’re away a week, one last word, then quiet.")
+                Text("· It never says what you ride: your lock screen is public.")
+            }
+            .surf(12, .semibold).foregroundStyle(Shallows.dim)
+            .padding(.top, 16)
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+        .environment(\.colorScheme, .light) // dark ink, the time wheel included
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Shallows.bg)
     }
 }
 

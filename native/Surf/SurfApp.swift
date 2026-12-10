@@ -1,9 +1,12 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct SurfApp: App {
     @State private var store = Store()
     @State private var sea = Sea()
+
+    init() { UNUserNotificationCenter.current().delegate = Notices.shared }
 
     var body: some Scene {
         WindowGroup {
@@ -35,6 +38,8 @@ struct RootView: View {
     @State private var rideIntercepted = false
     // A deep link asked for a wave; consumed once the app is ready.
     @State private var pendingRide = false
+    // Whether that wave came from the Guard (a check-in's doesn't: no greeting, no lift).
+    @State private var pendingFromGuard = true
     @State private var showDeep = false
     @State private var guardModel = GuardModel()
 
@@ -81,6 +86,15 @@ struct RootView: View {
             Sound.setActive(p == .active)
             if p == .active { takeShieldRide() }
         }
+        // A tap on a check-in opens a wave.
+        .onChange(of: Notices.shared.rides) { _, _ in
+            pendingFromGuard = false
+            pendingRide = true
+        }
+        // The next week of check-ins, re-planned whenever something they depend on changes.
+        .task(id: "\(store.s.checkIn ?? -1)\(store.s.entries.count)\(store.s.futureNotes.first?.id ?? "")\(scenePhase == .active)") {
+            await CheckIns.refresh(store.s)
+        }
         // The shield shows your newest note to yourself.
         .onChange(of: store.s.futureNotes.first?.text) { _, t in GuardShared.note = t }
         // ...and your face.
@@ -98,7 +112,8 @@ struct RootView: View {
         .task(id: "\(pendingRide)\(store.s.hasOnboarded)\(mode)") {
             guard pendingRide, store.s.hasOnboarded, mode != .ride else { return }
             Haptic.impact(.medium)
-            rideIntercepted = true
+            rideIntercepted = pendingFromGuard
+            pendingFromGuard = true
             pendingRide = false
             go(.ride)
         }

@@ -49,6 +49,7 @@ struct SurfState: Equatable {
     var scienceRead = false
     var exported = false
     var face: String? // the piece you show as yourself; nil = your first one
+    var checkIn: Int? // the daily check-in, minutes after midnight; nil = off
 }
 
 extension SurfState: Codable {
@@ -75,6 +76,7 @@ extension SurfState: Codable {
         scienceRead = try c.decodeIfPresent(Bool.self, forKey: .scienceRead) ?? d.scienceRead
         exported = try c.decodeIfPresent(Bool.self, forKey: .exported) ?? d.exported
         face = try c.decodeIfPresent(String.self, forKey: .face)
+        checkIn = try c.decodeIfPresent(Int.self, forKey: .checkIn)
     }
 }
 

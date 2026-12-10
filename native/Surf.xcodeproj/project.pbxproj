@@ -16,6 +16,7 @@
 		35DDA655D054C41007A6B737 /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D7EACB2B3DB78E7B6E56DC /* RideView.swift */; };
 		3603B112FF1D5EA6E983ED4A /* bubble-3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9FFA496F902F653E0842EF5E /* bubble-3.m4a */; };
 		403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93763E4F15243E682B8D7DA /* ReefViews.swift */; };
+		49AC4C6E67485FE439F2E97B /* CheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DC65330996156C2A3F9EE9B /* CheckIns.swift */; };
 		4C690CE508CFE48763BEF369 /* ocean-deep.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */; };
 		50F464A6BD8450F746AE7209 /* GuardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F9E796871D3CDE46F288393 /* GuardMonitor.swift */; };
 		566D29C10730ED192361352F /* SeaRigs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 541561C6E64184A141C2AF17 /* SeaRigs.swift */; };
@@ -105,6 +106,7 @@
 		11129B664346E1E25D73A7C6 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		1192DA2C041065CD2108F258 /* ThemesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemesView.swift; sourceTree = "<group>"; };
 		157F700791BEE674A9C0EAAD /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		1DC65330996156C2A3F9EE9B /* CheckIns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckIns.swift; sourceTree = "<group>"; };
 		270DAAE169B7E9389B117968 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3593D2693184C7AA0078DF6C /* MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationTests.swift; sourceTree = "<group>"; };
 		36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */ = {isa = PBXFileReference; path = "ocean-deep.m4a"; sourceTree = "<group>"; };
@@ -218,6 +220,7 @@
 			children = (
 				B98664DE7079DAB50E12F65D /* AboutView.swift */,
 				DDD1478F7A45E49E6DFED4BC /* Assets.xcassets */,
+				1DC65330996156C2A3F9EE9B /* CheckIns.swift */,
 				BC7607C3EEB0AE30CDEE859D /* DiveScene.swift */,
 				64C36477FC84766BF61691AF /* GuardView.swift */,
 				E14334C2B0F535A818C2060A /* JournalView.swift */,
@@ -486,6 +489,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7D84961B6BB3F14B300B6AA6 /* AboutView.swift in Sources */,
+				49AC4C6E67485FE439F2E97B /* CheckIns.swift in Sources */,
 				BF761C2D61D6DE02EDBA8455 /* DiveScene.swift in Sources */,
 				F2993AFCC5E0D3D57FE4B250 /* GuardShared.swift in Sources */,
 				5701BDF474E549F34094B387 /* GuardView.swift in Sources */,
