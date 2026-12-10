@@ -40,6 +40,14 @@ struct ReefTests {
         #expect(Face.current(SurfState(), Reef.collect(SurfState(), calendar: cal)) == nil)
     }
 
+    @Test func theCheckInComesAtTheTimeMostUrgesHitHardest() {
+        var s = SurfState()
+        #expect(CheckIns.minutes(for: CheckIns.hardest(s)) == 19 * 60) // nothing said: the evening
+        s.urgeTiming = ["scroll": [.late], "vape": [.morning, .late], "drink": [.evening]]
+        #expect(CheckIns.hardest(s) == .late)
+        #expect(CheckIns.minutes(for: CheckIns.hardest(s)) == 22 * 60)
+    }
+
     @Test func theGuardBringsATurtleAndAComebackAPufferfish() {
         let c = Reef.collect(state([wave(t0), wave(t0 + 2 * day, guardCaught: true), wave(t0 + 12 * day)]), calendar: cal)
         #expect(c.wavePiece["w\(Int(t0 + 2 * day))"] == "turtle")
