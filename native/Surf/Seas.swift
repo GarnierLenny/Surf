@@ -103,49 +103,51 @@ struct SeaTheme: Equatable {
 
     // MARK: Earned, free forever, still
 
+    // Their skies, suns and water details are painted in DiveScene's `dressing`, from their
+    // picker cards; these are the colours at every depth.
     static let dawn = SeaTheme(
         id: "dawn", name: "Dawn", deep: false,
-        gradTop: [0x3a2f5e, 0x7a3f63, 0x2c6a86, 0x0a3648, 0x040d16],
-        gradBottom: [0xff9e6b, 0xffc08a, 0x0e3a4e, 0x051520, 0x02080e],
-        night: false, light: 0xffd9a0, clouds: 0.8, cloudTint: 0xffd2c0,
-        swellBack: (0xffb38a, 0.3), swellMid: (0x4a6a8a, 0.9), swellFront: [0x4a6a8a, 0x2a3f5e, 0x0a1a2a],
-        foamSoft: (0xffd9a0, 0.35), foamBright: (0xfff4e6, 0.85),
-        ray: 0xffd9a0, rayOp: 0.8, chop: 1, accent: 0xffb38a, weather: .none, earn: .days(7))
+        gradTop: [0x1c1633, 0x7a3f63, 0x8a4a5e, 0x2e1e36, 0x0a0812],
+        gradBottom: [0xff9e6b, 0xffb98a, 0x4a2f4e, 0x1a1020, 0x05030a],
+        night: false, light: 0xffd9a0, clouds: 0, cloudTint: 0x2e1a3a,
+        swellBack: (0xffd9a0, 0.35), swellMid: (0xe8956b, 0.9), swellFront: [0xe8956b, 0x9a5a62, 0x4a2f4e],
+        foamSoft: (0xffd9a0, 0.4), foamBright: (0xfff4e6, 0.9),
+        ray: 0xffd9a0, rayOp: 0.8, chop: 0.9, accent: 0xffb38a, weather: .none, earn: .days(7))
 
     static let lagoon = SeaTheme(
         id: "lagoon", name: "Lagoon", deep: false,
-        gradTop: [0x4fb6e8, 0x62c4ec, 0x22b4bf, 0x0c5a66, 0x04161c],
-        gradBottom: [0xd8f4ff, 0xe0f8ff, 0x1a8f99, 0x073038, 0x020c10],
-        night: false, light: 0xfff6d8, clouds: 1, cloudTint: 0xffffff,
-        swellBack: (0x9ff7ec, 0.4), swellMid: (0x3fd6cf, 0.9), swellFront: [0x3fd6cf, 0x1a9aa5, 0x0a4a55],
-        foamSoft: (0xe0fffb, 0.4), foamBright: (0xffffff, 0.9),
-        ray: 0xe0fffb, rayOp: 1, chop: 0.8, accent: 0x5fe6dc, weather: .none, earn: .days(60))
+        gradTop: [0x86dcf2, 0x9fe6f2, 0x3fcfcf, 0x127a80, 0x04262a],
+        gradBottom: [0xfff0dc, 0xfff4e6, 0x22b4bf, 0x0a4a52, 0x021416],
+        night: false, light: 0xffffff, clouds: 0, cloudTint: 0xffecf0,
+        swellBack: (0xf4fffd, 0.45), swellMid: (0x7ef0e0, 0.92), swellFront: [0x7ef0e0, 0x45d2d0, 0x22b4bf],
+        foamSoft: (0xf4fffd, 0.5), foamBright: (0xffffff, 0.95),
+        ray: 0xf4fffd, rayOp: 1, chop: 0.75, accent: 0x5fe6dc, weather: .none, earn: .days(60))
 
     static let goldenHour = SeaTheme(
         id: "golden-hour", name: "Golden hour", deep: false,
-        gradTop: [0x6a6fae, 0xc98a5a, 0x8a6a3a, 0x2a2414, 0x0a0806],
-        gradBottom: [0xffc070, 0xffd890, 0x5a4a2a, 0x1a1408, 0x050402],
-        night: false, light: 0xffcf70, clouds: 0.9, cloudTint: 0xffe0b0,
-        swellBack: (0xffd890, 0.35), swellMid: (0xb07a3a, 0.9), swellFront: [0xb07a3a, 0x6a4a22, 0x24180a],
-        foamSoft: (0xffe6b0, 0.4), foamBright: (0xfff6e0, 0.9),
-        ray: 0xffe0a0, rayOp: 1, chop: 1, accent: 0xffc870, weather: .none, earn: .waves(250))
+        gradTop: [0xc2733a, 0xd88a48, 0xa06a2e, 0x3a2812, 0x0e0905],
+        gradBottom: [0xffe2a4, 0xffe8b8, 0x5a3a1e, 0x22160a, 0x080503],
+        night: false, light: 0xffd27a, clouds: 0, cloudTint: 0xffe0b0,
+        swellBack: (0xfff0c0, 0.4), swellMid: (0xe0a040, 0.9), swellFront: [0xe0a040, 0xa06a2e, 0x5a3a1e],
+        foamSoft: (0xffe6b0, 0.45), foamBright: (0xfff6e0, 0.92),
+        ray: 0xffe0a0, rayOp: 1, chop: 0.9, accent: 0xffc870, weather: .none, earn: .waves(250))
 
     static let moonlit = SeaTheme(
         id: "moonlit", name: "Moonlit", deep: false,
-        gradTop: [0x0e1a2e, 0x16263e, 0x2a4a6a, 0x101e30, 0x04080e],
-        gradBottom: [0x2a3f5e, 0x34506e, 0x183048, 0x08121e, 0x02050a],
-        night: true, light: 0xf2f6ff, clouds: 0.25, cloudTint: 0xa8b8cc,
-        swellBack: (0xcfe0f5, 0.2), swellMid: (0x2a4a6a, 0.92), swellFront: [0x2a4a6a, 0x16283c, 0x060c16],
-        foamSoft: (0xcfe0f5, 0.3), foamBright: (0xf2f6ff, 0.85),
-        ray: 0xcfe0f5, rayOp: 0.5, chop: 0.8, accent: 0xcfe0f5, weather: .none, earn: .lateWaves(50))
+        gradTop: [0x060e22, 0x0c1830, 0x2a4a6a, 0x101e30, 0x04080e],
+        gradBottom: [0x22365a, 0x2a4066, 0x183048, 0x08121e, 0x02050a],
+        night: true, light: 0xe6eef5, clouds: 0, cloudTint: 0xa8b8cc,
+        swellBack: (0xcfe0f5, 0.22), swellMid: (0x2a4a6a, 0.92), swellFront: [0x2a4a6a, 0x16283c, 0x0e1a2e],
+        foamSoft: (0xcfe0f5, 0.32), foamBright: (0xf2f6ff, 0.88),
+        ray: 0xcfe0f5, rayOp: 0.5, chop: 0.75, accent: 0xcfe0f5, weather: .none, earn: .lateWaves(50))
 
     static let kelpForest = SeaTheme(
         id: "kelp-forest", name: "Kelp forest", deep: false,
-        gradTop: [0x5aa9b8, 0x6ab8c0, 0x3f8a6a, 0x123a2a, 0x040e0a],
-        gradBottom: [0xcfe8dc, 0xd6eee2, 0x1e5a40, 0x081e14, 0x020805],
-        night: false, light: 0xfff2c0, clouds: 0.8, cloudTint: 0xffffff,
-        swellBack: (0xa8e6c8, 0.35), swellMid: (0x3f8a6a, 0.9), swellFront: [0x3f8a6a, 0x1e5a40, 0x082416],
-        foamSoft: (0xe6f8ec, 0.35), foamBright: (0xffffff, 0.85),
+        gradTop: [0x86c4a2, 0x9cd2b2, 0x3f8a6a, 0x123a2a, 0x040e0a],
+        gradBottom: [0xe4f6e8, 0xe8f8ec, 0x1e5a40, 0x081e14, 0x020805],
+        night: false, light: 0xfbffe8, clouds: 0, cloudTint: 0xffffff,
+        swellBack: (0xe6f8ec, 0.4), swellMid: (0x3f8a6a, 0.9), swellFront: [0x3f8a6a, 0x2a6e50, 0x123a2a],
+        foamSoft: (0xe6f8ec, 0.4), foamBright: (0xffffff, 0.9),
         ray: 0xe6f8ec, rayOp: 0.9, chop: 1, accent: 0x7fd9a8, weather: .none, earn: .days(150))
 
     /// The free seas you earn, then Deep's, in the order they're shown.

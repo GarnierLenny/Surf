@@ -70,7 +70,7 @@ struct ThemesView: View {
                     Text(theme.name).surf(24, .heavy).tracking(-0.4).foregroundStyle(Ocean.text).seaShadow()
                     Text(theme == living ? "The sea you live on" : !locked ? "Yours to live on"
                          : theme.deep ? "A night sea, with Surf Deep" : earnLine(theme))
-                        .surf(14, .semibold).foregroundStyle(Ocean.label).seaShadow()
+                        .surf(14, .semibold).foregroundStyle(Ocean.text.opacity(0.92)).seaShadow(0.7) // readable on the bright seas too
                     Button { use(theme, locked: locked) } label: {
                         Text(locked ? "Get it with Surf Deep" : "Live on this sea").surf(15, .heavy).foregroundStyle(Ocean.bgDeep)
                             .padding(.horizontal, 22).frame(height: 44)

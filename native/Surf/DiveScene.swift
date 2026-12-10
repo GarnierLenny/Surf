@@ -355,6 +355,7 @@ private struct Painter {
             Gradient(colors: [gradientColor(d, gradStops, th.gradTop), gradientColor(d, gradStops, th.gradBottom)]),
             startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
         sky(ctx)
+        if dressed { dressing(ctx) }
         if th.weather == .aurora { aurora(ctx) }
         clouds.forEach { cloud(ctx, $0) }
         if th.weather == .storm { storm(ctx) }
@@ -365,6 +366,7 @@ private struct Painter {
         foam(ctx)
         if th.weather == .plankton { plankton(ctx) }
         if th.weather == .petals { petals(ctx) }
+        if dressed { waterDressing(ctx) }
         specks(ctx)
         godRays(ctx)
         whaleLayer(ctx)
@@ -473,8 +475,8 @@ private struct Painter {
     func sky(_ ctx: GraphicsContext) {
         let op = band(d, [0, 0.25, 0.4], [1, 1, 0])
         guard op > 0 else { return }
-        if th.night { stars(ctx, op) }
-        guard let light = th.light else { return }
+        if th.night && !dressed { stars(ctx, op) }
+        guard let light = th.light, !dressed else { return } // the free seas place their own light
         // Its own gentle parallax, so it stays in the corner through the surface band.
         let c = ctx.group(op, y: h * (0.18 - d * 0.44 * m) + sin(t * 0.0004) * 6)
         let cx = w * sunX
@@ -1224,5 +1226,163 @@ extension Painter {
             p.addEllipse(in: CGRect(x: -5, y: -2.6, width: 10, height: 5.2))
             ctx.group(op * (0.55 + 0.4 * r3), x: x, y: y, rot: t * 0.0015 * (r3 - 0.5) + s).fill(p, hex(colors[i % 3]))
         }
+    }
+}
+
+// MARK: - The free seas' own skies and water (ported from their picker cards)
+
+extension Painter {
+    /// The five earned seas draw their sky and water the way their picker cards do.
+    var dressed: Bool { ["dawn", "lagoon", "golden-hour", "moonlit", "kelp-forest"].contains(th.id) }
+
+    /// The card is 112 points wide with its waterline 74 points down: sizes scale by the
+    /// width, heights in the sky by the waterline, so everything sits against the horizon.
+    private var cardScale: Double { w / 112 }
+
+    func dressing(_ ctx: GraphicsContext) {
+        let op = band(d, [0, 0.25, 0.4], [1, 1, 0])
+        let sy = DiveScene.surfaceY(d, h)
+        guard op > 0, sy > 0 else { return }
+        let k = cardScale, c = ctx.group(op)
+        let drift = sin(t * 0.00004) * w * 0.03 // clouds drift a little
+        /// A card y (fraction of the card's height) placed in this sky.
+        func y(_ fy: Double) -> Double { fy * 112 / 74 * sy }
+        func oval(_ fx: Double, _ fy: Double, _ fw: Double, _ hp: Double, _ col: Color, _ b: Double) {
+            c.blurred(b * k).fill(Path(ellipseIn: CGRect(x: fx * w + drift, y: y(fy), width: fw * w, height: hp * k)), with: .color(col))
+        }
+        func light(_ x: Double, _ cy: Double, glow: Double, blur: Double, _ glowColor: Color, core: Double, _ coreColor: Color) {
+            c.blurred(blur * k).circle(x, cy, glow * k, glowColor)
+            c.circle(x, cy, core * k, coreColor)
+        }
+        func sky(_ colors: [UInt32], _ stops: [Double]) {
+            c.fill(Path(CGRect(x: 0, y: 0, width: w, height: sy + 24)), with: .linearGradient(
+                Gradient(stops: zip(colors, stops).map { .init(color: hex($0.0), location: $0.1) }),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: sy + 10)))
+        }
+        switch th.id {
+        case "dawn":
+            sky([0x1c1633, 0x7a3f63, 0xff9e6b], [0, 0.55, 1])
+            // Sunrise clouds: dark silhouettes with their undersides burning.
+            oval(0.06, 0.26, 0.42, 5.5, rgba(46, 26, 58, 0.75), 2.5)
+            oval(0.18, 0.24, 0.22, 4, rgba(46, 26, 58, 0.6), 2.5)
+            oval(0.34, 0.4, 0.58, 6.5, rgba(58, 30, 62, 0.8), 3)
+            oval(0.46, 0.375, 0.3, 5, rgba(58, 30, 62, 0.65), 3)
+            oval(0.38, 0.445, 0.5, 2.2, rgba(255, 178, 120, 0.85), 1.5)
+            oval(0.08, 0.55, 0.34, 4.5, rgba(74, 36, 60, 0.85), 2.5)
+            oval(0.1, 0.585, 0.28, 1.8, rgba(255, 150, 95, 0.9), 1.2)
+            // A huge sun in the middle, melting into the horizon, a warm glow all along it.
+            c.blurred(14 * k).fill(Path(CGRect(x: 0, y: sy - 10 * k, width: w, height: 12 * k)), with: .color(rgba(255, 170, 110, 0.55)))
+            light(w * 0.5, sy - 15 * k, glow: 17, blur: 9, hex(0xffd9a0, 0.9), core: 10, hex(0xffe2b0))
+        case "lagoon":
+            sky([0x86dcf2, 0xc4f2f2, 0xfff0dc], [0, 0.5, 1])
+            light(w * 0.74, y(0.2), glow: 26, blur: 16, rgba(255, 250, 230, 0.75), core: 10, rgba(255, 255, 245, 0.95))
+            c.circle(w * 0.74, y(0.2), 6.5 * k, .white)
+            oval(0.04, 0.3, 0.34, 7, rgba(255, 236, 240, 0.8), 3.5)
+            oval(0.14, 0.27, 0.2, 6, rgba(255, 255, 255, 0.85), 3)
+            oval(0.44, 0.44, 0.4, 5, rgba(255, 228, 236, 0.7), 3.5)
+            oval(0.02, 0.6, 0.96, 6, rgba(255, 244, 226, 0.75), 4) // the warm haze on the horizon
+        case "golden-hour":
+            sky([0xc2733a, 0xf2a85a, 0xffe2a4], [0, 0.55, 1])
+            oval(0.42, 0.22, 0.5, 2.4, rgba(255, 214, 150, 0.8), 1.2)
+            oval(0.5, 0.3, 0.42, 2, rgba(255, 200, 130, 0.7), 1.2)
+            oval(0.06, 0.14, 0.3, 2, rgba(255, 220, 160, 0.6), 1.2)
+            c.blurred(14 * k).fill(Path(CGRect(x: 0, y: sy - 10 * k, width: w, height: 12 * k)), with: .color(rgba(255, 220, 150, 0.5)))
+            light(w * 0.28, sy - 24 * k, glow: 18, blur: 10, rgba(255, 196, 110, 0.75), core: 10, hex(0xffd27a))
+        case "moonlit":
+            sky([0x060e22, 0x12223e, 0x22365a], [0, 0.55, 1])
+            stars(ctx, op)
+            light(w * 0.74, y(0.2), glow: 12, blur: 8, rgba(220, 232, 250, 0.35), core: 7, hex(0xe6eef5))
+            c.circle(w * 0.74 + 2 * k, y(0.2) - 1.5 * k, 2 * k, rgba(180, 196, 220, 0.5))
+        case "kelp-forest":
+            sky([0x86c4a2, 0xbfe3cc, 0xe4f6e8], [0, 0.55, 1])
+            oval(0.02, 0.44, 0.6, 4, rgba(255, 255, 255, 0.45), 3)
+            oval(0.4, 0.5, 0.58, 3.5, rgba(255, 255, 255, 0.4), 3)
+            light(w * 0.72, y(0.2), glow: 12, blur: 8, rgba(245, 255, 225, 0.7), core: 6.5, hex(0xfbffe8))
+        default: break
+        }
+    }
+
+    /// Under the free seas' surface: the light's path on the water, Lagoon's sand and
+    /// rippling light, Kelp forest's strands.
+    func waterDressing(_ ctx: GraphicsContext) {
+        let op = surfaceOpacity
+        guard op > 0 else { return }
+        let sy = DiveScene.surfaceY(d, h)
+        switch th.id {
+        case "dawn": glitter(ctx, op, sy, w * 0.5, hex(0xffd9a0))
+        case "golden-hour": glitter(ctx, op, sy, w * 0.28, hex(0xffe7a8))
+        case "moonlit": glitter(ctx, op, sy, w * 0.74, hex(0xdfeaf7))
+        case "lagoon": shallows(ctx, op, sy)
+        case "kelp-forest": kelpStrands(ctx, op, sy)
+        default: break
+        }
+    }
+
+    /// The sun's (or moon's) path on the water: a soft column, then thin glints packed at the
+    /// horizon and spreading toward you, shimmering.
+    private func glitter(_ ctx: GraphicsContext, _ op: Double, _ sy: Double, _ x: Double, _ color: Color) {
+        let k = cardScale, top = sy + 4 * k
+        let fade = { (a: Double) in GraphicsContext.Shading.linearGradient(
+            Gradient(colors: [color.opacity(a), color.opacity(0)]),
+            startPoint: CGPoint(x: x, y: top), endPoint: CGPoint(x: x, y: top + 40 * k)) }
+        let c = ctx.group(op)
+        c.blurred(5 * k).fill(Path(ellipseIn: CGRect(x: x - 10 * k, y: top - 3 * k, width: 20 * k, height: 36 * k)), with: fade(0.4))
+        let rows: [(Double, [(Double, Double)])] = [
+            (2.5, [(0, 13)]), (5, [(-2.5, 7), (3, 5)]), (8, [(0.5, 10)]), (11.5, [(-4, 5), (2.5, 7)]),
+            (15.5, [(-1, 8), (5, 3.5)]), (20.5, [(-5, 4), (1.5, 6)]), (26.5, [(-2, 5), (4.5, 3)]), (33, [(0.5, 4)]),
+        ]
+        var glints = Path()
+        for (i, row) in rows.enumerated() {
+            for (dx, gw) in row.1 {
+                let shimmer = sin(t * 0.004 + Double(i) * 1.7 + dx) * 1.2
+                let gx = x + (dx + shimmer) * k
+                glints.addEllipse(in: CGRect(x: gx - gw * k / 2, y: top + row.0 * k - 0.6 * k, width: gw * k, height: 1.2 * k))
+            }
+        }
+        c.blurred(1.2 * k).fill(glints, with: fade(0.6))
+        c.fill(glints, with: fade(0.95))
+    }
+
+    /// Lagoon: clear shallow water, sand showing through, sunlight rippling over it.
+    private func shallows(_ ctx: GraphicsContext, _ op: Double, _ sy: Double) {
+        let k = cardScale, water = h - sy
+        guard water > 60 else { return }
+        let c = ctx.group(op)
+        let st = sy + water * 0.58
+        var sand = Path()
+        sand.m(0, st + water * 0.06)
+        sand.q(w * 0.5, st - water * 0.1, w, st + water * 0.1)
+        sand.l(w, h); sand.l(0, h); sand.z()
+        c.group(0.5).blurred(2.5 * k).fill(sand, with: .linearGradient(Gradient(colors: [hex(0xfff0c4), hex(0xf2d898)]),
+                                                                    startPoint: CGPoint(x: 0, y: st), endPoint: CGPoint(x: 0, y: h)))
+        var ripples = Path()
+        for (i, fy) in [0.41, 0.58, 0.79].enumerated() {
+            for n in 0..<4 {
+                let x0 = wrap(w * (Double(n) * 0.27 + Double(i % 2) * 0.12) + t * 0.008 * (i % 2 == 0 ? 1 : -1), w * 1.08) - w * 0.04
+                let ry = sy + water * fy
+                ripples.m(x0, ry)
+                ripples.q(x0 + w * 0.08, ry - 3 * k, x0 + w * 0.16, ry + k)
+            }
+        }
+        c.blurred(0.6 * k).stroke(ripples, hex(0xffffff, 0.4), 0.9 * k, round: true)
+        for (i, (fx, fy, r)) in [(0.2, 0.1, 1.1), (0.42, 0.06, 0.8), (0.63, 0.14, 1.2), (0.82, 0.08, 0.9), (0.33, 0.24, 0.7)].enumerated() {
+            let twinkle = 0.5 + 0.5 * sin(t * 0.003 + Double(i) * 2)
+            c.blurred(1.2 * k).circle(fx * w, sy + water * fy, r * 2.2 * k, hex(0xffffff, 0.5 * twinkle))
+            c.circle(fx * w, sy + water * fy, r * k, hex(0xffffff, twinkle))
+        }
+    }
+
+    /// Kelp forest: tall strands rising from below, swaying with the swell.
+    private func kelpStrands(_ ctx: GraphicsContext, _ op: Double, _ sy: Double) {
+        let k = cardScale, water = min(h - sy, h * 0.6)
+        guard water > 60 else { return }
+        var kelp = Path()
+        for (i, (fx, fh, sway)) in [(0.12, 0.76, 3.0), (0.3, 0.59, -2.5), (0.7, 0.71, 2.5), (0.88, 0.53, -3.0)].enumerated() {
+            let bend = sway * k + sin(t * 0.0008 + Double(i) * 1.3) * 6 * k
+            let x = fx * w
+            kelp.m(x, h)
+            kelp.q(x - bend * 2, h - water * fh / 2, x + bend, h - water * fh)
+        }
+        ctx.group(op).stroke(kelp, rgba(30, 80, 52, 0.7), 3.2 * k, round: true)
     }
 }
