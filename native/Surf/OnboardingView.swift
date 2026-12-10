@@ -5,9 +5,11 @@ import SwiftUI
 // surface. 1.0's copy, word for word, plus 2.0's Guard and check-in steps (canvas 1.5,
 // 1.6): setting up the triggers is part of arriving.
 
-private let reasonsList = [
-    "Reclaim my time", "Sleep better", "Save money", "Feel in control",
-    "My health", "Be present", "Self-respect", "Less anxiety",
+/// Your reasons, each with its SF Symbol for the chip.
+private let reasonsList: [(text: String, symbol: String)] = [
+    ("Reclaim my time", "clock"), ("Sleep better", "moon"), ("Save money", "banknote"),
+    ("Feel in control", "steeringwheel"), ("My health", "heart"), ("Be present", "sun.max"),
+    ("Self-respect", "figure.stand"), ("Less anxiety", "wind"),
 ]
 
 private let timeBuckets: [(TimeBucket, String)] = [
@@ -266,7 +268,7 @@ struct OnboardingView: View {
                 hint("Pick any. You can change this later.")
                 Flow(spacing: 10) {
                     ForEach(UrgeType.allCases) { u in
-                        chip(u.label, on: store.s.selectedUrges.contains(u)) { store.toggleUrge(u) }
+                        chip(u.label, icon: u.symbol, on: store.s.selectedUrges.contains(u)) { store.toggleUrge(u) }
                     }
                 }
                 .padding(.top, 22)
@@ -326,8 +328,8 @@ struct OnboardingView: View {
                 kicker("Your why")
                 h1("What’s this for?")
                 Flow(spacing: 10) {
-                    ForEach(reasonsList, id: \.self) { r in
-                        chip(r, on: store.s.reasons.contains(r)) { store.toggleReason(r) }
+                    ForEach(reasonsList, id: \.text) { r in
+                        chip(r.text, icon: r.symbol, on: store.s.reasons.contains(r.text)) { store.toggleReason(r.text) }
                     }
                 }
                 .padding(.top, 22)
@@ -418,12 +420,15 @@ struct OnboardingView: View {
         Text(t).surf(14, .semibold).foregroundStyle(sc.inkDim).padding(.top, 12)
     }
 
-    private func chip(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+    private func chip(_ label: String, icon: String? = nil, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button {
             Haptic.selection()
             action()
         } label: {
-            Text(label).surf(16, .semibold)
+            HStack(spacing: 7) {
+                if let icon { Image(systemName: icon).font(.system(size: 15, weight: .semibold)).accessibilityHidden(true) }
+                Text(label).surf(16, .semibold)
+            }
                 .foregroundStyle(on ? Ocean.bgDeep : sc.ink)
                 .padding(.horizontal, 18).padding(.vertical, 11)
                 .background(Capsule().fill(on ? sc.accent : .clear))

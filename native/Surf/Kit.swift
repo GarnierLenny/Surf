@@ -85,6 +85,21 @@ enum UrgeType: String, Codable, CaseIterable, Identifiable {
         case .custom: "Other"
         }
     }
+    /// Its SF Symbol, for the chips you pick it from.
+    var symbol: String {
+        switch self {
+        case .scroll: "iphone"
+        case .smoke: "flame"
+        case .vape: "smoke"
+        case .drink: "wineglass"
+        case .snack: "popcorn"
+        case .shop: "bag"
+        case .porn: "play.rectangle"
+        case .weed: "leaf"
+        case .gamble: "die.face.5"
+        case .custom: "ellipsis"
+        }
+    }
 }
 
 // MARK: - Timed values (Reanimated's withTiming, sampled per frame)
