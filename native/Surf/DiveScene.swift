@@ -366,6 +366,7 @@ private struct Painter {
         foam(ctx)
         if th.weather == .plankton { plankton(ctx) }
         if th.weather == .petals { petals(ctx) }
+        if th.weather == .storm { splashes(ctx) }
         if dressed { waterDressing(ctx) }
         specks(ctx)
         godRays(ctx)
@@ -539,15 +540,26 @@ private struct Painter {
     /// The chop grows with the urge, up to three times at its crest.
     var chop: Double { (1 + 2 * sea.urge) * th.chop }
 
-    /// One filled swell: a wavy top edge (two summed sines) closed to the bottom.
+    /// A swell's top edge at fx: two summed sines. Under a storm, two short choppy waves ride
+    /// on top, their strength rolling along the swell in groups, so no two crests look alike.
+    func wave(_ fx: Double, _ amp: Double, _ freq: Double, _ phase: Double, _ speed: Double) -> Double {
+        let a = amp * chop
+        var y = sin(fx * .pi * freq + t * speed + phase) * a + sin(fx * .pi * freq * 0.5 - t * speed * 0.7 + phase) * a * 0.45
+        if th.weather == .storm {
+            let gusts = 0.5 + 0.5 * sin(fx * .pi * 1.3 - t * 0.0007 + phase * 2)
+            y += (sin(fx * .pi * freq * 2.4 + t * speed * 2.1 + phase * 1.7) * 0.4
+                + sin(fx * .pi * freq * 4.1 - t * speed * 2.9 + phase * 0.6) * 0.18) * a * gusts
+        }
+        return y
+    }
+
+    /// One filled swell: a wavy top edge closed to the bottom.
     func swell(_ y: Double, _ amp: Double, _ freq: Double, _ phase: Double, _ speed: Double) -> Path {
         var p = Path()
         p.m(0, y)
-        let a = amp * chop
         for i in 0...42 {
             let fx = Double(i) / 42
-            p.l(fx * w, y - heave(fx) + sin(fx * .pi * freq + t * speed + phase) * a
-                + sin(fx * .pi * freq * 0.5 - t * speed * 0.7 + phase) * a * 0.45)
+            p.l(fx * w, y - heave(fx) + wave(fx, amp, freq, phase, speed))
         }
         p.l(w, h); p.l(0, h); p.z()
         return p
@@ -566,11 +578,10 @@ private struct Painter {
             startPoint: CGPoint(x: 0, y: sy), endPoint: CGPoint(x: 0, y: h)))
     }
 
-    /// The front crest: the foam line's y at x, the same two sines as the front swell.
+    /// The front crest: the foam line's y at x, the front swell's own edge.
     func crestY(_ x: Double) -> Double {
         let fx = x / w
-        return DiveScene.surfaceY(d, h) + 6 - heave(fx) + (sin(fx * .pi * 2.2 + t * 0.0019 + 2.4) * 9
-            + sin(fx * .pi * 1.1 - t * 0.00133 + 2.4) * 9 * 0.45) * chop
+        return DiveScene.surfaceY(d, h) + 6 - heave(fx) + wave(fx, 9, 2.2, 2.4, 0.0019)
     }
 
     func crestPath() -> Path {
@@ -1185,10 +1196,26 @@ extension Painter {
             let y = wrap(t * (0.9 + hash01(s * 3.3) * 0.6) + hash01(s * 78.2) * (top + 40), top + 40) - 20
             guard y < top else { continue }
             let x = hash01(s * 12.9) * (w + 60) - 30
+            let sea = crestY(x - y * 0.12)
+            guard y < sea else { continue }
+            let l = min(len, sea - y)
             rain.m(x - y * 0.12, y)
-            rain.l(x - (y + len) * 0.12, y + len)
+            rain.l(x - (y + l) * 0.12, y + l)
         }
         ctx.group(op * 0.45).stroke(rain, hex(0xc9d6df), 1.2, round: true)
+    }
+
+    /// Where the storm's rain hits: small splashes all over the crest, drawn over the foam.
+    func splashes(_ ctx: GraphicsContext) {
+        let op = band(d, [0, 0.25, 0.4], [1, 1, 0]) * surfaceOpacity
+        guard op > 0 else { return }
+        for j in 0..<24 {
+            let s = Double(j)
+            let period = 1_000 + 700 * hash01(s * 3.1), at = t + hash01(s * 9.7) * period
+            let n = (at / period).rounded(.down)
+            ripple(ctx, x: hash01(s * 7.7 + n * 13.37) * w, dt: at - n * period, op: op,
+                   k: 0.55, ring: 0xeef3f6, drop: 0xeef3f6)
+        }
     }
 
     /// Bioluminescent plankton in the water: specks that pulse and drift up as you sink.
@@ -1295,23 +1322,25 @@ extension Painter {
         }
     }
 
-    /// A petal's touch on the water: three droplets hop 4 pt up against the sky and fall back,
-    /// and two tiny rings open around it and fade within a second. Ease-out, and the rings
-    /// start as a small ring, never from nothing.
-    func ripple(_ ctx: GraphicsContext, x: Double, dt: Double, op: Double) {
-        let y = crestY(x) - 1
-        for (delay, reach, strength) in [(0.0, 11.0, 0.7), (140.0, 6.5, 0.45)] {
-            let p = (dt - delay) / 900
+    /// An impact on the water: droplets hop up against the sky and fall back, and two rings
+    /// open around the spot and fade. Ease-out, and the rings start small, never from nothing.
+    /// k scales it all: 1 for a petal, less for a raindrop.
+    func ripple(_ ctx: GraphicsContext, x: Double, dt: Double, op: Double, k: Double = 1,
+                ring: UInt32 = 0xffffff, drop: UInt32 = 0xffe6f4) {
+        let y = crestY(x) - 1, q = sqrt(k), span = 1100 * q
+        for (delay, reach, strength) in [(0.0, 14.0, 0.75), (150.0, 9.0, 0.5)] {
+            let p = (dt - delay * q) / span
             guard p > 0, p < 1 else { continue }
-            let r = 2 + reach * (1 - pow(1 - p, 4))
+            let r = (2 + reach * (1 - pow(1 - p, 4))) * k
             ctx.group(op * strength * min(1, p * 15) * pow(1 - p, 1.5))
-                .stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.4, width: r * 2, height: r * 0.8)), hex(0xffffff), 1)
+                .stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.4, width: r * 2, height: r * 0.8)), hex(ring), 1.2 * q)
         }
-        guard dt < 380 else { return }
-        for (vx, vy) in [(-0.02, 0.045), (0.006, 0.055), (0.024, 0.04)] { // pt per ms, thrown up
-            let up = vy * dt - 0.00025 * dt * dt / 2
-            guard up > -1 else { continue }
-            ctx.circle(x + vx * dt, y - 2 - up, 0.9, hex(0xffe6f4, op * 0.85 * (1 - dt / 380)))
+        let g = 0.00025 // pt per ms², the droplets' gravity
+        for (vx, vy) in [(-0.024, 0.055), (0.007, 0.068), (0.028, 0.05), (-0.008, 0.045)] {
+            let v = vy * q, life = 2 * v / g // height grows with k
+            guard dt < life else { continue }
+            let up = v * dt - g * dt * dt / 2
+            ctx.circle(x + vx * q * dt, y - 2 * k - up, 1.1 * q, hex(drop, op * 0.9 * (1 - dt / life)))
         }
     }
 }
