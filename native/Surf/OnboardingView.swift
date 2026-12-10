@@ -6,11 +6,12 @@ import SwiftUI
 // surface. 1.0's copy, word for word, plus 2.0's Guard and check-in steps (canvas 1.5,
 // 1.6): setting up the triggers is part of arriving.
 
-/// Your reasons, each with its SF Symbol for the chip.
-private let reasonsList: [(text: String, symbol: String)] = [
-    ("Reclaim my time", "clock"), ("Sleep better", "moon"), ("Save money", "banknote"),
-    ("Feel in control", "steeringwheel"), ("My health", "heart"), ("Be present", "sun.max"),
-    ("Self-respect", "figure.stand"), ("Less anxiety", "wind"),
+/// Your reasons: the chip, its SF Symbol, and how it reads after "You want to".
+private let reasonsList: [(text: String, symbol: String, wish: String)] = [
+    ("Reclaim my time", "clock", "reclaim your time"), ("Sleep better", "moon", "sleep better"),
+    ("Save money", "banknote", "save money"), ("Feel in control", "steeringwheel", "feel in control"),
+    ("My health", "heart", "look after your health"), ("Be present", "sun.max", "be present"),
+    ("Self-respect", "figure.stand", "respect yourself"), ("Less anxiety", "wind", "feel less anxious"),
 ]
 
 /// How you usually feel just before (11.4), each with its SF Symbol.
@@ -65,6 +66,9 @@ struct OnboardingView: View {
     @State private var diving = false
     @State private var surfacing = false
     @State private var noteText = ""
+    @FocusState private var noteFocused: Bool
+    @State private var sealing = false // 11.6: the note rolls into its bottle…
+    @State private var sunk = false    // …which sinks to the peak
     @State private var felt = false // the first wave under your thumb has passed
     @State private var waveStage: String? // what that wave is doing, while you hold it
     @State private var picking = false
@@ -254,8 +258,38 @@ struct OnboardingView: View {
     private var whyLine: String {
         let t = store.s.whyText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { return "You said: “\(t)”." }
-        if let r = store.s.reasons.first { return "You want to \(r.lowercased())." }
+        if let w = firstWish { return "You want to \(w)." }
         return ""
+    }
+
+    /// Your first reason, as it reads after "You want to".
+    private var firstWish: String? {
+        store.s.reasons.first.map { r in reasonsList.first { $0.text == r }?.wish ?? r.lowercased() }
+    }
+
+    /// 11.6's paper speaks in your words before you write any.
+    private var notePlaceholder: String {
+        firstWish.map { "You want to \($0). Remember that, right now." } ?? "You’ve got this. Remember why you started…"
+    }
+
+    private var noteEmpty: Bool { noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// 11.6: the note rolls into a bottle that sinks to the peak, then the dive goes on.
+    private func seal() {
+        noteFocused = false
+        guard !reduceMotion else { return go(1) }
+        Haptic.impact(.soft)
+        withAnimation(.easeIn(duration: 0.3)) { sealing = true }
+        withAnimation(.easeInOut(duration: 0.9).delay(0.25)) { sunk = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(1250))
+            Haptic.impact(.soft)
+            try? await Task.sleep(for: .milliseconds(450))
+            go(1)
+            try? await Task.sleep(for: .milliseconds(900))
+            sealing = false // ready again if you come back to it
+            sunk = false
+        }
     }
 
     // MARK: Steps
@@ -355,8 +389,22 @@ struct OnboardingView: View {
             case .future:
                 kicker("A note for the hard moment")
                 h1("Write to your\nfuture self.")
-                lede("When an urge is at its peak, we’ll show you this. From the calm you, to the you in the middle of one.")
-                input("You’ve got this. Remember why you started…", text: $noteText, tall: true)
+                lede("Seal it, and it waits for you at the peak of every wave.")
+                TextField("", text: $noteText, prompt: Text(notePlaceholder).foregroundStyle(Color(hex: 0x43321a).opacity(0.45)), axis: .vertical)
+                    .font(.system(size: 18, weight: .semibold, design: .serif))
+                    .foregroundStyle(Color(hex: 0x43321a))
+                    .tint(Color(hex: 0x8a5a1e))
+                    .lineLimit(3...6)
+                    .focused($noteFocused)
+                    .padding(18)
+                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: 18).fill(Color(hex: 0xfff3d6))
+                        .shadow(color: Color(hex: 0x03101a).opacity(0.35), radius: 12, y: 8))
+                    .rotationEffect(.degrees(-1.5))
+                    .scaleEffect(sealing ? 0.2 : 1)
+                    .opacity(sealing ? 0 : 1)
+                    .padding(.top, 20)
+                PeakLine(bottle: sealing, landed: sunk).padding(.top, 20)
             case .mirror:
                 kicker("Here’s what we heard")
                 h1("This is you,\nright now.")
@@ -397,7 +445,7 @@ struct OnboardingView: View {
     @ViewBuilder private func footer(for step: Step) -> some View {
         let label: String = switch step {
         case .feel: "Make it mine"
-        case .future: noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip this" : "Save it"
+        case .future: noteEmpty ? "Skip this" : "Seal it"
         case .arrival: "Ride my first wave"
         case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
         case .checkIns: store.s.checkIn == nil ? "Turn on check-ins" : "Continue"
@@ -414,6 +462,7 @@ struct OnboardingView: View {
                 if step == .arrival { rise(ride: true) }
                 else if step == .guardApps && guardModel.app == nil { chooseApp() }
                 else if step == .checkIns && store.s.checkIn == nil { turnOnCheckIns() }
+                else if step == .future && !noteEmpty { seal() }
                 else { go(1) }
             }
         }
@@ -689,5 +738,64 @@ private struct AppSlot: View {
         }
         .buttonStyle(Bare())
         .accessibilityLabel(app == nil ? "Choose the app that pulls you" : "Change the guarded app")
+    }
+}
+
+// MARK: - 11.6 The note in a bottle
+
+/// Where your note waits: the peak of a wave. When you seal it, a bottle drops onto the crest.
+private struct PeakLine: View {
+    let bottle: Bool
+    let landed: Bool
+    @State private var bubbling = false
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Canvas { ctx, size in
+                let w = size.width, h = size.height, crest = 30.0
+                var wave = Path()
+                wave.move(to: CGPoint(x: 0, y: h))
+                wave.addCurve(to: CGPoint(x: w / 2, y: crest), control1: CGPoint(x: w * 0.3, y: h), control2: CGPoint(x: w * 0.36, y: crest))
+                wave.addCurve(to: CGPoint(x: w, y: h), control1: CGPoint(x: w * 0.64, y: crest), control2: CGPoint(x: w * 0.7, y: h))
+                ctx.stroke(wave, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 6]))
+                ctx.fill(Path(ellipseIn: CGRect(x: w / 2 - 5, y: crest - 5, width: 10, height: 10)), with: .color(Ocean.crest))
+            }
+            Text("the peak").surf(11, .heavy).foregroundStyle(Ocean.crest).padding(.top, 40)
+            if bottle {
+                ZStack {
+                    ForEach(0..<3) { i in
+                        Circle().stroke(.white.opacity(0.6), lineWidth: 1).frame(width: 5 - Double(i), height: 5 - Double(i))
+                            .offset(x: Double(i - 1) * 7, y: bubbling ? -40 : -4)
+                            .opacity(bubbling ? 0 : 0.8)
+                            .animation(.easeOut(duration: 1.1).repeatForever(autoreverses: false).delay(Double(i) * 0.3), value: bubbling)
+                    }
+                    MessageBottle().rotationEffect(.degrees(landed ? 12 : -24))
+                }
+                .offset(y: landed ? 0 : -110)
+                .transition(.opacity)
+                .onAppear { bubbling = true }
+                .onDisappear { bubbling = false }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 76)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A glass bottle with your note rolled up inside.
+private struct MessageBottle: View {
+    var body: some View {
+        let glass = Color(red: 0.75, green: 0.94, blue: 0.9).opacity(0.55)
+        VStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0xb98a55)).frame(width: 8, height: 5)
+            RoundedRectangle(cornerRadius: 3).fill(glass)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
+                .frame(width: 10, height: 11)
+            RoundedRectangle(cornerRadius: 8).fill(glass)
+                .overlay(RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0xfff3d6)).frame(width: 12, height: 17))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
+                .frame(width: 22, height: 32)
+        }
     }
 }
