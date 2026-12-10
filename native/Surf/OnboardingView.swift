@@ -32,7 +32,7 @@ private let timePhrase: [TimeBucket: String] = [
     .late: "late at night", .allday: "all day long",
 ]
 
-private enum Step: CaseIterable { case feel, urges, timing, before, guardApps, checkIns, why, future, mirror, arrival }
+private enum Step: CaseIterable { case feel, urges, timing, checkIns, before, guardApps, why, future, mirror, arrival }
 
 /// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
 /// water, sand ink on the seabed.
@@ -327,10 +327,7 @@ struct OnboardingView: View {
                 .padding(.top, 22)
                 hint("Only this phone will ever know what you pick.").padding(.top, 8)
             case .timing:
-                // 11.4: one answer for every urge; the sky shows what you pick.
-                SkyArc(times: store.times)
-                    .animation(.easeInOut(duration: 0.6), value: store.times)
-                    .padding(.bottom, 24)
+                // 11.4: one answer for every urge.
                 kicker("When it hits")
                 h1("When does it\nhit hardest?")
                 hint("Pick any.")
@@ -352,12 +349,12 @@ struct OnboardingView: View {
                 .padding(.top, 22)
             case .guardApps:
                 // One app, on purpose: blocking everything at once rarely lasts.
-                AppSlot(app: guardModel.app, sc: sc, action: chooseApp)
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 28)
                 kicker("Guard one app")
                 h1("Start with\none app.")
                 lede("Blocking everything at once rarely lasts. One is enough to begin.")
+                AppSlot(app: guardModel.app, sc: sc, action: chooseApp)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 28)
                 if let guardProblem { hint(guardProblem) }
                 hint("Only this phone knows which one.")
             case .checkIns:
@@ -511,35 +508,21 @@ struct OnboardingView: View {
     }
 }
 
-// MARK: - 11.4 The sky
+// MARK: - The sky over your sea (11.7)
 
-/// A window of sky over 11.4: each time you pick lights its sun (a moon late at night), and the
-/// sky takes the hour of your latest pick. Only a picture: the chips are the answer.
-private struct SkyArc: View, Animatable {
-    var t: Double // the sky's hour, 0…1 along the arc
-    let lit: Set<TimeBucket>
-    var animatableData: Double {
-        get { t }
-        set { t = newValue }
-    }
+/// The sky through the day, for the scenes over your sea.
+private enum Sky {
+    /// Where each time of day sits, 0 (dawn) to 1 (deep night).
+    static let stops: [(bucket: TimeBucket, t: Double)] = [(.morning, 0.15), (.midday, 0.5), (.evening, 0.83), (.late, 0.96)]
 
-    static let stops: [(bucket: TimeBucket, label: String, t: Double)] = [
-        (.morning, "Morning", 0.15), (.midday, "Midday", 0.5), (.evening, "Evening", 0.83), (.late, "Late night", 0.96),
-    ]
-
-    init(times: [TimeBucket]) {
-        lit = times.contains(.allday) ? Set(Self.stops.map(\.bucket)) : Set(times)
-        t = times.last.flatMap { b in Self.stops.first { $0.bucket == b }?.t } ?? 0.5
-    }
-
-    // The sky's top and horizon colours through the day.
     private static let skies: [(t: Double, top: SIMD3<Double>, low: SIMD3<Double>)] = [
         (0, [0.36, 0.55, 0.78], [0.98, 0.80, 0.66]), (0.5, [0.29, 0.62, 0.87], [0.74, 0.89, 0.96]),
         (0.83, [0.33, 0.33, 0.58], [0.96, 0.62, 0.44]), (0.94, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
         (1, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
     ]
+
     /// The sky at hour t: its top and horizon colours, and how much of it is night.
-    static func sky(_ t: Double) -> (top: SIMD3<Double>, low: SIMD3<Double>, night: Double) {
+    static func at(_ t: Double) -> (top: SIMD3<Double>, low: SIMD3<Double>, night: Double) {
         let i = max(skies.firstIndex { $0.t > t } ?? skies.count - 1, 1)
         let (s0, s1) = (skies[i - 1], skies[i])
         let f = min(max((t - s0.t) / (s1.t - s0.t), 0), 1)
@@ -550,67 +533,6 @@ private struct SkyArc: View, Animatable {
         (0.08, 0.2, 1.2), (0.17, 0.55, 0.9), (0.26, 0.12, 1), (0.34, 0.4, 1.3), (0.43, 0.22, 0.8), (0.55, 0.5, 1),
         (0.62, 0.15, 1.2), (0.71, 0.35, 0.9), (0.8, 0.1, 1.1), (0.88, 0.45, 0.8), (0.94, 0.25, 1.2), (0.48, 0.65, 0.9),
     ]
-
-    var body: some View {
-        Canvas { ctx, size in
-            let w = size.width, h = size.height, pad = 28.0, horizon = h - 26
-            let (topV, lowV, night) = Self.sky(t)
-            let control = CGPoint(x: w / 2, y: 2 * 26 - horizon) // the arc tops out 26pt from the top
-            func point(_ u: Double) -> CGPoint {
-                let a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u
-                return CGPoint(x: a * pad + b * control.x + c * (w - pad), y: (a + c) * horizon + b * control.y)
-            }
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
-                Gradient(colors: [color(topV), color(lowV)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: horizon)))
-            for s in Self.stars where night > 0 {
-                ctx.fill(Path(ellipseIn: CGRect(x: s.x * w - s.r, y: s.y * horizon - s.r, width: 2 * s.r, height: 2 * s.r)),
-                         with: .color(.white.opacity(0.85 * night)))
-            }
-            ctx.stroke(Path { p in
-                p.move(to: point(0))
-                p.addQuadCurve(to: point(1), control: control)
-            }, with: .color(.white.opacity(0.4)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 7]))
-
-            var labels = ctx
-            labels.addFilter(.shadow(color: .black.opacity(0.35), radius: 2, y: 1))
-            for s in Self.stops {
-                let q = point(s.t), on = lit.contains(s.bucket)
-                let disc = { (r: Double) in CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r) }
-                if on && s.bucket == .late {
-                    let moon = Color(red: 0.9, green: 0.93, blue: 0.96)
-                    ctx.fill(Path(ellipseIn: disc(22)), with: .color(moon.opacity(0.18)))
-                    ctx.fill(Path(ellipseIn: disc(11)), with: .color(moon))
-                    let behind = color(topV + (lowV - topV) * min(max(q.y / horizon, 0), 1)) // cuts the crescent
-                    ctx.fill(Path(ellipseIn: CGRect(x: q.x - 4, y: q.y - 15, width: 20, height: 20)), with: .color(behind))
-                } else if on {
-                    let sun = Color(red: 1, green: 0.9, blue: 0.63)
-                    ctx.fill(Path(ellipseIn: disc(22)), with: .color(sun.opacity(0.3)))
-                    ctx.fill(Path(ellipseIn: disc(11)), with: .color(sun))
-                } else {
-                    ctx.fill(Path(ellipseIn: disc(4)), with: .color(.white.opacity(0.6)))
-                }
-                let gap = on ? 20.0 : 12.0
-                let (at, anchor): (CGPoint, UnitPoint) = s.t < 0.4 ? (CGPoint(x: q.x + gap, y: q.y), .leading)
-                    : s.t > 0.6 ? (CGPoint(x: q.x - gap, y: q.y), .trailing) : (CGPoint(x: q.x, y: q.y + gap), .top)
-                labels.draw(Text(s.label).font(.system(size: 12, weight: on ? .heavy : .bold)).foregroundColor(.white.opacity(on ? 1 : 0.75)),
-                            at: at, anchor: anchor)
-            }
-            // The water below the horizon darkens with the night.
-            ctx.fill(Path(CGRect(x: 0, y: horizon, width: w, height: h - horizon)),
-                     with: .color(color(SIMD3(0.18, 0.56, 0.66) + (SIMD3(0.08, 0.19, 0.29) - SIMD3(0.18, 0.56, 0.66)) * night)))
-            ctx.stroke(Path { p in
-                p.move(to: CGPoint(x: 0, y: horizon))
-                p.addLine(to: CGPoint(x: w, y: horizon))
-            }, with: .color(.white.opacity(0.75)), lineWidth: 2.5)
-        }
-        .frame(height: 180)
-        .clipShape(RoundedRectangle(cornerRadius: 24))
-        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.18), lineWidth: 1))
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func color(_ v: SIMD3<Double>) -> Color { Color(red: v.x, green: v.y, blue: v.z) }
 }
 
 // MARK: - 11.5 Lanterns
@@ -637,7 +559,7 @@ private struct LanternSky: View {
                 ZStack {
                     LinearGradient(colors: [Color(hex: 0x0a142e), Color(hex: 0x22355a)], startPoint: .top, endPoint: .bottom)
                     Canvas { ctx, size in
-                        for s in SkyArc.stars {
+                        for s in Sky.stars {
                             ctx.fill(Path(ellipseIn: CGRect(x: s.x * w - s.r, y: s.y * horizon - s.r, width: 2 * s.r, height: 2 * s.r)),
                                      with: .color(.white.opacity(0.8)))
                         }
@@ -812,8 +734,8 @@ private struct YourSea: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let t = hour.flatMap { b in SkyArc.stops.first { $0.bucket == b }?.t } ?? 0.96 // all day or unsaid: night
-        let (topV, lowV, night) = SkyArc.sky(t)
+        let t = hour.flatMap { b in Sky.stops.first { $0.bucket == b }?.t } ?? 0.96 // all day or unsaid: night
+        let (topV, lowV, night) = Sky.at(t)
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height, horizon = h * 0.56
             TimelineView(.animation(paused: reduceMotion)) { tl in
@@ -823,7 +745,7 @@ private struct YourSea: View {
                     Canvas { ctx, size in
                         ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: horizon)), with: .linearGradient(
                             Gradient(colors: [color(topV), color(lowV)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: horizon)))
-                        for s in SkyArc.stars where night > 0 {
+                        for s in Sky.stars where night > 0 {
                             ctx.fill(Path(ellipseIn: CGRect(x: s.x * w - s.r, y: s.y * horizon - s.r, width: 2 * s.r, height: 2 * s.r)),
                                      with: .color(.white.opacity(0.85 * night)))
                         }
