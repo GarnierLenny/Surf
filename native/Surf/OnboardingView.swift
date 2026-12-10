@@ -1,4 +1,5 @@
 import FamilyControls
+import ManagedSettings
 import SwiftUI
 
 // The first run: eleven steps that dive from the sky to the seabed, then rise to the
@@ -317,22 +318,15 @@ struct OnboardingView: View {
                 }
                 .padding(.top, 22)
             case .guardApps:
-                kicker("Guard your apps")
-                h1("Meet the urge\nwhere it starts.")
-                lede("Pick the app that pulls you. When you open it, Surf steps in first, and you choose: ride the wave, or carry on.")
-                if let app = guardModel.app {
-                    HStack(spacing: 12) {
-                        Label(app).labelStyle(.titleAndIcon).font(.system(size: 17, weight: .bold)).foregroundStyle(sc.ink)
-                        Spacer(minLength: 8)
-                        Text("Guarded").surf(13, .heavy).foregroundStyle(sc.accent)
-                    }
-                    .padding(16)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(sc.inputBg))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(sc.line, lineWidth: 1))
-                    .padding(.top, 22)
-                }
+                // One app, on purpose: blocking everything at once rarely lasts.
+                AppSlot(app: guardModel.app, sc: sc, action: chooseApp)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 28)
+                kicker("Guard one app")
+                h1("Start with\none app.")
+                lede("Blocking everything at once rarely lasts. One is enough to begin.")
                 if let guardProblem { hint(guardProblem) }
-                hint("Apple shows the picker. Surf never learns which app you chose, and nothing leaves your phone.")
+                hint("Only this phone knows which one.")
             case .checkIns:
                 kicker("A gentle check-in")
                 h1("Once a day,\nat your hardest time.")
@@ -644,5 +638,53 @@ private struct Lantern: View {
                     .overlay(Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0x7a4a12)))
             }
         }
+    }
+}
+
+// MARK: - The Guard step's one app
+
+/// One slot, for one app: empty, it invites a tap; filled, it shows the app with the sea's
+/// shield on it and what happens when it opens.
+private struct AppSlot: View {
+    let app: ApplicationToken?
+    let sc: Scheme
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 12) {
+                ZStack(alignment: .bottomTrailing) {
+                    RoundedRectangle(cornerRadius: 20)
+                        .fill(app == nil ? Color.clear : sc.inputBg)
+                        .overlay(RoundedRectangle(cornerRadius: 20)
+                            .strokeBorder(sc.line, style: StrokeStyle(lineWidth: 1.5, dash: app == nil ? [5, 5] : [])))
+                        .overlay {
+                            if let app {
+                                Label(app).labelStyle(.iconOnly).font(.system(size: 40))
+                            } else {
+                                Image(systemName: "plus").font(.system(size: 26, weight: .semibold)).foregroundStyle(sc.inkDim)
+                            }
+                        }
+                        .frame(width: 84, height: 84)
+                    if app != nil {
+                        Image(systemName: "water.waves").font(.system(size: 13, weight: .bold)).foregroundStyle(Ocean.bgDeep)
+                            .frame(width: 30, height: 30).background(Circle().fill(Ocean.crest))
+                            .offset(x: 9, y: 9)
+                    }
+                }
+                Group {
+                    if let app {
+                        Label(app).labelStyle(.titleOnly).font(.system(size: 15, weight: .bold)).foregroundStyle(sc.ink)
+                    } else {
+                        Text("The app that pulls you most").surf(15, .bold).foregroundStyle(sc.inkDim)
+                    }
+                }
+                Text("When it opens, a wave rises first.\nYou can always carry on.")
+                    .surf(13, .semibold).foregroundStyle(sc.inkDim).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .buttonStyle(Bare())
+        .accessibilityLabel(app == nil ? "Choose the app that pulls you" : "Change the guarded app")
     }
 }
