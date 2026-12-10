@@ -1,7 +1,7 @@
 import FamilyControls
 import SwiftUI
 
-// The first run: twelve steps that dive from the sky to the seabed, then rise to the
+// The first run: eleven steps that dive from the sky to the seabed, then rise to the
 // surface. 1.0's copy, word for word, plus 2.0's Guard and check-in steps (canvas 1.5,
 // 1.6): setting up the triggers is part of arriving.
 
@@ -19,14 +19,13 @@ private let timePhrase: [TimeBucket: String] = [
     .late: "late at night", .allday: "all day long",
 ]
 
-private enum Step: CaseIterable { case welcome, science, urges, timing, guardApps, checkIns, why, vision, future, mirror, privacy, arrival }
+private enum Step: CaseIterable { case feel, urges, timing, guardApps, checkIns, why, vision, future, mirror, privacy, arrival }
 
 /// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
 /// water, sand ink on the seabed.
 private struct Scheme { let ink, inkDim, accent, line, inputBg: Color }
 private let schemes: [Scheme] = [
     Scheme(ink: Color(hex: 0x0a2a3a), inkDim: Color(hex: 0x35617a), accent: Color(hex: 0x0e6f96), line: Color(hex: 0xa9cfe0), inputBg: Color(hex: 0xeef6fa)),
-    Scheme(ink: Color(hex: 0x0a2a3a), inkDim: Color(hex: 0x35617a), accent: Color(hex: 0x0e7c99), line: Color(hex: 0x8fbdd4), inputBg: Color(hex: 0xe6f2f7)),
     Scheme(ink: Color(hex: 0xf2fbfe), inkDim: Color(hex: 0xcfeaf4), accent: Color(hex: 0x7fe6f2), line: .rgba(255, 255, 255, 0.35), inputBg: .rgba(4, 24, 36, 0.45)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb9d6e4), accent: Color(hex: 0x6fddee), line: .rgba(255, 255, 255, 0.3), inputBg: .rgba(4, 22, 32, 0.5)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb0cddc), accent: Color(hex: 0x62d7ea), line: .rgba(255, 255, 255, 0.28), inputBg: .rgba(4, 21, 31, 0.5)),
@@ -53,6 +52,7 @@ struct OnboardingView: View {
     @State private var diving = false
     @State private var surfacing = false
     @State private var noteText = ""
+    @State private var felt = false // the first wave under your thumb has passed
     @State private var picking = false
     @State private var draft = FamilyActivitySelection()
     @State private var guardProblem: String?
@@ -104,7 +104,7 @@ struct OnboardingView: View {
             sea.surge.set(0)
             sea.direction = -1
             dir = -1
-            sea.depth.to(0, 1500, Easing.inOutCubic)
+            sea.depth.to(depth(0), 1500, Easing.inOutCubic)
             withAnimation { shown = 0 }
         }
         .familyActivityPicker(headerText: "Pick the app that pulls you.",
@@ -124,6 +124,11 @@ struct OnboardingView: View {
 
     // MARK: Moving between steps
 
+    /// From the surface (the water you touch first) down to the seabed.
+    private func depth(_ i: Int) -> Double {
+        DiveScene.surfaceDepth + (1 - DiveScene.surfaceDepth) * Double(i) / Double(steps.count - 1)
+    }
+
     private func go(_ delta: Int) {
         guard !diving else { return }
         let target = index + delta
@@ -131,7 +136,7 @@ struct OnboardingView: View {
         sea.direction = Double(delta)
         dir = Double(delta)
         Haptic.impact(delta > 0 ? .medium : .light)
-        let d = Double(target) / Double(steps.count - 1)
+        let d = depth(target)
         if reduceMotion {
             sea.depth.to(d, 420, Easing.inOutCubic)
             DispatchQueue.main.async { withAnimation { index = target; shown = target } }
@@ -235,13 +240,12 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 24)
             switch step {
-            case .welcome:
-                h1("An urge is a\nwave.")
-                lede("You don’t have to fight it. You can ride it, and watch it pass.")
-            case .science:
-                kicker("Why it works")
-                h1("Most urges crest and fall in about 90 seconds.")
-                lede("Ride one out instead of fighting or feeding it, and it passes on its own. Surf just gives it somewhere to break.")
+            case .feel:
+                h1(felt ? "It passed." : "Put your thumb\non the water.")
+                lede(felt ? "You didn’t fight it. You just watched it go. Every wave goes down. Every single time."
+                          : "Something will rise. You don’t have to do anything. Just stay with it.")
+                FeelWave { withAnimation(.easeInOut(duration: 0.5)) { felt = true } }
+                    .frame(maxWidth: .infinity, minHeight: 320)
             case .urges:
                 kicker("What you ride")
                 h1("What do you\nwant to surf?")
@@ -338,20 +342,20 @@ struct OnboardingView: View {
                 lede("Rise to the surface, then 90 seconds of breathing with the sea. If an urge is here right now, ride that one.")
             }
             Spacer(minLength: 24)
-            footer(for: step)
+            if step != .feel || felt { footer(for: step) }
             // People often install mid-craving: help first, setup later.
-            if step == .welcome || step == .arrival || (step == .guardApps && guardModel.app == nil)
+            if step == .feel || step == .arrival || (step == .guardApps && guardModel.app == nil)
                 || (step == .checkIns && store.s.checkIn == nil) {
                 Button {
                     switch step {
-                    case .welcome: surface(after: 1100, ride: true)
+                    case .feel: surface(after: 1100, ride: true)
                     case .guardApps, .checkIns: go(1)
                     default: rise(ride: false)
                     }
                 } label: {
-                    Text(step == .welcome ? "An urge right now? Ride a wave first"
+                    Text(step == .feel ? "An urge right now? Ride a wave first"
                          : step == .guardApps || step == .checkIns ? "Not now" : "Not now, take me to the surface")
-                        .surf(15, .semibold).foregroundStyle(sc.inkDim)
+                        .surf(15, .semibold).foregroundStyle(step == .feel ? Color.white.opacity(0.8) : sc.inkDim)
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
                 .buttonStyle(Bare())
@@ -362,7 +366,7 @@ struct OnboardingView: View {
 
     @ViewBuilder private func footer(for step: Step) -> some View {
         let label: String = switch step {
-        case .welcome: "Show me"
+        case .feel: "Show me more"
         case .future: noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip this" : "Save it"
         case .arrival: "Ride my first wave"
         case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
@@ -376,7 +380,7 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(Bare())
             }
-            CTA(title: label, color: sc.accent) {
+            CTA(title: label, color: step == .feel ? Ocean.crest : sc.accent) { // the first step's button sits on the water
                 if step == .arrival { rise(ride: true) }
                 else if step == .guardApps && guardModel.app == nil { chooseApp() }
                 else if step == .checkIns && store.s.checkIn == nil { turnOnCheckIns() }
