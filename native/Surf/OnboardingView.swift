@@ -32,13 +32,14 @@ private let timePhrase: [TimeBucket: String] = [
     .late: "late at night", .allday: "all day long",
 ]
 
-private enum Step: CaseIterable { case feel, urges, before, timing, checkIns, guardApps, why, future, mirror, arrival }
+private enum Step: CaseIterable { case feel, name, urges, before, timing, checkIns, guardApps, why, future, mirror, arrival }
 
 /// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
 /// water, sand ink on the seabed.
 private struct Scheme { let ink, inkDim, accent, line, inputBg: Color }
 private let schemes: [Scheme] = [
     Scheme(ink: Color(hex: 0x0a2a3a), inkDim: Color(hex: 0x35617a), accent: Color(hex: 0x0e6f96), line: Color(hex: 0xa9cfe0), inputBg: Color(hex: 0xeef6fa)),
+    Scheme(ink: Color(hex: 0xf2fbfe), inkDim: Color(hex: 0xcfeaf4), accent: Color(hex: 0x7fe6f2), line: .rgba(255, 255, 255, 0.35), inputBg: .rgba(4, 24, 36, 0.45)),
     Scheme(ink: Color(hex: 0xf2fbfe), inkDim: Color(hex: 0xcfeaf4), accent: Color(hex: 0x7fe6f2), line: .rgba(255, 255, 255, 0.35), inputBg: .rgba(4, 24, 36, 0.45)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb9d6e4), accent: Color(hex: 0x6fddee), line: .rgba(255, 255, 255, 0.3), inputBg: .rgba(4, 22, 32, 0.5)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb4d2e0), accent: Color(hex: 0x68daec), line: .rgba(255, 255, 255, 0.29), inputBg: .rgba(4, 22, 32, 0.5)),
@@ -65,6 +66,7 @@ struct OnboardingView: View {
     @State private var surfacing = false
     @State private var noteText = ""
     @FocusState private var noteFocused: Bool
+    @FocusState private var nameFocused: Bool
     @State private var sealing = false // 11.6: the note rolls into its bottle…
     @State private var sunk = false    // …which sinks to the peak
     @State private var felt = false // the first wave under your thumb has passed
@@ -150,6 +152,7 @@ struct OnboardingView: View {
         guard !diving else { return }
         let target = index + delta
         guard steps.indices.contains(target) else { return }
+        nameFocused = false
         sea.direction = Double(delta)
         dir = Double(delta)
         Haptic.impact(delta > 0 ? .medium : .light)
@@ -358,6 +361,18 @@ struct OnboardingView: View {
                 .animation(.easeInOut(duration: 0.4), value: waveStage)
                 FeelWave(sea: sea, stage: $waveStage) { withAnimation(.easeInOut(duration: 0.5)) { felt = true } }
                     .frame(maxWidth: .infinity, minHeight: 320)
+            case .name:
+                // You sign your sea, right where "Make it mine" promised it. Optional; the
+                // check-in and "This is you" use it.
+                kicker("Make it yours")
+                h1("Whose sea\nis this?")
+                Signature(name: $store.s.name, sc: sc, focused: $nameFocused) { go(1) }
+                    .padding(.top, 36)
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(450)) // once the step has landed
+                        nameFocused = true
+                    }
+                hint("Optional. Only this phone knows it.").padding(.top, 14)
             case .urges:
                 kicker("What you ride")
                 h1("What do you\nwant to surf?")
@@ -449,7 +464,8 @@ struct OnboardingView: View {
                         note: store.s.futureNotes.first != nil || !noteEmpty)
                     .padding(.bottom, 24)
                 kicker("Here’s what we heard")
-                h1("This is you,\nright now.")
+                h1(store.s.name.trimmingCharacters(in: .whitespaces).isEmpty ? "This is you,\nright now."
+                                                                     : "This is you,\n\(store.s.name.trimmingCharacters(in: .whitespaces)).")
                 lede("You’re here to ride \(urgesSentence).\(whenLine) \(whyLine)")
                 lede("We’ll be here for those moments. No fixing, no judging. Just the wave, and you, riding it.").padding(.top, -2)
             case .arrival:
@@ -847,16 +863,47 @@ private struct YourSea: View {
 // MARK: - The check-in, as it arrives
 
 /// What the check-in looks like on your screen: a notification with your words.
+/// Your name, signed: a big serif hand on a line that draws itself in your sea's colour.
+private struct Signature: View {
+    @Binding var name: String
+    let sc: Scheme
+    var focused: FocusState<Bool>.Binding
+    let onDone: () -> Void
+
+    var body: some View {
+        let signed = !name.trimmingCharacters(in: .whitespaces).isEmpty
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("", text: $name, prompt: Text("Your first name").foregroundStyle(sc.inkDim.opacity(0.45)))
+                .font(.system(size: 40, weight: .medium, design: .serif).italic())
+                .foregroundStyle(sc.ink)
+                .tint(sc.accent)
+                .lineLimit(1)
+                .textContentType(.givenName)
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.continue)
+                .onSubmit(onDone)
+                .focused(focused)
+            ZStack(alignment: .leading) {
+                Capsule().fill(sc.line).frame(height: 1.5)
+                Capsule().fill(sc.accent).frame(height: 2)
+                    .shadow(color: sc.accent.opacity(0.7), radius: 6)
+                    .scaleEffect(x: signed ? 1 : 0, anchor: .leading)
+                    .animation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.6), value: signed)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct CheckInPreview: View {
     let message: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image("tab-surf").renderingMode(.template).resizable().scaledToFit().foregroundStyle(.white)
-                .padding(8)
+            Image("surf-icon").resizable() // the real app icon, as iOS shows it
                 .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 9).fill(LinearGradient(colors: [Ocean.crest, Color(hex: 0x0e6f96)],
-                                                                                  startPoint: .top, endPoint: .bottom)))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text("SURF").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)

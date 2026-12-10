@@ -58,7 +58,11 @@ enum CheckIns {
     /// The check-in's words on day n: every other day, how you feel just before it hits.
     static func line(for s: SurfState, _ n: Int) -> String {
         let felt = s.feelings.compactMap { feelingLines[$0] }
-        return !felt.isEmpty && n.isMultiple(of: 2) ? felt[(n / 2) % felt.count] : lines[n % lines.count]
+        guard !felt.isEmpty, n.isMultiple(of: 2) else { return lines[n % lines.count] }
+        let line = felt[(n / 2) % felt.count]
+        // Your name only comes with something you told Surf: never a bare "Hey Lenny!".
+        let name = s.name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? line : "\(name), \(line.prefix(1).lowercased())\(line.dropFirst())"
     }
 
     /// Asks iOS once, then turns check-ins on at `times` (minutes after midnight; by default

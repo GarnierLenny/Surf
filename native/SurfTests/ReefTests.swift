@@ -56,6 +56,15 @@ struct ReefTests {
         #expect(!CheckIns.line(for: s, 1).hasPrefix("Tired?"))
     }
 
+    @Test func yourNameOnlyComesWithWhatYouSaid() {
+        var s = SurfState()
+        s.name = " Lenny "
+        #expect(!CheckIns.line(for: s, 0).contains("Lenny")) // nothing said yet: no bare name
+        s.feelings = ["Tired"]
+        #expect(CheckIns.line(for: s, 0).hasPrefix("Lenny, tired?"))
+        #expect(!CheckIns.line(for: s, 1).contains("Lenny"))
+    }
+
     @Test func theGuardBringsATurtleAndAComebackAPufferfish() {
         let c = Reef.collect(state([wave(t0), wave(t0 + 2 * day, guardCaught: true), wave(t0 + 12 * day)]), calendar: cal)
         #expect(c.wavePiece["w\(Int(t0 + 2 * day))"] == "turtle")
