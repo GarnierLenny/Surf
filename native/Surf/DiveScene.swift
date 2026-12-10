@@ -515,14 +515,25 @@ private struct Painter {
 
     var surfaceOpacity: Double { band(d, [0.05, 0.13, 0.4, 0.54], [0, 1, 1, 0]) }
 
+    /// The first run's urge: one big swell rolls in from the right, crests under your thumb
+    /// and rolls out to the left, its front steeper than its back.
+    func heave(_ fx: Double) -> Double {
+        let dx = fx - sea.urgeX
+        return sea.urge * h * 0.2 * (0.4 + 0.6 * exp(-pow(dx / (dx < 0 ? 0.2 : 0.36), 2)))
+    }
+
+    /// The chop grows with the urge, up to three times at its crest.
+    var chop: Double { 1 + 2 * sea.urge }
+
     /// One filled swell: a wavy top edge (two summed sines) closed to the bottom.
     func swell(_ y: Double, _ amp: Double, _ freq: Double, _ phase: Double, _ speed: Double) -> Path {
         var p = Path()
         p.m(0, y)
+        let a = amp * chop
         for i in 0...42 {
             let fx = Double(i) / 42
-            p.l(fx * w, y + sin(fx * .pi * freq + t * speed + phase) * amp
-                + sin(fx * .pi * freq * 0.5 - t * speed * 0.7 + phase) * amp * 0.45)
+            p.l(fx * w, y - heave(fx) + sin(fx * .pi * freq + t * speed + phase) * a
+                + sin(fx * .pi * freq * 0.5 - t * speed * 0.7 + phase) * a * 0.45)
         }
         p.l(w, h); p.l(0, h); p.z()
         return p
@@ -544,8 +555,8 @@ private struct Painter {
     /// The front crest: the foam line's y at x, the same two sines as the front swell.
     func crestY(_ x: Double) -> Double {
         let fx = x / w
-        return DiveScene.surfaceY(d, h) + 6 + sin(fx * .pi * 2.2 + t * 0.0019 + 2.4) * 9
-            + sin(fx * .pi * 1.1 - t * 0.00133 + 2.4) * 9 * 0.45
+        return DiveScene.surfaceY(d, h) + 6 - heave(fx) + (sin(fx * .pi * 2.2 + t * 0.0019 + 2.4) * 9
+            + sin(fx * .pi * 1.1 - t * 0.00133 + 2.4) * 9 * 0.45) * chop
     }
 
     func crestPath() -> Path {

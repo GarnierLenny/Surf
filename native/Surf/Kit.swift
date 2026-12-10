@@ -177,6 +177,9 @@ final class Sea {
     var breathDir: Double = 1                  // 1 = sinking exhale, -1 = rising inhale
     let breathAmp = Driven(0)                  // filaments' master intensity
     let wordmark = Driven(0)                   // the SURF wordmark's gate, 1 only on home
+    var urge = 0.0                             // the first run's wave: 0 calm → 1 its crest
+    var urgeX = 0.5                            // where its crest is, rolling from 1 (right) to 0 (left)
+    var quake = 0.0                            // how hard the screen shakes with it (0 with the thumb off)
 }
 
 // MARK: - Haptics (1.0's expo-haptics table)

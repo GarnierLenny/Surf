@@ -241,10 +241,13 @@ struct OnboardingView: View {
             Spacer(minLength: 24)
             switch step {
             case .feel:
-                h1(felt ? "It passed." : "Put your thumb\non the water.")
-                lede(felt ? "You didn’t fight it. You just watched it go. Every wave goes down. Every single time."
-                          : "Something will rise. You don’t have to do anything. Just stay with it.")
-                FeelWave { withAnimation(.easeInOut(duration: 0.5)) { felt = true } }
+                VStack(alignment: .leading, spacing: 0) {
+                    h1(felt ? "It passed." : "Put your thumb\non the water.")
+                    lede(felt ? "You didn’t fight it. You just watched it go. Every wave goes down. Every single time."
+                              : "Something will rise. You don’t have to do anything. Just stay with it.")
+                }
+                .modifier(Recede(sea: sea, on: !felt))
+                FeelWave(sea: sea) { withAnimation(.easeInOut(duration: 0.5)) { felt = true } }
                     .frame(maxWidth: .infinity, minHeight: 320)
             case .urges:
                 kicker("What you ride")

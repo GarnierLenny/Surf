@@ -25,9 +25,10 @@ private let captions: [(until: Double, text: String)] = [
 ]
 
 struct FeelWave: View {
+    /// The sea behind the screen: its own waves rise into the urge and fall with it.
+    let sea: Sea
     let onPassed: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var holding = false
     @State private var elapsed = 0.0       // seconds ridden, frozen while the thumb is off
     @State private var since: Date?        // when the current hold began
@@ -42,18 +43,8 @@ struct FeelWave: View {
             GeometryReader { geo in
                 let center = CGPoint(x: geo.size.width / 2, y: geo.size.height * 0.5)
                 ZStack {
-                    // The wave under your thumb: it rises with the urge and falls with it.
-                    WaveShape(height: (passed ? 0.04 : 0.06 + f * 0.94) * geo.size.height * 0.62)
-                        .fill(Color.white.opacity(0.12 + f * 0.1))
-                        .overlay(WaveShape(height: (passed ? 0.04 : 0.06 + f * 0.94) * geo.size.height * 0.62, open: true)
-                            .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 3, lineCap: .round)))
-                        .padding(.horizontal, -28)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .allowsHitTesting(false)
-
                     ring(t: t, f: f)
                         .position(center)
-                        .offset(x: shake(f, tl.date, 0), y: shake(f, tl.date, 1))
 
                     Text(caption(t))
                         .surf(15, .semibold)
@@ -65,9 +56,17 @@ struct FeelWave: View {
                         .animation(.easeInOut(duration: 0.4), value: caption(t))
                 }
             }
+            .onChange(of: f, initial: true) {
+                sea.urge = f
+                sea.urgeX = 1 - t / rideSeconds
+                sea.quake = holding ? f : 0
+            }
         }
         .onAppear { haptics.prepare() }
-        .onDisappear { haptics.stop() }
+        .onDisappear {
+            haptics.stop()
+            calm()
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(passed ? "The wave passed" : "Hold your thumb on the water")
         .accessibilityAction(named: "Ride it") { finish() }
@@ -84,10 +83,9 @@ struct FeelWave: View {
         return captions.first { t < $0.until }?.text ?? ""
     }
 
-    /// A tremor that grows with the urge (none under Reduce Motion).
-    private func shake(_ f: Double, _ date: Date, _ axis: Double) -> Double {
-        guard !reduceMotion, holding else { return 0 }
-        return sin(date.timeIntervalSinceReferenceDate * (37 + axis * 11)) * 2.5 * f * f
+    private func calm() {
+        sea.urge = 0
+        sea.quake = 0
     }
 
     private func ring(t: Double, f: Double) -> some View {
@@ -133,6 +131,7 @@ struct FeelWave: View {
         since = nil
         ending?.cancel()
         haptics.pause()
+        sea.quake = 0 // the wave hangs where it is; only the shaking stops
     }
 
     private func finish() {
@@ -142,30 +141,41 @@ struct FeelWave: View {
         since = nil
         elapsed = rideSeconds
         haptics.stop()
+        calm()
         Haptic.impact(.soft)
         onPassed()
     }
 }
 
-/// A single swell across the width, `height` tall at its crest.
-private struct WaveShape: Shape {
-    var height: CGFloat
-    var open = false
-    var animatableData: CGFloat {
-        get { height }
-        set { height = newValue }
-    }
+/// The words step back as the wave rises: at its crest there is only the wave to watch.
+struct Recede: ViewModifier {
+    let sea: Sea
+    let on: Bool
 
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let base = r.maxY, mid = r.midX, top = base - height
-        p.move(to: CGPoint(x: r.minX, y: base))
-        p.addCurve(to: CGPoint(x: mid, y: top), control1: CGPoint(x: r.minX + r.width * 0.3, y: base),
-                   control2: CGPoint(x: mid - r.width * 0.16, y: top))
-        p.addCurve(to: CGPoint(x: r.maxX, y: base), control1: CGPoint(x: mid + r.width * 0.16, y: top),
-                   control2: CGPoint(x: r.maxX - r.width * 0.3, y: base))
-        if !open { p.closeSubpath() }
-        return p
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: !on)) { _ in
+            content.opacity(on ? 1 - 0.9 * sea.urge : 1)
+        }
+    }
+}
+
+/// The whole screen trembles with the urge, zoomed in a touch with it so the edges never
+/// show. Still under Reduce Motion.
+struct Quake: ViewModifier {
+    let sea: Sea
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(paused: !on || reduceMotion)) { tl in
+            let s = tl.date.timeIntervalSinceReferenceDate
+            let u = on && !reduceMotion ? sea.urge : 0
+            let q = on && !reduceMotion ? sea.quake * sea.quake : 0 // only strong near the crest
+            content
+                .scaleEffect(1 + 0.035 * u)
+                .offset(x: (sin(s * 41) + sin(s * 67) * 0.5) * 4 * q,
+                        y: (sin(s * 53) + sin(s * 29) * 0.5) * 3.4 * q)
+        }
     }
 }
 

@@ -66,6 +66,8 @@ struct RootView: View {
                     .zIndex(1)
             }
         }
+        // The first run's wave shakes everything, sea and words alike.
+        .modifier(Quake(sea: sea, on: !store.s.hasOnboarded))
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear {
             Sound.start { sea.depth.value }
