@@ -1,3 +1,4 @@
+import ManagedSettings
 import SwiftUI
 
 // The You tab (was Settings, 10 Dec): you standing on your sea, what Surf does for
@@ -50,6 +51,7 @@ private enum CardSea {
 struct YouView: View {
     @Bindable var store: Store
     let sea: Sea
+    let guardModel: GuardModel
     let onGuard: () -> Void
     let onThemes: () -> Void
     let onReplay: () -> Void
@@ -83,7 +85,8 @@ struct YouView: View {
                 .padding(.top, 12)
 
                 label("Surf comes to you")
-                GuardCard(caught: guarded.count, since: guarded.map(\.timestamp).min().map(day), action: onGuard)
+                GuardCard(app: guardModel.isOn ? guardModel.app : nil, caught: guarded.count,
+                          since: guarded.map(\.timestamp).min().map(day), action: onGuard)
 
                 label("Your dive")
                 VStack(spacing: 0) {
@@ -325,20 +328,20 @@ private struct ShieldGlyph: Shape {
     }
 }
 
-/// The Guard as a living card: it pulses once it has caught a wave, and counts what it caught,
-/// up and never down. Never how often you continued: that would be a score of slips.
-/// ponytail: the Shortcuts Guard can't say which app it guards; the Screen Time Guard (M2) adds the app row.
+/// The Guard as a living card: it pulses while it watches, shows the app it guards and counts
+/// the waves ridden from it, up and never down. Never how often you continued: that would be a score of slips.
 private struct GuardCard: View {
+    let app: ApplicationToken?
     let caught: Int
     let since: String?
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if caught > 0 { on } else { off }
+        if let app { on(app) } else { off }
     }
 
-    private var on: some View {
+    private func on(_ app: ApplicationToken) -> some View {
         Button {
             Haptic.selection()
             action()
@@ -360,17 +363,32 @@ private struct GuardCard: View {
                     }
                     .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("The Guard").surf(15, .heavy).foregroundStyle(Shallows.ink)
-                        Text("When a distracting app opens, a wave rises first.").surf(12, .semibold).foregroundStyle(Shallows.dim)
+                        Text("The Guard is on").surf(15, .heavy).foregroundStyle(Shallows.ink)
+                        Text("When this app opens, a wave rises first.").surf(12, .semibold).foregroundStyle(Shallows.dim)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Shallows.dim)
                 }
+                HStack {
+                    Label(app).labelStyle(.titleAndIcon).font(.system(size: 15, weight: .semibold)).foregroundStyle(Shallows.ink)
+                    Spacer(minLength: 8)
+                    Text("Change").surf(12, .heavy).foregroundStyle(Shallows.accent)
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(Capsule().fill(Shallows.accent.opacity(0.1)))
+                }
+                .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.6)))
                 HStack(spacing: 8) {
                     Image(systemName: "water.waves").font(.system(size: 12, weight: .bold)).foregroundStyle(Shallows.accent)
-                    (Text("\(caught) \(caught == 1 ? "wave" : "waves")").fontWeight(.heavy).foregroundStyle(Shallows.ink)
-                     + Text(" ridden from the Guard" + (since.map { " since \($0)" } ?? "")))
-                        .surf(12, .semibold).foregroundStyle(Shallows.dim)
+                    Group {
+                        if caught > 0 {
+                            Text("\(caught) \(caught == 1 ? "wave" : "waves")").fontWeight(.heavy).foregroundStyle(Shallows.ink)
+                                + Text(" ridden from the Guard" + (since.map { " since \($0)" } ?? ""))
+                        } else {
+                            Text("Every wave you ride from it counts here.")
+                        }
+                    }
+                    .surf(12, .semibold).foregroundStyle(Shallows.dim)
                 }
             }
             .padding(20)
@@ -390,7 +408,7 @@ private struct GuardCard: View {
                     .background(Circle().fill(Shallows.line))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Let Surf come to you").surf(15, .heavy).foregroundStyle(Shallows.ink)
-                    Text("When a distracting app opens, a wave rises first. You can always continue.")
+                    Text("Pick the app that pulls you. When it opens, a wave rises first. You can always continue.")
                         .surf(12, .semibold).foregroundStyle(Shallows.dim).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -399,7 +417,7 @@ private struct GuardCard: View {
                 Haptic.selection()
                 action()
             } label: {
-                Text("Set up the Guard").surf(15, .heavy).foregroundStyle(.white)
+                Text("Guard an app").surf(15, .heavy).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 48)
                     .background(RoundedRectangle(cornerRadius: 16).fill(Shallows.ink))
             }

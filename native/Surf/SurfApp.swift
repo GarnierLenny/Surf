@@ -36,6 +36,7 @@ struct RootView: View {
     // A deep link asked for a wave; consumed once the app is ready.
     @State private var pendingRide = false
     @State private var showDeep = false
+    @State private var guardModel = GuardModel()
 
     /// Your placed pieces, for every copy of the sea.
     private var reef: [String] { Reef.placed(store.s, Reef.collect(store.s)) }
@@ -65,6 +66,8 @@ struct RootView: View {
             Sound.endRide()
             settle(onHome)
             wordmark(showsWordmark)
+            GuardShared.note = store.s.futureNotes.first?.text
+            takeShieldRide()
         }
         .onChange(of: onHome) { _, v in settle(v) }
         .onChange(of: showsWordmark) { _, v in wordmark(v) }
@@ -72,7 +75,12 @@ struct RootView: View {
         // A ride fades the ambience to bubbles; every other scene rests at full.
         .onChange(of: mode) { _, m in m == .ride ? Sound.beginRide() : Sound.endRide() }
         .onChange(of: store.s.soundEnabled) { _, v in Sound.setEnabled(v) }
-        .onChange(of: scenePhase) { _, p in Sound.setActive(p == .active) }
+        .onChange(of: scenePhase) { _, p in
+            Sound.setActive(p == .active)
+            if p == .active { takeShieldRide() }
+        }
+        // The shield shows your newest note to yourself.
+        .onChange(of: store.s.futureNotes.first?.text) { _, t in GuardShared.note = t }
         // The interception hook: `surf://?action=ride` or `surf://ride`, fired by a
         // Shortcuts automation when a distracting app opens.
         .onOpenURL { url in
@@ -115,6 +123,8 @@ struct RootView: View {
             switch mode {
             case .ride:
                 RideView(store: store, sea: sea, intercepted: rideIntercepted) {
+                    // You rode the wave the Guard caught: the app is yours for 15 minutes.
+                    if rideIntercepted { GuardShared.lift() }
                     rideIntercepted = false
                     go(.surface)
                 }
@@ -123,10 +133,7 @@ struct RootView: View {
             case .themes:
                 ThemesView(store: store, sea: sea) { go(.surface) }
             case .guardian:
-                GuardView(sea: sea, onClose: { go(.surface) }) {
-                    rideIntercepted = true
-                    go(.ride)
-                }
+                GuardView(sea: sea, model: guardModel, onClose: { go(.surface) })
             case .surface:
                 tabs
             }
@@ -159,7 +166,7 @@ struct RootView: View {
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
                 .tag(Tab.reef)
 
-            YouView(store: store, sea: sea,
+            YouView(store: store, sea: sea, guardModel: guardModel,
                     onGuard: { go(.guardian) },
                     onThemes: { go(.themes) },
                     onReplay: {
@@ -184,6 +191,13 @@ struct RootView: View {
             DiveScene(sea: sea, reef: reef, motion: reduceMotion ? 0.15 : 1)
         }
         .ignoresSafeArea()
+    }
+
+    /// "Ride the wave" on the shield opened Surf: start the dive (a stale tap is ignored).
+    private func takeShieldRide() {
+        guard let asked = GuardShared.rideAsked else { return }
+        GuardShared.rideAsked = nil
+        if Date().timeIntervalSince(asked) < 600 { pendingRide = true }
     }
 
     private func go(_ m: Mode) {

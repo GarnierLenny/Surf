@@ -19,6 +19,16 @@ targets:
     platform: iOS
     sources:
       - path: Surf
+      - path: Shared
+    entitlements:
+      path: Surf/Surf.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.garnierlenny.surf]
+    dependencies:
+      - target: ShieldLook
+      - target: ShieldButtons
+      - target: GuardMonitor
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf
@@ -30,6 +40,89 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # The Guard (Screen Time): how the shield looks, what its buttons do, and the
+  # monitor that puts it back after 15 minutes. They share Shared/ and the App Group.
+  ShieldLook:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShieldLook
+      - path: Shared
+    info:
+      path: ShieldLook/Info.plist
+      properties:
+        CFBundleDisplayName: Surf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldLook
+    entitlements:
+      path: ShieldLook/ShieldLook.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.garnierlenny.surf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.ShieldLook
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated # Apple's extension classes aren't main-actor
+  ShieldButtons:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShieldButtons
+      - path: Shared
+    info:
+      path: ShieldButtons/Info.plist
+      properties:
+        CFBundleDisplayName: Surf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldButtons
+    entitlements:
+      path: ShieldButtons/ShieldButtons.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.garnierlenny.surf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.ShieldButtons
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated # Apple's extension classes aren't main-actor
+  GuardMonitor:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GuardMonitor
+      - path: Shared
+    info:
+      path: GuardMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: Surf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).GuardMonitor
+    entitlements:
+      path: GuardMonitor/GuardMonitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.com.garnierlenny.surf]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.GuardMonitor
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated # Apple's extension classes aren't main-actor
   SurfTests:
     type: bundle.unit-test
     platform: iOS

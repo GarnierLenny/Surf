@@ -10,14 +10,19 @@
 		192818F8123EF4749E7230E5 /* MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3593D2693184C7AA0078DF6C /* MigrationTests.swift */; };
 		1BA00B7B3D7CE077387286B9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EA2D517BC950FB1932113FF2 /* PrivacyInfo.xcprivacy */; };
 		1BECEFCC19CF2CBEBA65D231 /* ThemesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1192DA2C041065CD2108F258 /* ThemesView.swift */; };
+		2A3571552295136339492371 /* ShieldLook.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 77EF66787D553478F73FD36E /* ShieldLook.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2B488268B5EFDEF749808D10 /* Sound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774A1E81EDD8FD4FAA92EB67 /* Sound.swift */; };
 		35DDA655D054C41007A6B737 /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D7EACB2B3DB78E7B6E56DC /* RideView.swift */; };
 		3603B112FF1D5EA6E983ED4A /* bubble-3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9FFA496F902F653E0842EF5E /* bubble-3.m4a */; };
 		403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93763E4F15243E682B8D7DA /* ReefViews.swift */; };
 		4C690CE508CFE48763BEF369 /* ocean-deep.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */; };
+		50F464A6BD8450F746AE7209 /* GuardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F9E796871D3CDE46F288393 /* GuardMonitor.swift */; };
 		566D29C10730ED192361352F /* SeaRigs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 541561C6E64184A141C2AF17 /* SeaRigs.swift */; };
+		5701BDF474E549F34094B387 /* GuardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64C36477FC84766BF61691AF /* GuardView.swift */; };
 		5774D664A38FD78AD9B37883 /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14334C2B0F535A818C2060A /* JournalView.swift */; };
 		60BDA2CED8895275BB1E2F36 /* Kit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D97BF382772D37C89A7C274 /* Kit.swift */; };
+		61E44DDF80FC2CDA9A94505A /* GuardMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5D8894CBF05816E0B3784192 /* GuardMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		656A1B42D51E02B9F14A93CE /* GuardShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4478E10A42A5F9938AA457FC /* GuardShared.swift */; };
 		69BBCAC96DFF94F3E6DE400D /* ocean-surface.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B88F2E717B95A21FFF29AB29 /* ocean-surface.m4a */; };
 		6A3345C7B01EC8283B0F1A0F /* Reef.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEAED92CD8C320CBACA418C1 /* Reef.swift */; };
 		6B26B4F7CA4492BC5E9E93BB /* bubble-2.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 086C26ED47A69AA665C72B59 /* bubble-2.m4a */; };
@@ -28,13 +33,19 @@
 		91CBD100C6FC3F30340ABA62 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157F700791BEE674A9C0EAAD /* OnboardingView.swift */; };
 		95613BBF1F409E913739310A /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11129B664346E1E25D73A7C6 /* Store.swift */; };
 		9916ABC44E2CD21D1B8E54AC /* bubble-5.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9BEC8DF580B483386694D24C /* bubble-5.m4a */; };
+		9B2CB76978EAF008BA1C3444 /* ShieldButtons.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BA286D2C692C8E6F754AF147 /* ShieldButtons.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9E45F8BAE39D902A58B890F4 /* JournalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C734BAF38BC15E6FD066367 /* JournalTests.swift */; };
 		A7F19ACA14551D65774B04B6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DDD1478F7A45E49E6DFED4BC /* Assets.xcassets */; };
+		B3F85BD8C2AD2C71AF0A301E /* ShieldButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F8A0B6A113A54E862BBB25 /* ShieldButtons.swift */; };
+		BC4B3A58DC2BBC54AA218645 /* GuardShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4478E10A42A5F9938AA457FC /* GuardShared.swift */; };
 		BE4BCA268D3C2B1B7C29B1CA /* SurfApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3ADA8C09D2EA8D958A27A83 /* SurfApp.swift */; };
 		BF761C2D61D6DE02EDBA8455 /* DiveScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7607C3EEB0AE30CDEE859D /* DiveScene.swift */; };
+		C1D0066314802403E2B959DD /* GuardShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4478E10A42A5F9938AA457FC /* GuardShared.swift */; };
 		C8F513D730A8B33965026C57 /* ReefTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C336348F7A61F8506E2BAC6 /* ReefTests.swift */; };
+		CA77416A38B996B4AFB6B4DE /* ShieldLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09C6B9A9CD577BAB13ECAED8 /* ShieldLook.swift */; };
 		CBEF1ED94F17CAEEE7EF37D1 /* bubble-6.m4a in Resources */ = {isa = PBXBuildFile; fileRef = D0917A3733D8AA1B58DF409D /* bubble-6.m4a */; };
 		EB9FFFA51A592399F944C290 /* Wordmark.metal in Sources */ = {isa = PBXBuildFile; fileRef = 4598FCF1681BD14278ED96FB /* Wordmark.metal */; };
+		F2993AFCC5E0D3D57FE4B250 /* GuardShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4478E10A42A5F9938AA457FC /* GuardShared.swift */; };
 		FA88D1F6D3F6DE7E0836A34F /* bubble-1.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E1471DB62BDAB842967B7B83 /* bubble-1.m4a */; };
 /* End PBXBuildFile section */
 
@@ -46,24 +57,71 @@
 			remoteGlobalIDString = D51C8A466F5FCE83DE867A05;
 			remoteInfo = Surf;
 		};
+		5663CE349A159A9C6294D561 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 21E7BFE633E42195E3E30EEE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61580F40B10E02DC965B4B24;
+			remoteInfo = GuardMonitor;
+		};
+		653B720B348EA4ED37E7AE3E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 21E7BFE633E42195E3E30EEE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3B3D96C91109A22F757504A1;
+			remoteInfo = ShieldLook;
+		};
+		B3E7C8431ED9014C3C9859FD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 21E7BFE633E42195E3E30EEE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4CE008663F171116D9948EA3;
+			remoteInfo = ShieldButtons;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AF8C25D017098C516CD395C3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2A3571552295136339492371 /* ShieldLook.appex in Embed Foundation Extensions */,
+				9B2CB76978EAF008BA1C3444 /* ShieldButtons.appex in Embed Foundation Extensions */,
+				61E44DDF80FC2CDA9A94505A /* GuardMonitor.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		04B79E016C10022AC9889949 /* bubble-4.m4a */ = {isa = PBXFileReference; path = "bubble-4.m4a"; sourceTree = "<group>"; };
 		086C26ED47A69AA665C72B59 /* bubble-2.m4a */ = {isa = PBXFileReference; path = "bubble-2.m4a"; sourceTree = "<group>"; };
+		09C6B9A9CD577BAB13ECAED8 /* ShieldLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldLook.swift; sourceTree = "<group>"; };
 		0C336348F7A61F8506E2BAC6 /* ReefTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReefTests.swift; sourceTree = "<group>"; };
 		11129B664346E1E25D73A7C6 /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
 		1192DA2C041065CD2108F258 /* ThemesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemesView.swift; sourceTree = "<group>"; };
 		157F700791BEE674A9C0EAAD /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		270DAAE169B7E9389B117968 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3593D2693184C7AA0078DF6C /* MigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationTests.swift; sourceTree = "<group>"; };
 		36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */ = {isa = PBXFileReference; path = "ocean-deep.m4a"; sourceTree = "<group>"; };
+		431B4C3AE4DE7260CCF8902B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		4478E10A42A5F9938AA457FC /* GuardShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardShared.swift; sourceTree = "<group>"; };
 		4598FCF1681BD14278ED96FB /* Wordmark.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Wordmark.metal; sourceTree = "<group>"; };
 		52F815AF061C3909D4E54AC8 /* Surf.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Surf.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		541561C6E64184A141C2AF17 /* SeaRigs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeaRigs.swift; sourceTree = "<group>"; };
+		57B414D348449D36DC5A5386 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5D8894CBF05816E0B3784192 /* GuardMonitor.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = GuardMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		64C36477FC84766BF61691AF /* GuardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardView.swift; sourceTree = "<group>"; };
 		6C734BAF38BC15E6FD066367 /* JournalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalTests.swift; sourceTree = "<group>"; };
 		774A1E81EDD8FD4FAA92EB67 /* Sound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sound.swift; sourceTree = "<group>"; };
+		77EF66787D553478F73FD36E /* ShieldLook.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldLook.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7C3E9A478E3C629093B915B1 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
 		7D97BF382772D37C89A7C274 /* Kit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kit.swift; sourceTree = "<group>"; };
+		8D0B32FAE477AEE9B1F6CAE0 /* Surf.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Surf.entitlements; sourceTree = "<group>"; };
+		8F9E796871D3CDE46F288393 /* GuardMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardMonitor.swift; sourceTree = "<group>"; };
 		99D7EACB2B3DB78E7B6E56DC /* RideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideView.swift; sourceTree = "<group>"; };
 		9BEC8DF580B483386694D24C /* bubble-5.m4a */ = {isa = PBXFileReference; path = "bubble-5.m4a"; sourceTree = "<group>"; };
 		9FFA496F902F653E0842EF5E /* bubble-3.m4a */ = {isa = PBXFileReference; path = "bubble-3.m4a"; sourceTree = "<group>"; };
@@ -71,7 +129,10 @@
 		AA5B8CE2916C0D3E587DA20D /* SurfTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SurfTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B88F2E717B95A21FFF29AB29 /* ocean-surface.m4a */ = {isa = PBXFileReference; path = "ocean-surface.m4a"; sourceTree = "<group>"; };
 		B98664DE7079DAB50E12F65D /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		BA286D2C692C8E6F754AF147 /* ShieldButtons.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldButtons.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC7607C3EEB0AE30CDEE859D /* DiveScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiveScene.swift; sourceTree = "<group>"; };
+		BDB31F0FD275CAC1A3EB4BA3 /* GuardMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GuardMonitor.entitlements; sourceTree = "<group>"; };
+		C852B6909ECBA414E6B5B019 /* ShieldButtons.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShieldButtons.entitlements; sourceTree = "<group>"; };
 		C93763E4F15243E682B8D7DA /* ReefViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReefViews.swift; sourceTree = "<group>"; };
 		CAECEF0EF00B6E8809D34E71 /* home-music.m4a */ = {isa = PBXFileReference; path = "home-music.m4a"; sourceTree = "<group>"; };
 		CEAED92CD8C320CBACA418C1 /* Reef.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reef.swift; sourceTree = "<group>"; };
@@ -80,6 +141,8 @@
 		E14334C2B0F535A818C2060A /* JournalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalView.swift; sourceTree = "<group>"; };
 		E1471DB62BDAB842967B7B83 /* bubble-1.m4a */ = {isa = PBXFileReference; path = "bubble-1.m4a"; sourceTree = "<group>"; };
 		EA2D517BC950FB1932113FF2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F0868907E08A8A238A8381CB /* ShieldLook.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShieldLook.entitlements; sourceTree = "<group>"; };
+		F7F8A0B6A113A54E862BBB25 /* ShieldButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldButtons.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -91,6 +154,44 @@
 				0C336348F7A61F8506E2BAC6 /* ReefTests.swift */,
 			);
 			path = SurfTests;
+			sourceTree = "<group>";
+		};
+		641927A0B0D3AE9A0C641AB1 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				4478E10A42A5F9938AA457FC /* GuardShared.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		6BEE853533E22C32BB09D2CF /* ShieldButtons */ = {
+			isa = PBXGroup;
+			children = (
+				270DAAE169B7E9389B117968 /* Info.plist */,
+				C852B6909ECBA414E6B5B019 /* ShieldButtons.entitlements */,
+				F7F8A0B6A113A54E862BBB25 /* ShieldButtons.swift */,
+			);
+			path = ShieldButtons;
+			sourceTree = "<group>";
+		};
+		735B13059D84397EF608300D /* ShieldLook */ = {
+			isa = PBXGroup;
+			children = (
+				57B414D348449D36DC5A5386 /* Info.plist */,
+				F0868907E08A8A238A8381CB /* ShieldLook.entitlements */,
+				09C6B9A9CD577BAB13ECAED8 /* ShieldLook.swift */,
+			);
+			path = ShieldLook;
+			sourceTree = "<group>";
+		};
+		9648CADE90F3D844A5CC8A69 /* GuardMonitor */ = {
+			isa = PBXGroup;
+			children = (
+				BDB31F0FD275CAC1A3EB4BA3 /* GuardMonitor.entitlements */,
+				8F9E796871D3CDE46F288393 /* GuardMonitor.swift */,
+				431B4C3AE4DE7260CCF8902B /* Info.plist */,
+			);
+			path = GuardMonitor;
 			sourceTree = "<group>";
 		};
 		AF2EFE567E1A66E204AF8762 /* Audio */ = {
@@ -115,6 +216,7 @@
 				B98664DE7079DAB50E12F65D /* AboutView.swift */,
 				DDD1478F7A45E49E6DFED4BC /* Assets.xcassets */,
 				BC7607C3EEB0AE30CDEE859D /* DiveScene.swift */,
+				64C36477FC84766BF61691AF /* GuardView.swift */,
 				E14334C2B0F535A818C2060A /* JournalView.swift */,
 				7D97BF382772D37C89A7C274 /* Kit.swift */,
 				157F700791BEE674A9C0EAAD /* OnboardingView.swift */,
@@ -125,6 +227,7 @@
 				541561C6E64184A141C2AF17 /* SeaRigs.swift */,
 				774A1E81EDD8FD4FAA92EB67 /* Sound.swift */,
 				11129B664346E1E25D73A7C6 /* Store.swift */,
+				8D0B32FAE477AEE9B1F6CAE0 /* Surf.entitlements */,
 				A3ADA8C09D2EA8D958A27A83 /* SurfApp.swift */,
 				1192DA2C041065CD2108F258 /* ThemesView.swift */,
 				4598FCF1681BD14278ED96FB /* Wordmark.metal */,
@@ -137,6 +240,10 @@
 		CC65E93610EC345C5486EA33 = {
 			isa = PBXGroup;
 			children = (
+				9648CADE90F3D844A5CC8A69 /* GuardMonitor */,
+				641927A0B0D3AE9A0C641AB1 /* Shared */,
+				6BEE853533E22C32BB09D2CF /* ShieldButtons */,
+				735B13059D84397EF608300D /* ShieldLook */,
 				B4E32A1837B4B43473647BFF /* Surf */,
 				12E82A918F5D9C244AFC43F0 /* SurfTests */,
 				E9CB6D34DA1A055D5E86F4D9 /* Products */,
@@ -146,6 +253,9 @@
 		E9CB6D34DA1A055D5E86F4D9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				5D8894CBF05816E0B3784192 /* GuardMonitor.appex */,
+				BA286D2C692C8E6F754AF147 /* ShieldButtons.appex */,
+				77EF66787D553478F73FD36E /* ShieldLook.appex */,
 				52F815AF061C3909D4E54AC8 /* Surf.app */,
 				AA5B8CE2916C0D3E587DA20D /* SurfTests.xctest */,
 			);
@@ -155,6 +265,57 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		3B3D96C91109A22F757504A1 /* ShieldLook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 41BA18443F7BF359689C929C /* Build configuration list for PBXNativeTarget "ShieldLook" */;
+			buildPhases = (
+				8F9BE82C579C6FCBAF5319F7 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShieldLook;
+			packageProductDependencies = (
+			);
+			productName = ShieldLook;
+			productReference = 77EF66787D553478F73FD36E /* ShieldLook.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		4CE008663F171116D9948EA3 /* ShieldButtons */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7595C565823E5EB26D56A73E /* Build configuration list for PBXNativeTarget "ShieldButtons" */;
+			buildPhases = (
+				D50B192D1639D6EAFDDEBE27 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShieldButtons;
+			packageProductDependencies = (
+			);
+			productName = ShieldButtons;
+			productReference = BA286D2C692C8E6F754AF147 /* ShieldButtons.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		61580F40B10E02DC965B4B24 /* GuardMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 625533329F6E54F0224FFC9F /* Build configuration list for PBXNativeTarget "GuardMonitor" */;
+			buildPhases = (
+				AFF15726EA3853AB0864C27A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GuardMonitor;
+			packageProductDependencies = (
+			);
+			productName = GuardMonitor;
+			productReference = 5D8894CBF05816E0B3784192 /* GuardMonitor.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		8F59C62D8F83D27FFC29FEE1 /* SurfTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 69446A87B90E8C732CCD3640 /* Build configuration list for PBXNativeTarget "SurfTests" */;
@@ -179,10 +340,14 @@
 			buildPhases = (
 				FB7E90A85D514BDDFE694AA5 /* Sources */,
 				075A508059748F428AEA784A /* Resources */,
+				AF8C25D017098C516CD395C3 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				1002C07F1D6DFF4337AEE1B3 /* PBXTargetDependency */,
+				9958964091E2DC91E6F2644B /* PBXTargetDependency */,
+				454F9EF02A38C111C8A54785 /* PBXTargetDependency */,
 			);
 			name = Surf;
 			packageProductDependencies = (
@@ -200,6 +365,18 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					3B3D96C91109A22F757504A1 = {
+						DevelopmentTeam = L5A7ARM753;
+						ProvisioningStyle = Automatic;
+					};
+					4CE008663F171116D9948EA3 = {
+						DevelopmentTeam = L5A7ARM753;
+						ProvisioningStyle = Automatic;
+					};
+					61580F40B10E02DC965B4B24 = {
+						DevelopmentTeam = L5A7ARM753;
+						ProvisioningStyle = Automatic;
+					};
 					8F59C62D8F83D27FFC29FEE1 = {
 						DevelopmentTeam = L5A7ARM753;
 						ProvisioningStyle = Automatic;
@@ -225,6 +402,9 @@
 			projectRoot = "";
 			targets = (
 				D51C8A466F5FCE83DE867A05 /* Surf */,
+				3B3D96C91109A22F757504A1 /* ShieldLook */,
+				4CE008663F171116D9948EA3 /* ShieldButtons */,
+				61580F40B10E02DC965B4B24 /* GuardMonitor */,
 				8F59C62D8F83D27FFC29FEE1 /* SurfTests */,
 			);
 		};
@@ -262,12 +442,41 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8F9BE82C579C6FCBAF5319F7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				656A1B42D51E02B9F14A93CE /* GuardShared.swift in Sources */,
+				CA77416A38B996B4AFB6B4DE /* ShieldLook.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFF15726EA3853AB0864C27A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50F464A6BD8450F746AE7209 /* GuardMonitor.swift in Sources */,
+				BC4B3A58DC2BBC54AA218645 /* GuardShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D50B192D1639D6EAFDDEBE27 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1D0066314802403E2B959DD /* GuardShared.swift in Sources */,
+				B3F85BD8C2AD2C71AF0A301E /* ShieldButtons.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FB7E90A85D514BDDFE694AA5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				7D84961B6BB3F14B300B6AA6 /* AboutView.swift in Sources */,
 				BF761C2D61D6DE02EDBA8455 /* DiveScene.swift in Sources */,
+				F2993AFCC5E0D3D57FE4B250 /* GuardShared.swift in Sources */,
+				5701BDF474E549F34094B387 /* GuardView.swift in Sources */,
 				5774D664A38FD78AD9B37883 /* JournalView.swift in Sources */,
 				60BDA2CED8895275BB1E2F36 /* Kit.swift in Sources */,
 				91CBD100C6FC3F30340ABA62 /* OnboardingView.swift in Sources */,
@@ -287,10 +496,25 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		1002C07F1D6DFF4337AEE1B3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3B3D96C91109A22F757504A1 /* ShieldLook */;
+			targetProxy = 653B720B348EA4ED37E7AE3E /* PBXContainerItemProxy */;
+		};
+		454F9EF02A38C111C8A54785 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61580F40B10E02DC965B4B24 /* GuardMonitor */;
+			targetProxy = 5663CE349A159A9C6294D561 /* PBXContainerItemProxy */;
+		};
 		5F2A758F71AAE2DA307CD676 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = D51C8A466F5FCE83DE867A05 /* Surf */;
 			targetProxy = 1FFC8D91127BD299E3B27F72 /* PBXContainerItemProxy */;
+		};
+		9958964091E2DC91E6F2644B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4CE008663F171116D9948EA3 /* ShieldButtons */;
+			targetProxy = B3E7C8431ED9014C3C9859FD /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -372,10 +596,30 @@
 			};
 			name = Release;
 		};
+		A46B1614CAE57EF6D6471EBA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShieldLook/ShieldLook.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = ShieldLook/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf.ShieldLook;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		AE317ACA536AFFC00845D7B7 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Surf/Surf.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -389,6 +633,25 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf;
 				PRODUCT_NAME = Surf;
 				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		AEE7271BFA1670A3BC2A5BD3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShieldButtons/ShieldButtons.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = ShieldButtons/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf.ShieldButtons;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -410,10 +673,30 @@
 			};
 			name = Debug;
 		};
+		C6DC85DF2A29DE8CF29FE1E9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShieldLook/ShieldLook.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = ShieldLook/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf.ShieldLook;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		CBB4C770D7383C9C6AAA36ED /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Surf/Surf.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -427,6 +710,63 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf;
 				PRODUCT_NAME = Surf;
 				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CC0736108A302871CFC36ABA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = GuardMonitor/GuardMonitor.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = GuardMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf.GuardMonitor;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CD7AAD28B64782AC94C5B719 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = GuardMonitor/GuardMonitor.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = GuardMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf.GuardMonitor;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		EA46229BD61DF86C19E09976 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShieldButtons/ShieldButtons.entitlements;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = ShieldButtons/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.garnierlenny.surf.ShieldButtons;
+				SDKROOT = iphoneos;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -510,11 +850,38 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		41BA18443F7BF359689C929C /* Build configuration list for PBXNativeTarget "ShieldLook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A46B1614CAE57EF6D6471EBA /* Debug */,
+				C6DC85DF2A29DE8CF29FE1E9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		625533329F6E54F0224FFC9F /* Build configuration list for PBXNativeTarget "GuardMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC0736108A302871CFC36ABA /* Debug */,
+				CD7AAD28B64782AC94C5B719 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		69446A87B90E8C732CCD3640 /* Build configuration list for PBXNativeTarget "SurfTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				BE8192654AD5B133255B00D1 /* Debug */,
 				2141EEFAB886C2EADCD8DFCC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7595C565823E5EB26D56A73E /* Build configuration list for PBXNativeTarget "ShieldButtons" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EA46229BD61DF86C19E09976 /* Debug */,
+				AEE7271BFA1670A3BC2A5BD3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
