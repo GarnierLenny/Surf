@@ -178,11 +178,11 @@ struct OnboardingView: View {
         }
     }
 
-    /// Rise from the seabed back to the surface, then into your first wave (or home).
-    private func rise(ride: Bool) {
+    /// Rise from the seabed back to the surface, and home.
+    private func rise() {
         Haptic.success()
         if !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { store.addFutureNote(noteText, origin: "calm") }
-        surface(after: 2600, ride: ride)
+        surface(after: 2600, ride: false)
     }
 
     private func skip() { surface(after: 1100, ride: false) }
@@ -469,24 +469,25 @@ struct OnboardingView: View {
                 lede("You’re here to ride \(urgesSentence).\(whenLine) \(whyLine)")
                 lede("We’ll be here for those moments. No fixing, no judging. Just the wave, and you, riding it.").padding(.top, -2)
             case .arrival:
+                // No pretend wave here: you rode one under your thumb, and the next one should
+                // be a real urge (the check-in and the Guard bring you back for it).
                 kicker("You’ve seen the deep")
-                h1("Now ride your\nfirst wave.")
-                lede("Rise to the surface, then 90 seconds of breathing with the sea. If an urge is here right now, ride that one.")
+                h1("Your sea\nis ready.")
+                lede("When the next urge rises, open Surf and ride it: 90 seconds, breathing with the sea.")
             }
             Spacer(minLength: 24)
             if step != .feel || felt { footer(for: step) }
             // People often install mid-craving: help first, setup later.
-            if step == .feel || step == .arrival || (step == .guardApps && guardModel.app == nil)
+            if step == .feel || (step == .guardApps && guardModel.app == nil)
                 || (step == .checkIns && store.s.checkIns.isEmpty) {
                 Button {
                     switch step {
                     case .feel: surface(after: 1100, ride: true)
-                    case .guardApps, .checkIns: go(1)
-                    default: rise(ride: false)
+                    default: go(1) // the Guard and the check-in: "Not now"
                     }
                 } label: {
                     Text(step == .feel ? "An urge right now? Ride a wave first"
-                         : step == .guardApps || step == .checkIns ? "Not now" : "Not now, take me to the surface")
+                         : "Not now")
                         .surf(15, .semibold).foregroundStyle(step == .feel ? Color.white.opacity(0.8) : sc.inkDim)
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
@@ -501,7 +502,7 @@ struct OnboardingView: View {
         case .feel: "Make it mine"
         case .future: noteEmpty ? "Skip this" : "Seal it"
         case .mirror: "That’s me"
-        case .arrival: "Ride my first wave"
+        case .arrival: "Rise to the surface"
         case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
         case .checkIns: store.s.checkIns.isEmpty && !tickedSlots.isEmpty ? "Turn on check-ins" : "Continue"
         default: "Continue"
@@ -514,7 +515,7 @@ struct OnboardingView: View {
                 .buttonStyle(Bare())
             }
             CTA(title: label, color: step == .feel ? Ocean.crest : sc.accent) { // the first step's button sits on the water
-                if step == .arrival { rise(ride: true) }
+                if step == .arrival { rise() }
                 else if step == .guardApps && guardModel.app == nil { chooseApp() }
                 else if step == .checkIns && store.s.checkIns.isEmpty && !tickedSlots.isEmpty { turnOnCheckIns() }
                 else if step == .future && !noteEmpty { seal() }
