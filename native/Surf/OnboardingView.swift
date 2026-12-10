@@ -660,7 +660,9 @@ private struct AppSlot: View {
                             .strokeBorder(sc.line, style: StrokeStyle(lineWidth: 1.5, dash: app == nil ? [5, 5] : [])))
                         .overlay {
                             if let app {
-                                Label(app).labelStyle(.iconOnly).font(.system(size: 40))
+                                // Apple draws the app (Surf never sees it) and its view takes all the room
+                                // it's given, so it gets a fixed size.
+                                Label(app).labelStyle(.iconOnly).font(.system(size: 40)).frame(width: 56, height: 56)
                             } else {
                                 Image(systemName: "plus").font(.system(size: 26, weight: .semibold)).foregroundStyle(sc.inkDim)
                             }
@@ -675,6 +677,7 @@ private struct AppSlot: View {
                 Group {
                     if let app {
                         Label(app).labelStyle(.titleOnly).font(.system(size: 15, weight: .bold)).foregroundStyle(sc.ink)
+                            .lineLimit(1).frame(height: 20)
                     } else {
                         Text("The app that pulls you most").surf(15, .bold).foregroundStyle(sc.inkDim)
                     }
