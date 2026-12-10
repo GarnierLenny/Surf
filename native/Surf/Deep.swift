@@ -139,6 +139,10 @@ struct DeepView: View {
     let onBack: () -> Void
     /// Deep's night seas, live behind the paywall: its own copy of the sea, just under the surface.
     @State private var preview: Sea
+    /// The sea you were looking at, kept underneath while the new one fades in over it.
+    @State private var fadingFrom: Sea
+    @State private var fading = false
+    @State private var reveal = 1.0
     @State private var seaID: String
 
     init(store: Store, reason: DeepReason = .general, onBack: @escaping () -> Void) {
@@ -147,10 +151,14 @@ struct DeepView: View {
         self.onBack = onBack
         var id = SeaTheme.bioluminescent.id
         if case .seas(let s) = reason, SeaTheme.with(s).deep { id = s }
-        let sea = Sea()
-        sea.depth.set(0.13)
-        sea.theme = SeaTheme.with(id)
-        _preview = State(initialValue: sea)
+        func copy() -> Sea {
+            let sea = Sea()
+            sea.depth.set(0.13)
+            sea.theme = SeaTheme.with(id)
+            return sea
+        }
+        _preview = State(initialValue: copy())
+        _fadingFrom = State(initialValue: copy())
         _seaID = State(initialValue: id)
     }
 
@@ -175,7 +183,8 @@ struct DeepView: View {
     var body: some View {
         let owned = store.s.isSupporter
         ZStack(alignment: .topTrailing) {
-            DiveScene(sea: preview, reef: [], motion: reduceMotion ? 0.15 : 1)
+            if fading { DiveScene(sea: fadingFrom, reef: [], motion: reduceMotion ? 0.15 : 1) }
+            DiveScene(sea: preview, reef: [], motion: reduceMotion ? 0.15 : 1).opacity(reveal)
             // The sky stays clear; the words below sit on the dark of the deep.
             LinearGradient(stops: [.init(color: Glow.bottom.opacity(0), location: 0.3), .init(color: Glow.bottom.opacity(0.88), location: 0.62),
                                    .init(color: Glow.bottom, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -222,11 +231,7 @@ struct DeepView: View {
             HStack(spacing: 8) {
                 ForEach(SeaTheme.night, id: \.id) { t in
                     let on = t.id == seaID
-                    Button {
-                        Haptic.selection()
-                        seaID = t.id
-                        preview.theme = t
-                    } label: {
+                    Button { show(t) } label: {
                         HStack(spacing: 7) {
                             Circle().fill(Color(hex: t.accent)).frame(width: 9, height: 9)
                                 .shadow(color: Color(hex: t.accent).opacity(0.8), radius: 4)
@@ -246,6 +251,25 @@ struct DeepView: View {
         }
         .scrollClipDisabled()
         .onAppear { proxy.scrollTo(seaID, anchor: .center) }
+        }
+    }
+
+    /// Changes the sea behind the paywall: the new one fades in over the old (both seas run
+    /// on one clock, so their swells line up), and the accent blends with it.
+    private func show(_ t: SeaTheme) {
+        guard t.id != seaID else { return }
+        Haptic.selection()
+        fadingFrom.theme = preview.theme
+        preview.theme = t
+        fading = true
+        reveal = 0
+        DispatchQueue.main.async { // after the frame that shows the old sea on top of nothing new
+            withAnimation(.easeInOut(duration: reduceMotion ? 0.35 : 0.8)) {
+                reveal = 1
+                seaID = t.id
+            } completion: {
+                if reveal == 1 { fading = false }
+            }
         }
     }
 
