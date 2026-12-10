@@ -21,18 +21,12 @@ enum CheckIns {
         }
     }
 
-    /// Your hardest time, from onboarding: the one each urge lists first (where you left the
-    /// sun), most often across urges; a tie goes to the time picked for the most urges.
+    /// Your hardest time, from onboarding: the one each urge lists first (your first pick), most
+    /// often across urges; a tie goes to the time picked for the most urges.
     static func hardest(_ s: SurfState) -> TimeBucket? {
         let lists = s.urgeTiming.values, firsts = lists.compactMap(\.first), all = lists.flatMap { $0 }
         func score(_ b: TimeBucket) -> (Int, Int) { (firsts.filter { $0 == b }.count, all.filter { $0 == b }.count) }
         return TimeBucket.allCases.max { score($0) < score($1) }.flatMap { b in all.contains(b) ? b : nil }
-    }
-
-    /// Every time it hits: the hardest first, then the others in the day's order.
-    static func times(_ s: SurfState) -> [TimeBucket] {
-        guard let h = hardest(s) else { return [] }
-        return [h] + TimeBucket.allCases.filter { b in b != h && b != .allday && s.urgeTiming.values.contains { $0.contains(b) } }
     }
 
     static func label(_ minutes: Int) -> String {

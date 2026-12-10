@@ -160,11 +160,16 @@ final class Store {
         if let i = s.reasons.firstIndex(of: r) { s.reasons.remove(at: i) } else { s.reasons.append(r) }
     }
 
-    /// When it hits (first run 11.4), the hardest first: one answer for every urge you ride.
-    /// With none picked yet it still counts, under "Other", so the check-in knows when to come.
-    func setTimes(_ times: [TimeBucket]) {
+    /// When it hits (first run 11.4): one answer for every urge you ride, in the order you picked
+    /// (the first counts as the hardest, for the check-in). With no urge picked it still counts,
+    /// under "Other". "All day" stands alone.
+    var times: [TimeBucket] { s.urgeTiming[(s.selectedUrges.first ?? .custom).rawValue] ?? [] }
+
+    func toggleTime(_ b: TimeBucket) {
+        var t = times
+        if let i = t.firstIndex(of: b) { t.remove(at: i) } else { t = b == .allday ? [.allday] : t.filter { $0 != .allday } + [b] }
         let urges: [UrgeType] = s.selectedUrges.isEmpty ? [.custom] : s.selectedUrges
-        s.urgeTiming = Dictionary(uniqueKeysWithValues: urges.map { ($0.rawValue, times) })
+        s.urgeTiming = Dictionary(uniqueKeysWithValues: urges.map { ($0.rawValue, t) })
     }
 
     func toggleFeeling(_ f: String) {

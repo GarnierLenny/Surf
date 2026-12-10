@@ -80,16 +80,20 @@ struct MigrationTests {
         #expect(s == SurfState())
     }
 
-    @Test func oneHardestTimeCoversEveryUrge() throws {
+    @Test func oneAnswerForEveryUrgeAndTheFirstPickIsTheHardest() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "surf-\(UUID().uuidString)")
         let store = Store(dir: dir, legacy: dir.appending(path: "none"))
-        store.setTimes([.evening]) // nothing picked yet: it still counts
+        store.toggleTime(.evening) // nothing picked yet: it still counts
         #expect(CheckIns.hardest(store.s) == .evening)
         store.toggleUrge(.scroll)
         store.toggleUrge(.vape)
-        store.setTimes([.late, .morning, .evening]) // the sun on late night, two more lit
-        #expect(store.s.urgeTiming["scroll"] == [.late, .morning, .evening] && store.s.urgeTiming["vape"] == [.late, .morning, .evening])
-        #expect(CheckIns.hardest(store.s) == .late) // the check-in follows the sun, not the day's order
-        #expect(CheckIns.times(store.s) == [.late, .morning, .evening])
+        store.toggleTime(.late)
+        store.toggleTime(.morning)
+        #expect(store.s.urgeTiming["scroll"] == [.late, .morning] && store.s.urgeTiming["vape"] == [.late, .morning])
+        #expect(CheckIns.hardest(store.s) == .late) // the first pick, not the day's order
+        store.toggleTime(.allday) // "All day" stands alone
+        #expect(store.times == [.allday])
+        store.toggleTime(.midday)
+        #expect(store.times == [.midday])
     }
 }
