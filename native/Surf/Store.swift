@@ -160,11 +160,11 @@ final class Store {
         if let i = s.reasons.firstIndex(of: r) { s.reasons.remove(at: i) } else { s.reasons.append(r) }
     }
 
-    /// Your hardest time (first run 11.4): one answer for every urge you ride. With none picked
-    /// yet it still counts, under "Other", so the check-in knows when to come.
-    func setHardest(_ b: TimeBucket) {
+    /// When it hits (first run 11.4), the hardest first: one answer for every urge you ride.
+    /// With none picked yet it still counts, under "Other", so the check-in knows when to come.
+    func setTimes(_ times: [TimeBucket]) {
         let urges: [UrgeType] = s.selectedUrges.isEmpty ? [.custom] : s.selectedUrges
-        s.urgeTiming = Dictionary(uniqueKeysWithValues: urges.map { ($0.rawValue, [b]) })
+        s.urgeTiming = Dictionary(uniqueKeysWithValues: urges.map { ($0.rawValue, times) })
     }
 
     func toggleFeeling(_ f: String) {

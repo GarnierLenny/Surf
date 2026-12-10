@@ -83,11 +83,13 @@ struct MigrationTests {
     @Test func oneHardestTimeCoversEveryUrge() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "surf-\(UUID().uuidString)")
         let store = Store(dir: dir, legacy: dir.appending(path: "none"))
-        store.setHardest(.evening) // nothing picked yet: it still counts
+        store.setTimes([.evening]) // nothing picked yet: it still counts
         #expect(CheckIns.hardest(store.s) == .evening)
         store.toggleUrge(.scroll)
         store.toggleUrge(.vape)
-        store.setHardest(.late)
-        #expect(store.s.urgeTiming["scroll"] == [.late] && store.s.urgeTiming["vape"] == [.late])
+        store.setTimes([.late, .morning, .evening]) // the sun on late night, two more lit
+        #expect(store.s.urgeTiming["scroll"] == [.late, .morning, .evening] && store.s.urgeTiming["vape"] == [.late, .morning, .evening])
+        #expect(CheckIns.hardest(store.s) == .late) // the check-in follows the sun, not the day's order
+        #expect(CheckIns.times(store.s) == [.late, .morning, .evening])
     }
 }
