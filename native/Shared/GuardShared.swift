@@ -22,7 +22,7 @@ nonisolated enum GuardShared {
     private static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
     private static var store: ManagedSettingsStore { ManagedSettingsStore(named: .init("guard")) }
 
-    /// The app you guard (Apple's picker result).
+    /// The apps you guard (Apple's picker result).
     static var selection: FamilyActivitySelection? {
         get { defaults.data(forKey: "selection").flatMap { try? JSONDecoder().decode(FamilyActivitySelection.self, from: $0) } }
         set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "selection") }
@@ -43,6 +43,12 @@ nonisolated enum GuardShared {
     static var continueAsked: Date? {
         get { defaults.object(forKey: "continueAsked") as? Date }
         set { defaults.set(newValue, forKey: "continueAsked") }
+    }
+
+    /// The app the shield was over when you tapped Ride: the lift after the dive is for it alone.
+    static var rideApp: ApplicationToken? {
+        get { defaults.data(forKey: "rideApp").flatMap { try? JSONDecoder().decode(ApplicationToken.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "rideApp") }
     }
 
     /// "Ride the wave" was tapped on the shield: Surf opens on a dive.
@@ -66,8 +72,10 @@ nonisolated enum GuardShared {
         s.shield.applications = sel.applicationTokens
     }
 
-    /// Lets you in for 15 minutes; the monitor puts the shield back when the time is up.
-    static func lift() {
+    /// Lets you into `app` for 15 minutes (nil: everything guarded); the monitor shields it all
+    /// again when the time is up. Your other guarded app keeps its shield.
+    /// ponytail: one shared timer, so a second lift also stretches the first one; per-app timers if that matters.
+    static func lift(_ app: ApplicationToken?) {
         guard isOn else { return }
         let now = Date(), cal = Calendar.current
         let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
@@ -79,7 +87,12 @@ nonisolated enum GuardShared {
         center.stopMonitoring([lifting])
         do {
             try center.startMonitoring(lifting, during: schedule)
-            store.clearAllSettings()
+            let s = store
+            if let app, let rest = s.shield.applications?.subtracting([app]), !rest.isEmpty {
+                s.shield.applications = rest
+            } else {
+                s.clearAllSettings()
+            }
         } catch {
             apply() // no way to put it back later: keep guarding rather than lift for good
         }

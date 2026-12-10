@@ -126,8 +126,7 @@ struct OnboardingView: View {
             sea.depth.to(depth(0), 1500, Easing.inOutCubic)
             withAnimation { shown = 0 }
         }
-        .familyActivityPicker(headerText: "Pick the app that pulls you.",
-                              footerText: freeGuardedApps == 1 ? "Surf guards one app." : nil,
+        .familyActivityPicker(headerText: guardPickerHeader, footerText: guardPickerFooter,
                               isPresented: $picking, selection: $draft)
         .onChange(of: picking) { _, open in
             guard !open, draft != guardModel.selection else { return }
@@ -135,7 +134,7 @@ struct OnboardingView: View {
                 guardProblem = nil
                 Haptic.success()
             } else {
-                guardProblem = "One app for now. Pick the one that pulls you most."
+                guardProblem = guardTooMany
                 draft = guardModel.selection
             }
         }
@@ -410,7 +409,7 @@ struct OnboardingView: View {
                 kicker("Guard one app")
                 h1("Start with\none app.")
                 lede("Blocking everything at once rarely lasts. One is enough to begin.")
-                GuardRow(app: guardModel.app, sc: sc, action: chooseApp).padding(.top, 24)
+                GuardRow(app: guardModel.app, more: guardModel.apps.count > 1, sc: sc, action: chooseApp).padding(.top, 24)
                 if let guardProblem { hint(guardProblem) }
                 hint("Only this phone knows which one.")
             case .checkIns:
@@ -680,6 +679,7 @@ private struct Lantern: View {
 /// app (Apple draws it, Surf never sees which) and lets you change it.
 private struct GuardRow: View {
     let app: ApplicationToken?
+    let more: Bool // a second app is guarded too
     let sc: Scheme
     let action: () -> Void
 
@@ -706,7 +706,8 @@ private struct GuardRow: View {
                         }
                     }
                     .foregroundStyle(sc.ink).lineLimit(1).frame(height: 21)
-                    Text("When it opens, a wave rises first.").surf(13, .semibold).foregroundStyle(sc.inkDim)
+                    Text(more ? "And 1 more. When either opens, a wave rises first." : "When it opens, a wave rises first.")
+                        .surf(13, .semibold).foregroundStyle(sc.inkDim)
                 }
                 Spacer(minLength: 8)
                 if app != nil { Text("Change").surf(14, .bold).foregroundStyle(sc.accent) }
@@ -717,7 +718,7 @@ private struct GuardRow: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(app == nil ? sc.line : sc.accent, lineWidth: 1.5))
         }
         .buttonStyle(Bare())
-        .accessibilityLabel(app == nil ? "Choose the app that pulls you" : "Change the guarded app")
+        .accessibilityLabel(app == nil ? "Choose the app that pulls you" : "Change the guarded apps")
     }
 }
 

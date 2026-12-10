@@ -8,8 +8,12 @@ import UserNotifications
 // the app that pulls you in Apple's picker; opening it shows Surf's shield first.
 
 private let guardDepth = 0.5
-/// Free guards one app (one sec's model); Deep will guard every app, on your hours.
-let freeGuardedApps = 1
+/// Free guards two apps, one more than one sec (his call, 10 Dec); Deep will guard every app, on your hours.
+let freeGuardedApps = 2
+/// Apple's picker, as the free Guard words it.
+let guardPickerHeader = "Pick the apps that pull you."
+let guardPickerFooter = "Two apps are free."
+let guardTooMany = "Two apps are free. Pick the two that pull you most."
 
 /// The Guard's state, kept in the App Group so the shield's extensions see it too.
 @Observable
@@ -18,8 +22,9 @@ final class GuardModel {
     private(set) var isOn = GuardShared.isOn
     private(set) var authorized = AuthorizationCenter.shared.authorizationStatus == .approved
 
-    /// The app you guard. Surf only holds Apple's token; SwiftUI's Label draws its name and icon.
-    var app: ApplicationToken? { selection.applicationTokens.first }
+    /// The apps you guard. Surf only holds Apple's tokens; SwiftUI's Label draws each one's name and icon.
+    var apps: [ApplicationToken] { Array(selection.applicationTokens) }
+    var app: ApplicationToken? { apps.first }
 
     func refresh() {
         authorized = AuthorizationCenter.shared.authorizationStatus == .approved
@@ -79,24 +84,30 @@ struct GuardView: View {
                     Text("When you open the app you guard, Surf steps in first: ride the wave, or carry on. A gentle pause, never a block.")
                         .surf(17, .medium, lh: 25).foregroundStyle(Ocean.textDim).seaShadow(0.4).padding(.top, 18)
 
-                    if let app = model.app {
+                    if !model.apps.isEmpty {
                         VStack(spacing: 0) {
                             HStack(spacing: 12) {
-                                Label(app).labelStyle(.titleAndIcon).font(.system(size: 17, weight: .bold)).foregroundStyle(Ocean.text)
+                                VStack(alignment: .leading, spacing: 10) {
+                                    ForEach(model.apps, id: \.self) { app in
+                                        Label(app).labelStyle(.titleAndIcon).font(.system(size: 17, weight: .bold)).foregroundStyle(Ocean.text)
+                                    }
+                                }
                                 Spacer(minLength: 8)
                                 Button(action: choose) {
-                                    Text("Change").surf(14, .heavy).foregroundStyle(Ocean.crest)
+                                    Text(model.apps.count < freeGuardedApps ? "Add" : "Change").surf(14, .heavy).foregroundStyle(Ocean.crest)
                                         .padding(.horizontal, 14).frame(height: 36)
                                         .background(Capsule().fill(Color.rgba(90, 209, 230, 0.12)))
                                 }
                                 .buttonStyle(Pressable())
+                                .accessibilityLabel(model.apps.count < freeGuardedApps ? "Add a second app" : "Change the guarded apps")
                             }
                             .padding(16)
                             Ocean.divider.frame(height: 1)
                             HStack(spacing: 14) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("Guard on").surf(17, .bold).foregroundStyle(Ocean.text)
-                                    Text(model.isOn ? "Opening it starts with a wave." : "Paused: it opens as usual.")
+                                    Text(model.isOn ? (model.apps.count > 1 ? "Opening either starts with a wave." : "Opening it starts with a wave.")
+                                                    : "Paused: it opens as usual.")
                                         .surf(13, .medium).foregroundStyle(Ocean.textDim)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,13 +131,13 @@ struct GuardView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 18) {
-                        how("water.waves", "Ride the wave", "A dive opens here. After it, the app waits 15 minutes before guarding again.")
-                        how("wind", "Continue", "One breath first: tap again after 5 seconds and you’re in for 15 minutes.")
+                        how("water.waves", "Ride the wave", "A dive opens here. After it, that app waits 15 minutes before guarding again.")
+                        how("wind", "Continue", "One breath first: tap again after 5 seconds and you’re in that app for 15 minutes.")
                         how("tortoise", "It counts", "Every wave you ride from the Guard is yours, and the Guard brings its own piece.")
                     }
                     .padding(.top, 34)
 
-                    Text("Apple shows the app picker. Surf never learns which app you guard, and nothing leaves your phone.")
+                    Text("Apple shows the app picker. Surf never learns which apps you guard, and nothing leaves your phone.")
                         .surf(14, .medium, lh: 20).foregroundStyle(Ocean.textFaint).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
@@ -135,8 +146,7 @@ struct GuardView: View {
                 .padding(.bottom, 40)
             }
         }
-        .familyActivityPicker(headerText: "Pick the app that pulls you.",
-                              footerText: freeGuardedApps == 1 ? "Surf guards one app." : nil,
+        .familyActivityPicker(headerText: guardPickerHeader, footerText: guardPickerFooter,
                               isPresented: $picking, selection: $draft)
         .onChange(of: picking) { _, open in
             guard !open, draft != model.selection else { return }
@@ -144,7 +154,7 @@ struct GuardView: View {
                 problem = nil
                 Haptic.success()
             } else {
-                problem = "One app for now. Pick the one that pulls you most."
+                problem = guardTooMany
                 draft = model.selection
             }
         }

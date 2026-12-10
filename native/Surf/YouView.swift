@@ -85,7 +85,7 @@ struct YouView: View {
                 .padding(.top, 12)
 
                 label("Surf comes to you")
-                GuardCard(app: guardModel.isOn ? guardModel.app : nil, caught: guarded.count,
+                GuardCard(apps: guardModel.isOn ? guardModel.apps : [], caught: guarded.count,
                           since: guarded.map(\.timestamp).min().map(day), action: onGuard)
                 CheckInRow(store: store).padding(.top, 12)
 
@@ -332,17 +332,17 @@ private struct ShieldGlyph: Shape {
 /// The Guard as a living card: it pulses while it watches, shows the app it guards and counts
 /// the waves ridden from it, up and never down. Never how often you continued: that would be a score of slips.
 private struct GuardCard: View {
-    let app: ApplicationToken?
+    let apps: [ApplicationToken]
     let caught: Int
     let since: String?
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let app { on(app) } else { off }
+        if apps.isEmpty { off } else { on }
     }
 
-    private func on(_ app: ApplicationToken) -> some View {
+    private var on: some View {
         Button {
             Haptic.selection()
             action()
@@ -365,13 +365,18 @@ private struct GuardCard: View {
                     .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("The Guard is on").surf(15, .heavy).foregroundStyle(Shallows.ink)
-                        Text("When this app opens, a wave rises first.").surf(12, .semibold).foregroundStyle(Shallows.dim)
+                        Text(apps.count > 1 ? "When either app opens, a wave rises first." : "When this app opens, a wave rises first.")
+                            .surf(12, .semibold).foregroundStyle(Shallows.dim)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Shallows.dim)
                 }
                 HStack {
-                    Label(app).labelStyle(.titleAndIcon).font(.system(size: 15, weight: .semibold)).foregroundStyle(Shallows.ink)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(apps, id: \.self) { app in
+                            Label(app).labelStyle(.titleAndIcon).font(.system(size: 15, weight: .semibold)).foregroundStyle(Shallows.ink)
+                        }
+                    }
                     Spacer(minLength: 8)
                     Text("Change").surf(12, .heavy).foregroundStyle(Shallows.accent)
                         .padding(.horizontal, 12).frame(height: 32)
@@ -409,7 +414,7 @@ private struct GuardCard: View {
                     .background(Circle().fill(Shallows.line))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Let Surf come to you").surf(15, .heavy).foregroundStyle(Shallows.ink)
-                    Text("Pick the app that pulls you. When it opens, a wave rises first. You can always continue.")
+                    Text("Pick up to two apps that pull you, free. When one opens, a wave rises first. You can always continue.")
                         .surf(12, .semibold).foregroundStyle(Shallows.dim).fixedSize(horizontal: false, vertical: true)
                 }
             }

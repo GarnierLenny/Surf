@@ -6,24 +6,26 @@ import UserNotifications
 final class ShieldButtons: ShieldActionDelegate {
     override func handle(action: ShieldAction, for application: ApplicationToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        completionHandler(respond(to: action))
+        completionHandler(respond(to: action, app: application))
     }
 
     override func handle(action: ShieldAction, for category: ActivityCategoryToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        completionHandler(respond(to: action))
+        completionHandler(respond(to: action, app: nil))
     }
 
     override func handle(action: ShieldAction, for webDomain: WebDomainToken,
                          completionHandler: @escaping (ShieldActionResponse) -> Void) {
-        completionHandler(respond(to: action))
+        completionHandler(respond(to: action, app: nil))
     }
 
-    private func respond(to action: ShieldAction) -> ShieldActionResponse {
+    /// `app`: the app under the shield, so only it lifts (you guard up to two).
+    private func respond(to action: ShieldAction, app: ApplicationToken?) -> ShieldActionResponse {
         switch action {
         case .primaryButtonPressed:
             GuardShared.continueAsked = nil
             GuardShared.rideAsked = Date()
+            GuardShared.rideApp = app
             if #available(iOS 26.5, *) { return .openParentalControlsApp }
             // Before iOS 26.5 a shield can't open its app: a notification takes you there.
             let note = UNMutableNotificationContent()
@@ -36,7 +38,7 @@ final class ShieldButtons: ShieldActionDelegate {
                 // A tap before the breath is over keeps the shield; after it, you're in.
                 guard Date().timeIntervalSince(asked) >= GuardShared.breathSeconds else { return .defer }
                 GuardShared.continueAsked = nil
-                GuardShared.lift()
+                GuardShared.lift(app)
                 return .none
             }
             GuardShared.continueAsked = Date()

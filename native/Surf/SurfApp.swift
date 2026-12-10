@@ -145,7 +145,7 @@ struct RootView: View {
             case .ride:
                 RideView(store: store, sea: sea, intercepted: rideIntercepted) {
                     // You rode the wave the Guard caught: the app is yours for 15 minutes.
-                    if rideIntercepted { GuardShared.lift() }
+                    if rideIntercepted { GuardShared.lift(GuardShared.rideApp) }
                     rideIntercepted = false
                     go(.surface)
                 }
