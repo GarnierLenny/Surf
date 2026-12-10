@@ -460,6 +460,18 @@ struct SeaFace: View {
         return img
     }
     @MainActor private static var cache: [String: UIImage] = [:]
+
+    /// The shield shows your face too: saved where its extension can read it (none yet: it shows Surf's icon).
+    @MainActor static func publish(_ piece: Piece?) {
+        guard let url = GuardShared.faceURL else { return }
+        guard let piece else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        let r = ImageRenderer(content: SeaFace(piece: piece, size: 84))
+        r.scale = 3
+        try? r.uiImage?.pngData()?.write(to: url, options: .atomic)
+    }
 }
 
 /// Pick your face from the pieces you've earned. Locked ones show as silhouettes; none can be bought.

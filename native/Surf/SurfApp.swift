@@ -41,6 +41,8 @@ struct RootView: View {
     /// Your placed pieces, for every copy of the sea.
     private var reef: [String] { Reef.placed(store.s, Reef.collect(store.s)) }
 
+    private var face: Piece? { Face.current(store.s, Reef.collect(store.s)) }
+
     private var onHome: Bool { store.s.hasOnboarded && mode == .surface && tab == .surf }
 
     var body: some View {
@@ -81,6 +83,8 @@ struct RootView: View {
         }
         // The shield shows your newest note to yourself.
         .onChange(of: store.s.futureNotes.first?.text) { _, t in GuardShared.note = t }
+        // ...and your face.
+        .onChange(of: face?.id, initial: true) { _, _ in SeaFace.publish(face) }
         // The interception hook: `surf://?action=ride` or `surf://ride`, fired by a
         // Shortcuts automation when a distracting app opens.
         .onOpenURL { url in
@@ -175,7 +179,7 @@ struct RootView: View {
                     },
                     onJournal: { tab = .journal },
                     onReef: { tab = .reef })
-                .tabItem { Label { Text("You") } icon: { Image(uiImage: SeaFace.tabIcon(Face.current(store.s, Reef.collect(store.s)))) } }
+                .tabItem { Label { Text("You") } icon: { Image(uiImage: SeaFace.tabIcon(face)) } }
                 .background { seaCopy }
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink in the shallows
                 .tag(Tab.you)

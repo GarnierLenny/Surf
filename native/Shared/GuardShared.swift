@@ -14,6 +14,11 @@ nonisolated enum GuardShared {
     static let breathSeconds = 5.0
     static var lifting: DeviceActivityName { DeviceActivityName("lift") }
 
+    /// Your face (your piece on your sea), drawn by Surf for the shield's icon.
+    static var faceURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?.appending(path: "face.png")
+    }
+
     private static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
     private static var store: ManagedSettingsStore { ManagedSettingsStore(named: .init("guard")) }
 

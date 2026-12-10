@@ -12,6 +12,7 @@
 		1BECEFCC19CF2CBEBA65D231 /* ThemesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1192DA2C041065CD2108F258 /* ThemesView.swift */; };
 		2A3571552295136339492371 /* ShieldLook.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 77EF66787D553478F73FD36E /* ShieldLook.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2B488268B5EFDEF749808D10 /* Sound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774A1E81EDD8FD4FAA92EB67 /* Sound.swift */; };
+		3097001F14352C5AC76BC9D4 /* surf-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = C3BC6D201728297D2D0BEF00 /* surf-icon.png */; };
 		35DDA655D054C41007A6B737 /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D7EACB2B3DB78E7B6E56DC /* RideView.swift */; };
 		3603B112FF1D5EA6E983ED4A /* bubble-3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9FFA496F902F653E0842EF5E /* bubble-3.m4a */; };
 		403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93763E4F15243E682B8D7DA /* ReefViews.swift */; };
@@ -132,6 +133,7 @@
 		BA286D2C692C8E6F754AF147 /* ShieldButtons.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldButtons.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BC7607C3EEB0AE30CDEE859D /* DiveScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiveScene.swift; sourceTree = "<group>"; };
 		BDB31F0FD275CAC1A3EB4BA3 /* GuardMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GuardMonitor.entitlements; sourceTree = "<group>"; };
+		C3BC6D201728297D2D0BEF00 /* surf-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "surf-icon.png"; sourceTree = "<group>"; };
 		C852B6909ECBA414E6B5B019 /* ShieldButtons.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShieldButtons.entitlements; sourceTree = "<group>"; };
 		C93763E4F15243E682B8D7DA /* ReefViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReefViews.swift; sourceTree = "<group>"; };
 		CAECEF0EF00B6E8809D34E71 /* home-music.m4a */ = {isa = PBXFileReference; path = "home-music.m4a"; sourceTree = "<group>"; };
@@ -180,6 +182,7 @@
 				57B414D348449D36DC5A5386 /* Info.plist */,
 				F0868907E08A8A238A8381CB /* ShieldLook.entitlements */,
 				09C6B9A9CD577BAB13ECAED8 /* ShieldLook.swift */,
+				C3BC6D201728297D2D0BEF00 /* surf-icon.png */,
 			);
 			path = ShieldLook;
 			sourceTree = "<group>";
@@ -270,6 +273,7 @@
 			buildConfigurationList = 41BA18443F7BF359689C929C /* Build configuration list for PBXNativeTarget "ShieldLook" */;
 			buildPhases = (
 				8F9BE82C579C6FCBAF5319F7 /* Sources */,
+				9E41EE840637D48987035520 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -426,6 +430,14 @@
 				7FFF768A8BB9E1CFC8743737 /* home-music.m4a in Resources */,
 				4C690CE508CFE48763BEF369 /* ocean-deep.m4a in Resources */,
 				69BBCAC96DFF94F3E6DE400D /* ocean-surface.m4a in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9E41EE840637D48987035520 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3097001F14352C5AC76BC9D4 /* surf-icon.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
