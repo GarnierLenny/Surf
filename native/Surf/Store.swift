@@ -43,6 +43,7 @@ struct SurfState: Equatable {
     var reasons: [String] = []
     var whyText = ""
     var urgeTiming: [String: [TimeBucket]] = [:] // keyed by UrgeType.rawValue
+    var feelings: [String] = [] // how you usually feel just before (first run 11.4)
     var futureNotes: [FutureNote] = []
     var reefSlots: [String]? // your arrangement ("" = empty); nil until you arrange it yourself
     var pacesTried: [String] = [] // "4-6": the breathing paces you rode with
@@ -70,6 +71,7 @@ extension SurfState: Codable {
         reasons = try c.decodeIfPresent([String].self, forKey: .reasons) ?? d.reasons
         whyText = try c.decodeIfPresent(String.self, forKey: .whyText) ?? d.whyText
         urgeTiming = try c.decodeIfPresent([String: [TimeBucket]].self, forKey: .urgeTiming) ?? d.urgeTiming
+        feelings = try c.decodeIfPresent([String].self, forKey: .feelings) ?? d.feelings
         futureNotes = try c.decodeIfPresent([FutureNote].self, forKey: .futureNotes) ?? d.futureNotes
         reefSlots = try c.decodeIfPresent([String].self, forKey: .reefSlots)
         pacesTried = try c.decodeIfPresent([String].self, forKey: .pacesTried) ?? d.pacesTried
@@ -158,16 +160,15 @@ final class Store {
         if let i = s.reasons.firstIndex(of: r) { s.reasons.remove(at: i) } else { s.reasons.append(r) }
     }
 
-    /// Multi-select time slots per urge. "All day" is exclusive: it clears the
-    /// specific slots, and picking a specific slot clears "All day".
-    func toggleUrgeTime(_ u: UrgeType, _ b: TimeBucket) {
-        let cur = s.urgeTiming[u.rawValue] ?? []
-        if b == .allday {
-            s.urgeTiming[u.rawValue] = cur.contains(.allday) ? [] : [.allday]
-        } else {
-            let base = cur.filter { $0 != .allday }
-            s.urgeTiming[u.rawValue] = base.contains(b) ? base.filter { $0 != b } : base + [b]
-        }
+    /// Your hardest time (first run 11.4): one answer for every urge you ride. With none picked
+    /// yet it still counts, under "Other", so the check-in knows when to come.
+    func setHardest(_ b: TimeBucket) {
+        let urges: [UrgeType] = s.selectedUrges.isEmpty ? [.custom] : s.selectedUrges
+        s.urgeTiming = Dictionary(uniqueKeysWithValues: urges.map { ($0.rawValue, [b]) })
+    }
+
+    func toggleFeeling(_ f: String) {
+        if let i = s.feelings.firstIndex(of: f) { s.feelings.remove(at: i) } else { s.feelings.append(f) }
     }
 
     func addFutureNote(_ text: String, origin: String) {

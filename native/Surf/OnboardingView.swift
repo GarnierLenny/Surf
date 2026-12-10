@@ -12,8 +12,17 @@ private let reasonsList: [(text: String, symbol: String)] = [
     ("Self-respect", "figure.stand"), ("Less anxiety", "wind"),
 ]
 
-private let timeBuckets: [(TimeBucket, String)] = [
-    (.morning, "Morning"), (.midday, "Midday"), (.evening, "Evening"), (.late, "Late night"), (.allday, "All day"),
+/// How you usually feel just before (11.4), each with its SF Symbol.
+private let feelingsList: [(text: String, symbol: String)] = [
+    ("Bored", "hourglass"), ("Stressed", "bolt"), ("Lonely", "person"), ("Tired", "battery.25"),
+    ("Anxious", "waveform.path.ecg"), ("Restless", "arrow.triangle.2.circlepath"), ("Celebrating", "party.popper"),
+    ("Not sure", "questionmark"),
+]
+
+/// 11.4's title says your answer back to you.
+private let hardestTitle: [TimeBucket: String] = [
+    .morning: "In the morning.", .midday: "Around midday.", .evening: "In the evening.",
+    .late: "Late at night.", .allday: "All day long.",
 ]
 
 private let timePhrase: [TimeBucket: String] = [
@@ -230,6 +239,18 @@ struct OnboardingView: View {
         return top.flatMap { timePhrase[$0] }
     }
 
+    /// From 11.4's two answers: " It’s hardest late at night, often when you’re tired or lonely."
+    private var whenLine: String {
+        let felt = store.s.feelings.filter { $0 != "Not sure" }.map { $0.lowercased() }
+        let often = felt.count < 2 ? felt.first : felt.dropLast().joined(separator: ", ") + " or " + felt[felt.count - 1]
+        switch (hardest, often) {
+        case let (h?, f?): return " It’s hardest \(h), often when you’re \(f)."
+        case let (h?, nil): return " It’s hardest \(h)."
+        case let (nil, f?): return " It often comes when you’re \(f)."
+        default: return ""
+        }
+    }
+
     private var whyLine: String {
         let t = store.s.whyText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { return "You said: “\(t)”." }
@@ -273,34 +294,20 @@ struct OnboardingView: View {
                 }
                 .padding(.top, 22)
             case .timing:
-                kicker("When it hits")
-                h1("When does it\nhit hardest?")
-                if store.s.selectedUrges.isEmpty {
-                    hint("Go back and pick an urge, then you can set this.")
-                } else {
-                    ScrollView(showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 20) {
-                            ForEach(store.s.selectedUrges) { u in
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text(u.label).surf(18, .bold).foregroundStyle(sc.ink)
-                                    Flow(spacing: 8) {
-                                        ForEach(timeBuckets, id: \.0) { item in
-                                            pill(item.1, on: (store.s.urgeTiming[u.rawValue] ?? []).contains(item.0)) {
-                                                store.toggleUrgeTime(u, item.0)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.top, 16)
-                        .padding(.bottom, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // 11.4: one answer for every urge. Drag the sun to your hardest time; past
+                // evening it sets and the moon takes over. Then the human question.
+                SunArc(pick: CheckIns.hardest(store.s)) { store.setHardest($0) }
+                kicker("When it hits").padding(.top, 24)
+                h1(CheckIns.hardest(store.s).flatMap { hardestTitle[$0] } ?? "When is it hardest?")
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                hint("Drag the sun to your hardest time.")
+                Text("How do you usually feel just before?").surf(17, .bold).foregroundStyle(sc.ink).padding(.top, 24)
+                Flow(spacing: 10) {
+                    ForEach(feelingsList, id: \.text) { f in
+                        chip(f.text, icon: f.symbol, on: store.s.feelings.contains(f.text)) { store.toggleFeeling(f.text) }
                     }
-                    .frame(maxHeight: 300)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 4)
                 }
+                .padding(.top, 12)
             case .guardApps:
                 kicker("Guard your apps")
                 h1("Meet the urge\nwhere it starts.")
@@ -346,7 +353,7 @@ struct OnboardingView: View {
             case .mirror:
                 kicker("Here’s what we heard")
                 h1("This is you,\nright now.")
-                lede("You’re here to ride \(urgesSentence).\(hardest.map { " It’s hardest \($0)." } ?? "") \(whyLine)")
+                lede("You’re here to ride \(urgesSentence).\(whenLine) \(whyLine)")
                 lede("We’ll be here for those moments. No fixing, no judging. Just the wave, and you, riding it.").padding(.top, -2)
             case .privacy:
                 kicker("Yours alone")
@@ -438,21 +445,6 @@ struct OnboardingView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func pill(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
-        Button {
-            Haptic.selection()
-            action()
-        } label: {
-            Text(label).surf(15, .bold)
-                .foregroundStyle(on ? Ocean.bgDeep : sc.ink)
-                .padding(.horizontal, 16).padding(.vertical, 9)
-                .background(Capsule().fill(on ? sc.accent : .clear))
-                .overlay(Capsule().strokeBorder(on ? sc.accent : sc.line, lineWidth: 1.5))
-        }
-        .buttonStyle(Bare())
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
     private func input(_ placeholder: String, text: Binding<String>, tall: Bool) -> some View {
         TextField("", text: text, prompt: Text(placeholder).foregroundStyle(sc.inkDim), axis: .vertical)
             .surf(17)
@@ -465,4 +457,128 @@ struct OnboardingView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(sc.line, lineWidth: 1))
             .padding(.top, 20)
     }
+}
+
+// MARK: - 11.4 The sun's arc
+
+/// Drag the sun along its arc to your hardest time; past evening it sets and the moon takes
+/// over. Each time stop ticks under your finger, and the sky follows the hour.
+private struct SunArc: View {
+    let pick: TimeBucket?
+    let onPick: (TimeBucket) -> Void
+    @State private var drag: Double? // where your finger holds the sun, 0…1 along the arc
+
+    static let stops: [(bucket: TimeBucket, label: String, t: Double)] = [
+        (.morning, "Morning", 0.15), (.midday, "Midday", 0.5), (.evening, "Evening", 0.83), (.late, "Late night", 0.96),
+    ]
+    static let pad = 28.0
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            SkyArc(t: drag ?? Self.stops.first { $0.bucket == pick }?.t ?? 0.03)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { g in
+                        let t = min(max((g.location.x - Self.pad) / (w - 2 * Self.pad), 0), 1)
+                        drag = t
+                        let near = Self.stops.min { abs($0.t - t) < abs($1.t - t) }!.bucket
+                        if near != pick {
+                            Haptic.selection()
+                            onPick(near)
+                        }
+                    }
+                    .onEnded { _ in withAnimation(.spring(duration: 0.4, bounce: 0.15)) { drag = nil } })
+        }
+        .frame(height: 200)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .accessibilityElement()
+        .accessibilityLabel("Your hardest time")
+        .accessibilityValue(Self.stops.first { $0.bucket == pick }?.label ?? "Not set")
+        .accessibilityAdjustableAction { dir in
+            let i = Self.stops.firstIndex { $0.bucket == pick } ?? -1
+            onPick(Self.stops[dir == .increment ? min(i + 1, 3) : max(i - 1, 0)].bucket)
+        }
+    }
+}
+
+/// The window of sky: dawn, noon, sunset or night, with the sun (or moon) at `t`.
+private struct SkyArc: View, Animatable {
+    var t: Double
+    var animatableData: Double {
+        get { t }
+        set { t = newValue }
+    }
+
+    // The sky's top and horizon colours through the day.
+    private static let skies: [(t: Double, top: SIMD3<Double>, low: SIMD3<Double>)] = [
+        (0, [0.36, 0.55, 0.78], [0.98, 0.80, 0.66]), (0.5, [0.29, 0.62, 0.87], [0.74, 0.89, 0.96]),
+        (0.83, [0.33, 0.33, 0.58], [0.96, 0.62, 0.44]), (0.94, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
+        (1, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
+    ]
+    private static let stars: [(x: Double, y: Double, r: Double)] = [
+        (0.08, 0.2, 1.2), (0.17, 0.55, 0.9), (0.26, 0.12, 1), (0.34, 0.4, 1.3), (0.43, 0.22, 0.8), (0.55, 0.5, 1),
+        (0.62, 0.15, 1.2), (0.71, 0.35, 0.9), (0.8, 0.1, 1.1), (0.88, 0.45, 0.8), (0.94, 0.25, 1.2), (0.48, 0.65, 0.9),
+    ]
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height, pad = SunArc.pad, horizon = h - 30
+            let night = min(max((t - 0.86) / 0.08, 0), 1) // the sun has set, the moon is up
+            let control = CGPoint(x: w / 2, y: 2 * 26 - horizon) // the arc tops out 26pt from the top
+            func point(_ u: Double) -> CGPoint {
+                let a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u
+                return CGPoint(x: a * pad + b * control.x + c * (w - pad), y: (a + c) * horizon + b * control.y)
+            }
+            let i = max(Self.skies.firstIndex { $0.t > t } ?? Self.skies.count - 1, 1)
+            let (s0, s1) = (Self.skies[i - 1], Self.skies[i])
+            let f = min(max((t - s0.t) / (s1.t - s0.t), 0), 1)
+            let topV = s0.top + (s1.top - s0.top) * f, lowV = s0.low + (s1.low - s0.low) * f
+            let top = color(topV), low = color(lowV)
+
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                Gradient(colors: [top, low]), startPoint: .zero, endPoint: CGPoint(x: 0, y: horizon)))
+            for s in Self.stars where night > 0 {
+                ctx.fill(Path(ellipseIn: CGRect(x: s.x * w - s.r, y: s.y * horizon - s.r, width: 2 * s.r, height: 2 * s.r)),
+                         with: .color(.white.opacity(0.85 * night)))
+            }
+            let arc = Path { p in
+                p.move(to: point(0))
+                p.addQuadCurve(to: point(1), control: control)
+            }
+            ctx.stroke(arc, with: .color(.white.opacity(0.4)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 7]))
+            // Each stop's name sits inside the arc; the one under the sun steps aside (the title says it).
+            var labels = ctx
+            labels.addFilter(.shadow(color: .black.opacity(0.35), radius: 2, y: 1))
+            for s in SunArc.stops {
+                let q = point(s.t), clear = min(abs(s.t - t) * 9, 1)
+                ctx.fill(Path(ellipseIn: CGRect(x: q.x - 4, y: q.y - 4, width: 8, height: 8)), with: .color(.white.opacity(0.6)))
+                let (at, anchor): (CGPoint, UnitPoint) = s.t < 0.4 ? (CGPoint(x: q.x + 12, y: q.y), .leading)
+                    : s.t > 0.6 ? (CGPoint(x: q.x - 12, y: q.y), .trailing) : (CGPoint(x: q.x, y: q.y + 12), .top)
+                labels.draw(Text(s.label).font(.system(size: 12, weight: .bold)).foregroundColor(.white.opacity(0.9 * clear)),
+                            at: at, anchor: anchor)
+            }
+            // The water below the horizon darkens with the night.
+            let sea = Path(CGRect(x: 0, y: horizon, width: w, height: h - horizon))
+            ctx.fill(sea, with: .color(color(SIMD3(0.18, 0.56, 0.66) + (SIMD3(0.08, 0.19, 0.29) - SIMD3(0.18, 0.56, 0.66)) * night)))
+            ctx.stroke(Path { p in
+                p.move(to: CGPoint(x: 0, y: horizon))
+                p.addLine(to: CGPoint(x: w, y: horizon))
+            }, with: .color(.white.opacity(0.75)), lineWidth: 2.5)
+
+            // The sun, or past evening the moon, with a ring that says "drag me".
+            let c = point(t)
+            let disc = { (r: Double) in CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r) }
+            ctx.fill(Path(ellipseIn: disc(32)), with: .color(Color(red: 1, green: 0.91, blue: 0.66).opacity(0.3 * (1 - night))))
+            ctx.fill(Path(ellipseIn: disc(16)), with: .color(Color(red: 1, green: 0.9, blue: 0.63).opacity(1 - night)))
+            ctx.fill(Path(ellipseIn: disc(28)), with: .color(Color(red: 0.9, green: 0.93, blue: 0.96).opacity(0.15 * night)))
+            ctx.fill(Path(ellipseIn: disc(14)), with: .color(Color(red: 0.9, green: 0.93, blue: 0.96).opacity(night)))
+            let behind = color(topV + (lowV - topV) * min(max(c.y / horizon, 0), 1)) // the sky right there cuts the crescent
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 19, width: 26, height: 26)), with: .color(behind.opacity(night)))
+            ctx.stroke(Path(ellipseIn: disc(23)), with: .color(.white.opacity(0.9)), lineWidth: 2)
+        }
+    }
+
+    private func color(_ v: SIMD3<Double>) -> Color { Color(red: v.x, green: v.y, blue: v.z) }
 }

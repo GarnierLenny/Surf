@@ -80,15 +80,14 @@ struct MigrationTests {
         #expect(s == SurfState())
     }
 
-    @Test func timeSlotsFollowOneRules() throws {
+    @Test func oneHardestTimeCoversEveryUrge() throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: "surf-\(UUID().uuidString)")
         let store = Store(dir: dir, legacy: dir.appending(path: "none"))
-        store.toggleUrgeTime(.vape, .morning)
-        store.toggleUrgeTime(.vape, .late)
-        #expect(store.s.urgeTiming["vape"] == [.morning, .late])
-        store.toggleUrgeTime(.vape, .allday) // "All day" clears the specific slots
-        #expect(store.s.urgeTiming["vape"] == [.allday])
-        store.toggleUrgeTime(.vape, .evening) // a specific slot clears "All day"
-        #expect(store.s.urgeTiming["vape"] == [.evening])
+        store.setHardest(.evening) // nothing picked yet: it still counts
+        #expect(CheckIns.hardest(store.s) == .evening)
+        store.toggleUrge(.scroll)
+        store.toggleUrge(.vape)
+        store.setHardest(.late)
+        #expect(store.s.urgeTiming["scroll"] == [.late] && store.s.urgeTiming["vape"] == [.late])
     }
 }
