@@ -53,7 +53,7 @@ struct YouView: View {
     let sea: Sea
     let guardModel: GuardModel
     let onGuard: () -> Void
-    let onDeep: () -> Void
+    let onDeep: (DeepReason) -> Void
     let onReplay: () -> Void
     let onJournal: () -> Void
     let onReef: () -> Void
@@ -114,7 +114,7 @@ struct YouView: View {
 
                 label("Surf Deep")
                 row(store.s.isSupporter ? "You have Surf Deep" : "Every app, longer dives, patterns", store.s.isSupporter ? "Yours" : nil,
-                    action: onDeep)
+                    action: { onDeep(.general) })
                     .shallowCard()
 
                 Text("Nothing you enter ever leaves your phone.\nNo account, no cloud, no tracking. · Surf \(version)")
@@ -165,7 +165,7 @@ struct YouView: View {
         return Button {
             Haptic.selection()
             lengthOpen = false
-            if locked { onDeep() } else { store.s.diveSeconds = seconds }
+            if locked { onDeep(.length) } else { store.s.diveSeconds = seconds }
         } label: {
             HStack(spacing: 10) {
                 Text(diveLabel(seconds).prefix(1).uppercased() + diveLabel(seconds).dropFirst()).surf(17, .bold).foregroundStyle(Ocean.text)

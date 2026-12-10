@@ -41,6 +41,7 @@ struct RootView: View {
     // Whether that wave came from the Guard (a check-in's doesn't: no greeting, no lift).
     @State private var pendingFromGuard = true
     @State private var showDeep = false
+    @State private var deepReason = DeepReason.general
     @State private var guardModel = GuardModel()
 
     /// Your placed pieces, for every copy of the sea.
@@ -61,7 +62,7 @@ struct RootView: View {
                 .transition(.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.5)),
                                         removal: .opacity.animation(.easeInOut(duration: 0.4))))
             if showDeep {
-                DeepView(store: store) { withAnimation(.easeInOut(duration: 0.35)) { showDeep = false } }
+                DeepView(store: store, reason: deepReason) { withAnimation(.easeInOut(duration: 0.35)) { showDeep = false } }
                     .transition(.opacity)
                     .zIndex(1)
             }
@@ -154,16 +155,16 @@ struct RootView: View {
                         store.s.deepOffered = true
                         Task {
                             try? await Task.sleep(for: .milliseconds(900))
-                            openDeep()
+                            openDeep(.firstWave)
                         }
                     }
                 }
             case .about:
-                AboutView(sea: sea, onClose: { go(.surface) }, onDeep: openDeep, onRead: { store.s.scienceRead = true })
+                AboutView(sea: sea, onClose: { go(.surface) }, onDeep: { openDeep() }, onRead: { store.s.scienceRead = true })
             case .themes:
                 ThemesView(store: store, sea: sea) { go(.surface) }
             case .guardian:
-                GuardView(sea: sea, model: guardModel, deep: store.s.isSupporter, onDeep: openDeep, onClose: { go(.surface) })
+                GuardView(sea: sea, model: guardModel, deep: store.s.isSupporter, onDeep: { openDeep(.apps) }, onClose: { go(.surface) })
             case .surface:
                 tabs
             }
@@ -184,7 +185,7 @@ struct RootView: View {
             .background { seaCopy }
             .tag(Tab.surf)
 
-            JournalView(store: store, sea: sea, onDeep: openDeep)
+            JournalView(store: store, sea: sea, onDeep: { openDeep(.patterns) })
                 .tabItem { Label("Journal", image: "tab-journal") }
                 .background { seaCopy }
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink on the sand
@@ -198,7 +199,7 @@ struct RootView: View {
 
             YouView(store: store, sea: sea, guardModel: guardModel,
                     onGuard: { go(.guardian) },
-                    onDeep: openDeep,
+                    onDeep: { openDeep($0) },
                     onReplay: {
                         tab = .surf
                         store.s.hasOnboarded = false
@@ -234,7 +235,8 @@ struct RootView: View {
         withAnimation(.easeInOut(duration: 0.45)) { mode = m }
     }
 
-    private func openDeep() {
+    private func openDeep(_ reason: DeepReason = .general) {
+        deepReason = reason
         withAnimation(.easeInOut(duration: 0.35)) { showDeep = true }
     }
 
