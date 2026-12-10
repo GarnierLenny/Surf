@@ -114,7 +114,7 @@ struct RootView: View {
 
     @ViewBuilder private var layer: some View {
         if !store.s.hasOnboarded {
-            OnboardingView(store: store, sea: sea) { ride in
+            OnboardingView(store: store, sea: sea, guardModel: guardModel) { ride in
                 withAnimation {
                     if ride {
                         rideIntercepted = false

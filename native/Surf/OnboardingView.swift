@@ -1,7 +1,9 @@
+import FamilyControls
 import SwiftUI
 
-// The first run: ten steps that dive from the sky to the seabed, then rise to the
-// surface. Every step's copy is 1.0's, word for word.
+// The first run: eleven steps that dive from the sky to the seabed, then rise to the
+// surface. 1.0's copy, word for word, plus 2.0's Guard step (canvas 1.5): setting up
+// the trigger is part of arriving.
 
 private let reasonsList = [
     "Reclaim my time", "Sleep better", "Save money", "Feel in control",
@@ -17,7 +19,7 @@ private let timePhrase: [TimeBucket: String] = [
     .late: "late at night", .allday: "all day long",
 ]
 
-private enum Step: CaseIterable { case welcome, science, urges, timing, why, vision, future, mirror, privacy, arrival }
+private enum Step: CaseIterable { case welcome, science, urges, timing, guardApps, why, vision, future, mirror, privacy, arrival }
 
 /// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
 /// water, sand ink on the seabed.
@@ -27,6 +29,7 @@ private let schemes: [Scheme] = [
     Scheme(ink: Color(hex: 0x0a2a3a), inkDim: Color(hex: 0x35617a), accent: Color(hex: 0x0e7c99), line: Color(hex: 0x8fbdd4), inputBg: Color(hex: 0xe6f2f7)),
     Scheme(ink: Color(hex: 0xf2fbfe), inkDim: Color(hex: 0xcfeaf4), accent: Color(hex: 0x7fe6f2), line: .rgba(255, 255, 255, 0.35), inputBg: .rgba(4, 24, 36, 0.45)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb9d6e4), accent: Color(hex: 0x6fddee), line: .rgba(255, 255, 255, 0.3), inputBg: .rgba(4, 22, 32, 0.5)),
+    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb0cddc), accent: Color(hex: 0x62d7ea), line: .rgba(255, 255, 255, 0.28), inputBg: .rgba(4, 21, 31, 0.5)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xa9c6d6), accent: Color(hex: 0x5ad1e6), line: .rgba(255, 255, 255, 0.26), inputBg: .rgba(4, 20, 30, 0.5)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x9fbccc), accent: Color(hex: 0x5ad1e6), line: .rgba(255, 255, 255, 0.22), inputBg: .rgba(5, 18, 28, 0.55)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x1b4761), inputBg: Color(hex: 0x0f2c40)),
@@ -38,6 +41,7 @@ private let schemes: [Scheme] = [
 struct OnboardingView: View {
     @Bindable var store: Store
     let sea: Sea
+    let guardModel: GuardModel
     /// Back at the surface; `ride` = go straight into a wave.
     let onSurface: (_ ride: Bool) -> Void
 
@@ -48,6 +52,9 @@ struct OnboardingView: View {
     @State private var diving = false
     @State private var surfacing = false
     @State private var noteText = ""
+    @State private var picking = false
+    @State private var draft = FamilyActivitySelection()
+    @State private var guardProblem: String?
 
     private let steps = Step.allCases
     private var sc: Scheme { schemes[min(index, schemes.count - 1)] }
@@ -98,6 +105,19 @@ struct OnboardingView: View {
             sea.depth.to(0, 1500, Easing.inOutCubic)
             withAnimation { shown = 0 }
         }
+        .familyActivityPicker(headerText: "Pick the app that pulls you.",
+                              footerText: freeGuardedApps == 1 ? "Surf guards one app." : nil,
+                              isPresented: $picking, selection: $draft)
+        .onChange(of: picking) { _, open in
+            guard !open, draft != guardModel.selection else { return }
+            if guardModel.guardApps(draft) {
+                guardProblem = nil
+                Haptic.success()
+            } else {
+                guardProblem = "One app for now. Pick the one that pulls you most."
+                draft = guardModel.selection
+            }
+        }
     }
 
     // MARK: Moving between steps
@@ -113,6 +133,7 @@ struct OnboardingView: View {
         if reduceMotion {
             sea.depth.to(d, 420, Easing.inOutCubic)
             DispatchQueue.main.async { withAnimation { index = target; shown = target } }
+            if steps[target] == .guardApps { store.s.guardIntroSeen = true }
             return
         }
         diving = true
@@ -125,6 +146,8 @@ struct OnboardingView: View {
             index = target
             withAnimation { shown = target }
             diving = false
+            // Seen here, the Guard doesn't need its own introduction after the first run.
+            if steps[target] == .guardApps { store.s.guardIntroSeen = true }
         }
     }
 
@@ -136,6 +159,19 @@ struct OnboardingView: View {
     }
 
     private func skip() { surface(after: 1100, ride: false) }
+
+    /// Apple's Screen Time permission, then Apple's app picker.
+    private func chooseApp() {
+        Haptic.selection()
+        Task {
+            guard await guardModel.authorize() else {
+                guardProblem = "Surf needs Screen Time permission for this. You can set it up later from You."
+                return
+            }
+            draft = guardModel.selection
+            picking = true
+        }
+    }
 
     private func surface(after ms: Double, ride: Bool) {
         withAnimation(.easeInOut(duration: 0.25)) { surfacing = true }
@@ -230,6 +266,23 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
                 }
+            case .guardApps:
+                kicker("Guard your apps")
+                h1("Meet the urge\nwhere it starts.")
+                lede("Pick the app that pulls you. When you open it, Surf steps in first, and you choose: ride the wave, or carry on.")
+                if let app = guardModel.app {
+                    HStack(spacing: 12) {
+                        Label(app).labelStyle(.titleAndIcon).font(.system(size: 17, weight: .bold)).foregroundStyle(sc.ink)
+                        Spacer(minLength: 8)
+                        Text("Guarded").surf(13, .heavy).foregroundStyle(sc.accent)
+                    }
+                    .padding(16)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(sc.inputBg))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(sc.line, lineWidth: 1))
+                    .padding(.top, 22)
+                }
+                if let guardProblem { hint(guardProblem) }
+                hint("Apple shows the picker. Surf never learns which app you chose, and nothing leaves your phone.")
             case .why:
                 kicker("Your why")
                 h1("What’s this for?")
@@ -266,9 +319,16 @@ struct OnboardingView: View {
             Spacer(minLength: 24)
             footer(for: step)
             // People often install mid-craving: help first, setup later.
-            if step == .welcome || step == .arrival {
-                Button { step == .welcome ? surface(after: 1100, ride: true) : rise(ride: false) } label: {
-                    Text(step == .welcome ? "An urge right now? Ride a wave first" : "Not now, take me to the surface")
+            if step == .welcome || step == .arrival || (step == .guardApps && guardModel.app == nil) {
+                Button {
+                    switch step {
+                    case .welcome: surface(after: 1100, ride: true)
+                    case .guardApps: go(1)
+                    default: rise(ride: false)
+                    }
+                } label: {
+                    Text(step == .welcome ? "An urge right now? Ride a wave first"
+                         : step == .guardApps ? "Not now" : "Not now, take me to the surface")
                         .surf(15, .semibold).foregroundStyle(sc.inkDim)
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
@@ -283,6 +343,7 @@ struct OnboardingView: View {
         case .welcome: "Show me"
         case .future: noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip this" : "Save it"
         case .arrival: "Ride my first wave"
+        case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
         default: "Continue"
         }
         HStack(spacing: 12) {
@@ -292,7 +353,9 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(Bare())
             }
-            CTA(title: label, color: sc.accent) { step == .arrival ? rise(ride: true) : go(1) }
+            CTA(title: label, color: sc.accent) {
+                if step == .arrival { rise(ride: true) } else if step == .guardApps && guardModel.app == nil { chooseApp() } else { go(1) }
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
