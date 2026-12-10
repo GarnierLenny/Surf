@@ -22,8 +22,29 @@ struct DeepTests {
         #expect(SeaTheme.active(s) == .sunlit) // picked, then Deep lapsed: back to Sunlit, the pick kept
         s.isSupporter = true
         #expect(SeaTheme.active(s) == .aurora)
-        s.activeThemeId = "dawn" // an earned day sea: not live yet
+        s.activeThemeId = "dawn" // an earned day sea, not earned yet
         #expect(SeaTheme.active(s) == .sunlit)
+    }
+
+    @Test func dayAndNightSeasAreEarnedByRiding() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let day = 86_400_000.0
+        let start = (cal.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 22))!.timeIntervalSince1970) * 1000
+        var s = SurfState()
+        s.entries = (0..<6).map { i in // six days at sea, every wave at 10 pm
+            WaveEntry(id: "w\(i)", timestamp: start + Double(i) * day, urgeType: .vape, intensityBefore: 6,
+                      intensityAfter: 3, outcome: i == 2 ? .wiped : .surfed, secondsRode: 90)
+        }
+        #expect(!SeaTheme.dawn.unlocked(s))
+        #expect(SeaTheme.dawn.earn?.have(s) == 6)
+        #expect(SeaTheme.moonlit.earn?.have(s) == 6) // a wave you gave in to still counts
+        s.entries.append(WaveEntry(id: "w7", timestamp: start + 6 * day, urgeType: .vape, intensityBefore: 6,
+                                   intensityAfter: 3, outcome: .surfed, secondsRode: 90))
+        #expect(SeaTheme.dawn.unlocked(s))
+        s.activeThemeId = "dawn"
+        #expect(SeaTheme.active(s) == .dawn)
+        #expect(!SeaTheme.lagoon.unlocked(s))
     }
 
     @Test func patternsCountTheWeekAndEachUrge() {

@@ -41,8 +41,7 @@ struct ThemesView: View {
     @State private var fading = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The seas you can live on today: Sunlit, and Deep's four night seas. The earned day
-    /// seas join once earning them is built.
+    /// Sunlit, the five seas you earn, then Deep's four night seas.
     private var seas: [WaveTheme] { SeaTheme.all.compactMap { s in waveThemes.first { $0.id == s.id } } }
 
     var body: some View {
@@ -64,12 +63,13 @@ struct ThemesView: View {
             let width = geo.size.width
             let living = SeaTheme.active(store.s)
             let theme = SeaTheme.with(focused ?? living.id)
-            let locked = theme.deep && !store.s.isSupporter
+            let locked = !theme.unlocked(store.s)
             ZStack(alignment: .topTrailing) {
                 VStack(spacing: 4) {
                     Spacer()
                     Text(theme.name).surf(24, .heavy).tracking(-0.4).foregroundStyle(Ocean.text).seaShadow()
-                    Text(theme == living ? "The sea you live on" : locked ? "A night sea, with Surf Deep" : "Yours to live on")
+                    Text(theme == living ? "The sea you live on" : !locked ? "Yours to live on"
+                         : theme.deep ? "A night sea, with Surf Deep" : earnLine(theme))
                         .surf(14, .semibold).foregroundStyle(Ocean.label).seaShadow()
                     Button { use(theme, locked: locked) } label: {
                         Text(locked ? "Get it with Surf Deep" : "Live on this sea").surf(15, .heavy).foregroundStyle(Ocean.bgDeep)
@@ -77,13 +77,14 @@ struct ThemesView: View {
                             .background(Capsule().fill(Color(hex: theme.accent)))
                     }
                     .buttonStyle(Pressable())
-                    .opacity(theme == living ? 0 : 1)
-                    .disabled(theme == living)
+                    .opacity(theme == living || (locked && !theme.deep) ? 0 : 1) // an earned sea can't be bought
+                    .disabled(theme == living || (locked && !theme.deep))
                     .padding(.top, 10).padding(.bottom, 16)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: itemGap) {
                             ForEach(seas) { t in
                                 card(t, current: t.id == living.id)
+                                    .onTapGesture { withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.45)) { focused = t.id } }
                                     // The centred card stands tall; neighbours shrink away on one baseline.
                                     .visualEffect { content, proxy in
                                         let k = min(1, abs(proxy.frame(in: .global).midX - width / 2) / (itemW + itemGap))
@@ -126,6 +127,12 @@ struct ThemesView: View {
         }
     }
 
+    /// "Earn it with 7 days at sea · 3 so far".
+    private func earnLine(_ t: SeaTheme) -> String {
+        guard let e = t.earn else { return "" }
+        return "Earn it with \(e.label) · \(e.have(store.s)) so far"
+    }
+
     private func use(_ t: SeaTheme, locked: Bool) {
         if locked {
             Haptic.selection()
@@ -142,12 +149,15 @@ struct ThemesView: View {
     }
 
     private func card(_ t: WaveTheme, current: Bool) -> some View {
-        let locked = t.supporter && !store.s.isSupporter
+        let sea = SeaTheme.with(t.id)
+        let locked = !sea.unlocked(store.s)
+        let tag = current ? "Current" : !locked ? "Yours" : sea.deep ? "Deep"
+            : sea.earn.map { "\(min($0.have(store.s), $0.need))/\($0.need)" } ?? ""
         return VStack(spacing: 8) {
             SeaPreview(theme: t)
                 .frame(width: pvW, height: pvH)
                 .clipShape(RoundedRectangle(cornerRadius: 13))
-            Text(current ? "Current" : locked ? "Deep" : "Yours").surf(12, .bold).foregroundStyle(current ? Ocean.crest : Ocean.textDim)
+            Text(tag).surf(12, .bold).monospacedDigit().foregroundStyle(current ? Ocean.crest : Ocean.textDim)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(current ? Color.rgba(90, 209, 230, 0.16) : Color.rgba(6, 22, 32, 0.55)))
         }
@@ -155,7 +165,9 @@ struct ThemesView: View {
         .frame(width: itemW, height: itemH, alignment: .top)
         .glassCard()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(t.name), \(current ? "current" : locked ? "with Surf Deep" : "yours")")
+        .accessibilityLabel("\(t.name), \(current ? "current" : !locked ? "yours" : sea.deep ? "with Surf Deep" : earnLine(sea))")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { focused = t.id }
     }
 }
 

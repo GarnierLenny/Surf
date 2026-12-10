@@ -2,12 +2,39 @@ import SwiftUI
 
 // The seas you can live on. A sea recolours the whole dive scene, sky to seabed: the
 // gradient at every depth, the light (sun or moon), the swells and their foam, the rays.
-// Sunlit is everyone's. The four night seas come with Surf Deep and bring weather:
-// plankton that glows, an aurora, petals drifting down, a storm. ("Earn the days, Deep
-// adds the nights": the earned day seas come later, once earning them is built.)
+// "Earn the days, Deep adds the nights": Sunlit is everyone's; five still seas are earned
+// by riding (days at sea, waves, waves at night: facts Surf can see, never bought, never
+// from what you answer); the four night seas come with Surf Deep and bring weather.
 
 struct SeaTheme: Equatable {
     enum Weather { case none, plankton, aurora, petals, storm }
+
+    /// How a free sea is earned.
+    enum Earn {
+        case days(Int), waves(Int), lateWaves(Int) // late: ridden between 9 pm and 5 am
+
+        var need: Int { switch self { case .days(let n), .waves(let n), .lateWaves(let n): n } }
+
+        func have(_ s: SurfState) -> Int {
+            switch self {
+            case .days: return Reef.collect(s).days
+            case .waves: return s.entries.count
+            case .lateWaves:
+                return s.entries.filter {
+                    let h = Calendar.current.component(.hour, from: Date(timeIntervalSince1970: $0.timestamp / 1000))
+                    return h >= 21 || h < 5
+                }.count
+            }
+        }
+
+        var label: String {
+            switch self {
+            case .days(let n): "\(n) days at sea"
+            case .waves(let n): "\(n) waves"
+            case .lateWaves(let n): "\(n) waves after 9 pm"
+            }
+        }
+    }
 
     let id: String
     let name: String
@@ -25,6 +52,7 @@ struct SeaTheme: Equatable {
     let chop: Double // how rough the surface is
     let accent: UInt32 // buttons and highlights shown over this sea
     let weather: Weather
+    var earn: Earn? = nil // a free sea you earn by riding
 
     static func == (a: SeaTheme, b: SeaTheme) -> Bool { a.id == b.id }
 
@@ -73,15 +101,70 @@ struct SeaTheme: Equatable {
         foamSoft: (0xcfd9e0, 0.35), foamBright: (0xf0f4f6, 0.85),
         ray: 0xb8c8d2, rayOp: 0.3, chop: 1.5, accent: 0xb8d4e3, weather: .storm)
 
-    /// Deep's seas, in the order they're shown.
+    // MARK: Earned, free forever, still
+
+    static let dawn = SeaTheme(
+        id: "dawn", name: "Dawn", deep: false,
+        gradTop: [0x3a2f5e, 0x7a3f63, 0x2c6a86, 0x0a3648, 0x040d16],
+        gradBottom: [0xff9e6b, 0xffc08a, 0x0e3a4e, 0x051520, 0x02080e],
+        night: false, light: 0xffd9a0, clouds: 0.8, cloudTint: 0xffd2c0,
+        swellBack: (0xffb38a, 0.3), swellMid: (0x4a6a8a, 0.9), swellFront: [0x4a6a8a, 0x2a3f5e, 0x0a1a2a],
+        foamSoft: (0xffd9a0, 0.35), foamBright: (0xfff4e6, 0.85),
+        ray: 0xffd9a0, rayOp: 0.8, chop: 1, accent: 0xffb38a, weather: .none, earn: .days(7))
+
+    static let lagoon = SeaTheme(
+        id: "lagoon", name: "Lagoon", deep: false,
+        gradTop: [0x4fb6e8, 0x62c4ec, 0x22b4bf, 0x0c5a66, 0x04161c],
+        gradBottom: [0xd8f4ff, 0xe0f8ff, 0x1a8f99, 0x073038, 0x020c10],
+        night: false, light: 0xfff6d8, clouds: 1, cloudTint: 0xffffff,
+        swellBack: (0x9ff7ec, 0.4), swellMid: (0x3fd6cf, 0.9), swellFront: [0x3fd6cf, 0x1a9aa5, 0x0a4a55],
+        foamSoft: (0xe0fffb, 0.4), foamBright: (0xffffff, 0.9),
+        ray: 0xe0fffb, rayOp: 1, chop: 0.8, accent: 0x5fe6dc, weather: .none, earn: .days(60))
+
+    static let goldenHour = SeaTheme(
+        id: "golden-hour", name: "Golden hour", deep: false,
+        gradTop: [0x6a6fae, 0xc98a5a, 0x8a6a3a, 0x2a2414, 0x0a0806],
+        gradBottom: [0xffc070, 0xffd890, 0x5a4a2a, 0x1a1408, 0x050402],
+        night: false, light: 0xffcf70, clouds: 0.9, cloudTint: 0xffe0b0,
+        swellBack: (0xffd890, 0.35), swellMid: (0xb07a3a, 0.9), swellFront: [0xb07a3a, 0x6a4a22, 0x24180a],
+        foamSoft: (0xffe6b0, 0.4), foamBright: (0xfff6e0, 0.9),
+        ray: 0xffe0a0, rayOp: 1, chop: 1, accent: 0xffc870, weather: .none, earn: .waves(250))
+
+    static let moonlit = SeaTheme(
+        id: "moonlit", name: "Moonlit", deep: false,
+        gradTop: [0x0e1a2e, 0x16263e, 0x2a4a6a, 0x101e30, 0x04080e],
+        gradBottom: [0x2a3f5e, 0x34506e, 0x183048, 0x08121e, 0x02050a],
+        night: true, light: 0xf2f6ff, clouds: 0.25, cloudTint: 0xa8b8cc,
+        swellBack: (0xcfe0f5, 0.2), swellMid: (0x2a4a6a, 0.92), swellFront: [0x2a4a6a, 0x16283c, 0x060c16],
+        foamSoft: (0xcfe0f5, 0.3), foamBright: (0xf2f6ff, 0.85),
+        ray: 0xcfe0f5, rayOp: 0.5, chop: 0.8, accent: 0xcfe0f5, weather: .none, earn: .lateWaves(50))
+
+    static let kelpForest = SeaTheme(
+        id: "kelp-forest", name: "Kelp forest", deep: false,
+        gradTop: [0x5aa9b8, 0x6ab8c0, 0x3f8a6a, 0x123a2a, 0x040e0a],
+        gradBottom: [0xcfe8dc, 0xd6eee2, 0x1e5a40, 0x081e14, 0x020805],
+        night: false, light: 0xfff2c0, clouds: 0.8, cloudTint: 0xffffff,
+        swellBack: (0xa8e6c8, 0.35), swellMid: (0x3f8a6a, 0.9), swellFront: [0x3f8a6a, 0x1e5a40, 0x082416],
+        foamSoft: (0xe6f8ec, 0.35), foamBright: (0xffffff, 0.85),
+        ray: 0xe6f8ec, rayOp: 0.9, chop: 1, accent: 0x7fd9a8, weather: .none, earn: .days(150))
+
+    /// The free seas you earn, then Deep's, in the order they're shown.
+    static let earned = [dawn, lagoon, goldenHour, moonlit, kelpForest]
     static let night = [bioluminescent, aurora, midnightBloom, storm]
-    static let all = [sunlit] + night
+    static let all = [sunlit] + earned + night
 
     static func with(_ id: String) -> SeaTheme { all.first { $0.id == id } ?? sunlit }
 
-    /// The sea you live on: a night sea only while you have Deep.
+    /// Whether this sea is yours to live on: earned ones once earned, night ones with Deep.
+    func unlocked(_ s: SurfState) -> Bool {
+        if deep { return s.isSupporter }
+        if let earn { return earn.have(s) >= earn.need }
+        return true
+    }
+
+    /// The sea you live on: the one you picked while it's yours, else Sunlit (the pick is kept).
     static func active(_ s: SurfState) -> SeaTheme {
         let t = with(s.activeThemeId)
-        return t.deep && !s.isSupporter ? sunlit : t
+        return t.unlocked(s) ? t : sunlit
     }
 }
