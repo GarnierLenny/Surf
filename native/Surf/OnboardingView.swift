@@ -240,6 +240,11 @@ struct OnboardingView: View {
         }
     }
 
+    /// 11.5's lanterns: your reasons in the order you picked them, then "" for your own words.
+    private var lanterns: [String] {
+        store.s.reasons + (store.s.whyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? [] : [""])
+    }
+
     /// "a", "a and b", "a, b and c"; nil when there is nothing to say.
     private func joined(_ items: [String], _ word: String) -> String? {
         items.count < 2 ? items.first : items.dropLast().joined(separator: ", ") + " \(word) " + items[items.count - 1]
@@ -335,8 +340,13 @@ struct OnboardingView: View {
                 if store.s.checkIn != nil { hint("On. You can change the time from You.") }
                 if let checkInProblem { hint(checkInProblem) }
             case .why:
+                // 11.5: each reason lights a lantern over your sea.
+                LanternSky(lit: lanterns)
+                    .animation(.spring(duration: 0.9, bounce: 0.2), value: lanterns)
+                    .padding(.bottom, 24)
                 kicker("Your why")
                 h1("What’s this for?")
+                hint("Each one you pick lights a lantern over your sea.")
                 Flow(spacing: 10) {
                     ForEach(reasonsList, id: \.text) { r in
                         chip(r.text, icon: r.symbol, on: store.s.reasons.contains(r.text)) { store.toggleReason(r.text) }
@@ -489,7 +499,7 @@ private struct SkyArc: View, Animatable {
         (0.83, [0.33, 0.33, 0.58], [0.96, 0.62, 0.44]), (0.94, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
         (1, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
     ]
-    private static let stars: [(x: Double, y: Double, r: Double)] = [
+    static let stars: [(x: Double, y: Double, r: Double)] = [
         (0.08, 0.2, 1.2), (0.17, 0.55, 0.9), (0.26, 0.12, 1), (0.34, 0.4, 1.3), (0.43, 0.22, 0.8), (0.55, 0.5, 1),
         (0.62, 0.15, 1.2), (0.71, 0.35, 0.9), (0.8, 0.1, 1.1), (0.88, 0.45, 0.8), (0.94, 0.25, 1.2), (0.48, 0.65, 0.9),
     ]
@@ -559,4 +569,80 @@ private struct SkyArc: View, Animatable {
     }
 
     private func color(_ v: SIMD3<Double>) -> Color { Color(red: v.x, green: v.y, blue: v.z) }
+}
+
+// MARK: - 11.5 Lanterns
+
+/// A window of night over your sea for 11.5: each reason you pick lights a lantern that rises
+/// out of the water and hangs over it, bobbing (still under Reduce Motion). Your own words light
+/// one too. Only a picture: the chips are the answer.
+private struct LanternSky: View {
+    let lit: [String] // reasons, "" = your own words
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func slot(_ r: String) -> (x: Double, y: Double, symbol: String) {
+        let i = reasonsList.firstIndex { $0.text == r } ?? reasonsList.count
+        return (0.09 + Double(i) * 0.1025, i.isMultiple(of: 2) ? 0.62 : 0.3,
+                i < reasonsList.count ? reasonsList[i].symbol : "quote.bubble")
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height, horizon = h - 26
+            TimelineView(.animation(paused: reduceMotion || lit.isEmpty)) { tl in
+                let clock = tl.date.timeIntervalSinceReferenceDate
+                let bob = { (x: Double) in reduceMotion ? 0 : sin(clock * 1.3 + x * 9) * 3 }
+                ZStack {
+                    LinearGradient(colors: [Color(hex: 0x0a142e), Color(hex: 0x22355a)], startPoint: .top, endPoint: .bottom)
+                    Canvas { ctx, size in
+                        for s in SkyArc.stars {
+                            ctx.fill(Path(ellipseIn: CGRect(x: s.x * w - s.r, y: s.y * horizon - s.r, width: 2 * s.r, height: 2 * s.r)),
+                                     with: .color(.white.opacity(0.8)))
+                        }
+                        ctx.fill(Path(CGRect(x: 0, y: horizon, width: w, height: h - horizon)), with: .color(Color(hex: 0x14304a)))
+                        ctx.stroke(Path { p in
+                            p.move(to: CGPoint(x: 0, y: horizon))
+                            for i in 1...24 {
+                                let x = w * Double(i) / 24
+                                p.addLine(to: CGPoint(x: x, y: horizon + sin(Double(i) * 1.1 + clock * 0.8) * 1.2))
+                            }
+                        }, with: .color(.white.opacity(0.7)), lineWidth: 2)
+                        // Each lantern's light on the water.
+                        for r in lit {
+                            let x = slot(r).x * w
+                            ctx.fill(Path(ellipseIn: CGRect(x: x - 11, y: horizon + 7 - bob(slot(r).x) * 0.3, width: 22, height: 5)),
+                                     with: .color(Color(hex: 0xffd98a).opacity(0.35)))
+                        }
+                    }
+                    ForEach(lit, id: \.self) { r in
+                        let s = slot(r)
+                        Lantern(symbol: s.symbol)
+                            .position(x: s.x * w, y: s.y * horizon + bob(s.x))
+                            .transition(.offset(y: 70).combined(with: .opacity))
+                    }
+                }
+            }
+        }
+        .frame(height: 140)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A paper lantern with your reason's sign on it.
+private struct Lantern: View {
+    let symbol: String
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(hex: 0xffd98a).opacity(0.25)).frame(width: 56, height: 56).blur(radius: 8)
+            VStack(spacing: 0) {
+                Capsule().fill(Color(hex: 0xc98f3a)).frame(width: 12, height: 4)
+                RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xffd98a)).frame(width: 26, height: 30)
+                    .overlay(Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(Color(hex: 0x7a4a12)))
+            }
+        }
+    }
 }
