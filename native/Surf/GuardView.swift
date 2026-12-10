@@ -75,7 +75,7 @@ struct GuardView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("The Guard").surf(14, .bold).tracking(1).textCase(.uppercase).foregroundStyle(Ocean.crest).padding(.bottom, 12)
-                    Text("Catch the urge\nbefore it catches you.").surf(34, .heavy, lh: 39).tracking(-0.6).foregroundStyle(Ocean.text).seaShadow(0.4)
+                    Text("Meet the urge\nwhere it starts.").surf(34, .heavy, lh: 39).tracking(-0.6).foregroundStyle(Ocean.text).seaShadow(0.4)
                     Text("When you open the app you guard, Surf steps in first: ride the wave, or carry on. A gentle pause, never a block.")
                         .surf(17, .medium, lh: 25).foregroundStyle(Ocean.textDim).seaShadow(0.4).padding(.top, 18)
 
