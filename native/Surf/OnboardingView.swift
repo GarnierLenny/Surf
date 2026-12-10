@@ -2,7 +2,7 @@ import FamilyControls
 import ManagedSettings
 import SwiftUI
 
-// The first run: eleven steps that dive from the sky to the seabed, then rise to the
+// The first run: ten steps that dive from the sky to the seabed, then rise to the
 // surface. 1.0's copy, word for word, plus 2.0's Guard and check-in steps (canvas 1.5,
 // 1.6): setting up the triggers is part of arriving.
 
@@ -32,7 +32,7 @@ private let timePhrase: [TimeBucket: String] = [
     .late: "late at night", .allday: "all day long",
 ]
 
-private enum Step: CaseIterable { case feel, urges, timing, before, guardApps, checkIns, why, vision, future, mirror, privacy, arrival }
+private enum Step: CaseIterable { case feel, urges, timing, before, guardApps, checkIns, why, future, mirror, arrival }
 
 /// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
 /// water, sand ink on the seabed.
@@ -45,10 +45,8 @@ private let schemes: [Scheme] = [
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xb0cddc), accent: Color(hex: 0x62d7ea), line: .rgba(255, 255, 255, 0.28), inputBg: .rgba(4, 21, 31, 0.5)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xadcad9), accent: Color(hex: 0x5ed4e8), line: .rgba(255, 255, 255, 0.27), inputBg: .rgba(4, 20, 30, 0.5)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0xa9c6d6), accent: Color(hex: 0x5ad1e6), line: .rgba(255, 255, 255, 0.26), inputBg: .rgba(4, 20, 30, 0.5)),
-    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x9fbccc), accent: Color(hex: 0x5ad1e6), line: .rgba(255, 255, 255, 0.22), inputBg: .rgba(5, 18, 28, 0.55)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x1b4761), inputBg: Color(hex: 0x0f2c40)),
     Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x163a50), inputBg: Color(hex: 0x0d2636)),
-    Scheme(ink: Color(hex: 0xeaf4fb), inkDim: Color(hex: 0x8fb0c6), accent: Color(hex: 0x5ad1e6), line: Color(hex: 0x12303f), inputBg: Color(hex: 0x0b2230)),
     Scheme(ink: Color(hex: 0x241704), inkDim: Color(hex: 0x5a4522), accent: Color(hex: 0x0e6f57), line: Color(hex: 0xb8974e), inputBg: Color(hex: 0xf0e2b0)),
 ]
 
@@ -327,6 +325,7 @@ struct OnboardingView: View {
                     }
                 }
                 .padding(.top, 22)
+                hint("Only this phone will ever know what you pick.").padding(.top, 8)
             case .timing:
                 // 11.4: one answer for every urge; the sky shows what you pick.
                 SkyArc(times: store.times)
@@ -382,10 +381,6 @@ struct OnboardingView: View {
                 }
                 .padding(.top, 22)
                 input("In your words (optional)", text: $store.s.whyText, tall: false)
-            case .vision:
-                kicker("What you get back")
-                h1("Picture what\ncomes back.")
-                lede("The hours you don’t lose. The clearer mornings. The money you don’t spend without thinking. The version of you that feels a little more free.")
             case .future:
                 kicker("A note for the hard moment")
                 h1("Write to your\nfuture self.")
@@ -410,10 +405,6 @@ struct OnboardingView: View {
                 h1("This is you,\nright now.")
                 lede("You’re here to ride \(urgesSentence).\(whenLine) \(whyLine)")
                 lede("We’ll be here for those moments. No fixing, no judging. Just the wave, and you, riding it.").padding(.top, -2)
-            case .privacy:
-                kicker("Yours alone")
-                h1("Nothing ever\nleaves your phone.")
-                lede("No account, no cloud, no tracking. Your waves, your notes, your why: stored only here.")
             case .arrival:
                 kicker("You’ve seen the deep")
                 h1("Now ride your\nfirst wave.")
