@@ -248,7 +248,6 @@ private let wordSize: Double = {
 }()
 
 /// Seas whose underwater letters keep the shader's own aqua.
-private let aquaSeas: Set<String> = ["night-sea", "lagoon"]
 
 private func wordText(_ color: Color) -> Text {
     Text("SURF").font(.custom("HelveticaNeue-Medium", size: wordSize)).tracking(wordSize * 0.03).foregroundStyle(color)
@@ -384,18 +383,11 @@ struct SeaPreview: View {
                 dot(blur(4), pvW * 0.76, pvH * 0.2, 6, rgba(220, 232, 250, 0.25))
                 dot(ctx, pvW * 0.76, pvH * 0.2, 4, Color(hex: 0xe6eef5))
                 dot(ctx, pvW * 0.76 + 1.6, pvH * 0.2 - 1.2, 3.4, Color(hex: 0x01040a))
-            default: // Night Sea: a gentle day, soft clouds and a pair of distant birds
+            default: // Sunlit: a gentle day and soft clouds
                 ctx.fill(full, with: grad([Color(hex: 0x5aa9d6), Color(hex: 0xa8d4ec), Color(hex: 0xd6eaf2)], 0, seaY + 4, [0, 0.55, 1]))
                 dot(blur(5), pvW * 0.24, pvH * 0.38, 7, rgba(255, 255, 255, 0.7))
                 dot(blur(6), pvW * 0.33, pvH * 0.36, 9, rgba(255, 255, 255, 0.7))
                 dot(blur(5), pvW * 0.62, pvH * 0.14, 6, rgba(255, 255, 255, 0.7))
-                var birds = Path()
-                for (bx, by, s) in [(pvW * 0.4, pvH * 0.3, 3.2), (pvW * 0.52, pvH * 0.24, 2.4)] {
-                    birds.move(to: CGPoint(x: bx - s, y: by))
-                    birds.addQuadCurve(to: CGPoint(x: bx, y: by), control: CGPoint(x: bx - s / 2, y: by - s * 0.9))
-                    birds.addQuadCurve(to: CGPoint(x: bx + s, y: by), control: CGPoint(x: bx + s / 2, y: by - s * 0.9))
-                }
-                line(birds, .color(rgba(13, 50, 71, 0.55)), 1)
                 dot(blur(7), pvW * 0.76, pvH * 0.2, 11, Color(hex: 0xfff6d8))
                 dot(ctx, pvW * 0.76, pvH * 0.2, 6, Color(hex: 0xfff6d8))
             }
@@ -496,15 +488,11 @@ struct SeaPreview: View {
             deep.draw(ctx.resolve(wordText(theme.waveTop)), in: box.offsetBy(dx: 0, dy: wordSize * 0.09))
             var refr = ctx
             refr.clip(to: water)
-            // The shader paints Night Sea's aqua; each sea takes its own crest colour instead
-            // (filters run last-added first, so these two apply after the shader).
-            if !aquaSeas.contains(theme.id) {
-                refr.addFilter(.colorMultiply(theme.crest))
-                refr.addFilter(.grayscale(1))
-            }
+            let sea = SeaTheme.with(theme.id) // the same underwater colours as the real sea
             refr.addFilter(.layerShader(
                 ShaderLibrary.wordmark(.float(seaY), .float(1e9), .float(0), .float(0), .float(wordSize * 0.4),
-                                       .float(wordSize * 0.03), .float(wordSize * 0.065), .float(2.2), .float(1)),
+                                       .float(wordSize * 0.03), .float(wordSize * 0.065), .float(2.2), .float(1),
+                                       .color(Color(hex: sea.wordTop)), .color(Color(hex: sea.wordDeep))),
                 maxSampleOffset: CGSize(width: wordSize * 0.2, height: 0)))
             let white = ctx.resolve(wordText(.white))
             refr.drawLayer { $0.draw(white, in: box) }

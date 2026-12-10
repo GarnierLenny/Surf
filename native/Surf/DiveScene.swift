@@ -626,14 +626,15 @@ private struct Painter {
         deep.clip(to: below)
         deep.opacity *= 0.35 * fade
         deep.addFilter(.blur(radius: 2.6))
-        deep.drawLayer { letters($0, L, hex(0x1f6684), dy: 14) }
+        deep.drawLayer { letters($0, L, hex(th.wordShade), dy: 14) }
 
         var refr = strip
         let wrap = { (v: Double) in Float(v.truncatingRemainder(dividingBy: 2 * .pi)) }
         refr.addFilter(.layerShader(
             ShaderLibrary.wordmark(.float(DiveScene.surfaceY(d, h) + 6), .float(w), .float(wrap(t * 0.0019 + 2.4)),
                                    .float(wrap(-t * 0.00133 + 2.4)), .float(size * 0.4), .float(size * 0.03),
-                                   .float(size * 0.05), .float(t * 0.00055 * m), .float(fade)),
+                                   .float(size * 0.05), .float(t * 0.00055 * m), .float(fade),
+                                   .color(hex(th.wordTop)), .color(hex(th.wordDeep))),
             maxSampleOffset: CGSize(width: size * 0.12, height: 0)))
         refr.drawLayer { letters($0, L, .white) }
 
@@ -641,13 +642,13 @@ private struct Painter {
         var air = strip
         air.clip(to: above)
         air.opacity *= fade
-        air.addFilter(.shadow(color: .rgba(6, 34, 48, 0.28), radius: 7, x: 0, y: 5))
+        air.addFilter(.shadow(color: hex(th.wordShadow, 0.28), radius: 7, x: 0, y: 5))
         let baseline = waterY + size * 0.36
         air.drawLayer { l in
             l.clipToLayer { letters($0, L, .white) }
             l.fill(Path(CGRect(x: 0, y: top, width: w, height: size)), with: .linearGradient(
-                Gradient(stops: [.init(color: .white, location: 0), .init(color: hex(0xeef8fc), location: 0.72),
-                                 .init(color: hex(0xc4e6f1), location: 1)]),
+                Gradient(stops: [.init(color: .white, location: 0), .init(color: hex(th.wordMist), location: 0.72),
+                                 .init(color: hex(th.wordIce), location: 1)]),
                 startPoint: CGPoint(x: 0, y: baseline - size * 0.75), endPoint: CGPoint(x: 0, y: waterY + 8)))
         }
     }
@@ -1211,20 +1212,106 @@ extension Painter {
         }
     }
 
-    /// Midnight Bloom: petals drifting down through the night, turning as they fall.
+    /// Midnight Bloom: petals drift down through the night, touch the swell with a tiny ripple,
+    /// float a while, then slowly sink. Each petal lives one unbroken cycle with fixed lengths,
+    /// so diving never makes one jump, and each state starts from where, how fast and at what
+    /// angle the last one left it. A raft of petals always floats on the crest, more hang just under it.
     func petals(_ ctx: GraphicsContext) {
         let op = band(d, [0, 0.6, 0.85], [1, 1, 0])
         guard op > 0 else { return }
         let colors: [UInt32] = [0xf3b6e0, 0xc9a2ff, 0xffe6f4]
-        let span = h + 60
-        for i in 0..<26 {
+        let surface = surfaceOpacity
+        var petal = Path()
+        petal.addEllipse(in: CGRect(x: -5, y: -2.6, width: 10, height: 5.2))
+        func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
+        func tilt(_ x: Double) -> Double { atan2(crestY(x + 4) - crestY(x - 4), 8) } // lie along the swell
+        // The raft: petals that always float, rocking and drifting on the crest.
+        if surface > 0 {
+            // Under it, for depth: petals hanging 3 to 15 pt down, dimmer, smaller and riding
+            // less of the swell the deeper they are, drifting slower than the raft above.
+            let level = DiveScene.surfaceY(d, h) + 6
+            for i in 0..<20 {
+                let s = Double(i) + 90
+                let r1 = hash01(s * 12.99), r2 = hash01(s * 78.23), r3 = hash01(s * 3.17)
+                let down = 3 + 12 * r3, keep = 1 - down / 30
+                let x = wrap(r1 * (w + 40) + t * 0.0025 * (r2 - 0.5), w + 40) - 20
+                ctx.group(op * surface * (0.6 - 0.025 * down), x: x, y: level + (crestY(x) - level) * keep + down,
+                          sx: 1 - down / 40, sy: 0.6 - down / 60, rot: tilt(x) * keep + sin(t * 0.0006 + s) * 0.2)
+                    .fill(petal, hex(colors[i % 3]))
+            }
+            for i in 0..<36 {
+                let s = Double(i) + 40
+                let r1 = hash01(s * 12.99), r2 = hash01(s * 78.23), r3 = hash01(s * 3.17)
+                let x = wrap(r1 * (w + 40) + t * 0.004 * (r2 - 0.5), w + 40) - 20
+                ctx.group(op * surface * (0.65 + 0.3 * r2), x: x, y: crestY(x) - 1 + (r2 - 0.5) * 4,
+                          sx: 0.85 + 0.35 * r3, sy: 0.7, rot: tilt(x) + sin(t * 0.001 + s) * 0.12)
+                    .fill(petal, hex(colors[i % 3]))
+            }
+        }
+        let top = -30.0, bottom = h + 30
+        for i in 0..<30 {
             let s = Double(i)
-            let r1 = hash01(s * 12.99), r2 = hash01(s * 78.23), r3 = hash01(s * 3.17)
-            let y = wrap(r2 * span + t * (0.012 + 0.02 * r3) - d * h * 2 * m, span) - 30
-            let x = r1 * w + sin(t * 0.0009 * (0.6 + r2) + s) * 26
-            var p = Path()
-            p.addEllipse(in: CGRect(x: -5, y: -2.6, width: 10, height: 5.2))
-            ctx.group(op * (0.55 + 0.4 * r3), x: x, y: y, rot: t * 0.0015 * (r3 - 0.5) + s).fill(p, hex(colors[i % 3]))
+            let r1 = hash01(s * 12.99), r2 = hash01(s * 78.23), r3 = hash01(s * 3.17), r4 = hash01(s * 51.7)
+            let fall = 11_000 + 7_000 * r3, float = 4_000 + 8_000 * r4, sink = 36_000 + 12_000 * r3 // ms
+            let period = fall + float + sink
+            let a = wrap(t + r2 * period, period) // ms into this petal's cycle; it restarts off screen
+            let sway = 0.0007 * (0.7 + r2), flutter = 0.0011 * (0.7 + r3), drift = 0.004 * (r1 - 0.5)
+            let x0 = r1 * (w + 40) - 20
+            func airX(_ tt: Double) -> Double { x0 + sin(tt * sway + s) * 22 }
+            func airRot(_ tt: Double) -> Double { (r4 - 0.5) * 0.8 + sin(tt * flutter + s * 1.3) * 0.9 }
+            func airSy(_ tt: Double) -> Double { 0.3 + 0.7 * abs(cos(tt * flutter * 0.8 + s)) } // turning over
+            var x: Double, y: Double, rot: Double, sy: Double, alpha = 0.6 + 0.35 * r3
+            if a < fall {
+                // Falling: linear, a petal falls at its terminal speed, straight onto the moving crest.
+                x = airX(t)
+                y = top + (crestY(x) - 1 - top) * (a / fall)
+                rot = airRot(t); sy = airSy(t)
+            } else {
+                // On the water: the sideways speed it landed with dies away, it dips 2 pt at the
+                // touch and comes back up, and it settles flat in 700 ms (ease-out, no faster than it turned in the air).
+                let landed = t - a + fall, landX = airX(landed)
+                let carry = cos(landed * sway + s) * 22 * sway * 450 // its sideways speed × 450 ms
+                let dt = min(a - fall, float)
+                x = landX + carry * (1 - exp(-dt / 450)) + drift * dt
+                let settle = 1 - pow(1 - min(1, dt / 700), 2)
+                rot = mix(airRot(landed), tilt(x) + sin(t * 0.001 + s) * 0.12, settle)
+                sy = mix(airSy(landed), 0.7, settle)
+                if a < fall + float {
+                    y = crestY(x) - 1 + 2.2 * (dt / 180) * exp(1 - dt / 180)
+                    if surface > 0 { ripple(ctx, x: landX, dt: a - fall, op: op * surface) }
+                } else {
+                    // Sinking: it slips under slowly, then goes down steadily, far slower than it fell.
+                    let under = a - fall - float, u = under / sink
+                    let k = 0.12, f = (u < k ? u * u / (2 * k) : u - k / 2) / (1 - k / 2)
+                    let e = min(1, u / 0.1), ease = e * e * (3 - 2 * e)
+                    x += drift * under + sin(t * sway + s) * 10 * ease
+                    y = mix(crestY(x) - 1, bottom, f)
+                    rot = mix(rot, sin(t * flutter * 0.4 + s) * 0.7, ease)
+                    sy = mix(sy, 0.45 + 0.5 * abs(cos(t * flutter * 0.3 + s)), ease)
+                    alpha *= 1 - 0.5 * f
+                }
+            }
+            ctx.group(op * alpha, x: x, y: y, sy: sy, rot: rot).fill(petal, hex(colors[i % 3]))
+        }
+    }
+
+    /// A petal's touch on the water: three droplets hop 4 pt up against the sky and fall back,
+    /// and two tiny rings open around it and fade within a second. Ease-out, and the rings
+    /// start as a small ring, never from nothing.
+    func ripple(_ ctx: GraphicsContext, x: Double, dt: Double, op: Double) {
+        let y = crestY(x) - 1
+        for (delay, reach, strength) in [(0.0, 11.0, 0.7), (140.0, 6.5, 0.45)] {
+            let p = (dt - delay) / 900
+            guard p > 0, p < 1 else { continue }
+            let r = 2 + reach * (1 - pow(1 - p, 4))
+            ctx.group(op * strength * min(1, p * 15) * pow(1 - p, 1.5))
+                .stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r * 0.4, width: r * 2, height: r * 0.8)), hex(0xffffff), 1)
+        }
+        guard dt < 380 else { return }
+        for (vx, vy) in [(-0.02, 0.045), (0.006, 0.055), (0.024, 0.04)] { // pt per ms, thrown up
+            let up = vy * dt - 0.00025 * dt * dt / 2
+            guard up > -1 else { continue }
+            ctx.circle(x + vx * dt, y - 2 - up, 0.9, hex(0xffe6f4, op * 0.85 * (1 - dt / 380)))
         }
     }
 }

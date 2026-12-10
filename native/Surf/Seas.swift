@@ -164,6 +164,25 @@ struct SeaTheme: Equatable {
         return true
     }
 
+    // The SURF letters in this sea: their underwater half is light near the surface and takes
+    // the water's colour deeper down; above the water they shade to this sea's ice, never a
+    // stray blue. Sunlit keeps its original aqua.
+    var wordTop: UInt32 { self == .sunlit ? 0xcdf5fb : Self.blend(foamSoft.0, 0xffffff, 0.3) }
+    var wordDeep: UInt32 { self == .sunlit ? 0x2a7f9c : Self.blend(swellFront[0], foamSoft.0, 0.3) }
+    var wordShade: UInt32 { self == .sunlit ? 0x1f6684 : swellFront[1] }
+    var wordIce: UInt32 { self == .sunlit ? 0xc4e6f1 : Self.blend(foamSoft.0, 0xffffff, 0.55) }
+    var wordMist: UInt32 { self == .sunlit ? 0xeef8fc : Self.blend(foamSoft.0, 0xffffff, 0.85) }
+    var wordShadow: UInt32 { self == .sunlit ? 0x062230 : swellFront[2] }
+
+    /// Two colours mixed channel by channel, k = 0 → a, 1 → b.
+    static func blend(_ a: UInt32, _ b: UInt32, _ k: Double) -> UInt32 {
+        func mix(_ shift: UInt32) -> UInt32 {
+            let x = Double((a >> shift) & 0xff), y = Double((b >> shift) & 0xff)
+            return UInt32((x * (1 - k) + y * k).rounded()) << shift
+        }
+        return mix(16) | mix(8) | mix(0)
+    }
+
     /// The sea you live on: the one you picked while it's yours, else Sunlit (the pick is kept).
     static func active(_ s: SurfState) -> SeaTheme {
         let t = with(s.activeThemeId)
