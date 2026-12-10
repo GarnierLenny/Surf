@@ -401,6 +401,10 @@ struct OnboardingView: View {
                     .padding(.top, 20)
                 PeakLine(bottle: sealing, landed: sunk).padding(.top, 20)
             case .mirror:
+                // 11.7, the peak: everything you said, as one scene.
+                YourSea(hour: CheckIns.hardest(store.s), urges: store.s.selectedUrges, reasons: store.s.reasons,
+                        note: store.s.futureNotes.first != nil || !noteEmpty)
+                    .padding(.bottom, 24)
                 kicker("Here’s what we heard")
                 h1("This is you,\nright now.")
                 lede("You’re here to ride \(urgesSentence).\(whenLine) \(whyLine)")
@@ -437,6 +441,7 @@ struct OnboardingView: View {
         let label: String = switch step {
         case .feel: "Make it mine"
         case .future: noteEmpty ? "Skip this" : "Seal it"
+        case .mirror: "That’s me"
         case .arrival: "Ride my first wave"
         case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
         case .checkIns: store.s.checkIn == nil ? "Turn on check-ins" : "Continue"
@@ -533,6 +538,14 @@ private struct SkyArc: View, Animatable {
         (0.83, [0.33, 0.33, 0.58], [0.96, 0.62, 0.44]), (0.94, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
         (1, [0.04, 0.08, 0.18], [0.13, 0.21, 0.35]),
     ]
+    /// The sky at hour t: its top and horizon colours, and how much of it is night.
+    static func sky(_ t: Double) -> (top: SIMD3<Double>, low: SIMD3<Double>, night: Double) {
+        let i = max(skies.firstIndex { $0.t > t } ?? skies.count - 1, 1)
+        let (s0, s1) = (skies[i - 1], skies[i])
+        let f = min(max((t - s0.t) / (s1.t - s0.t), 0), 1)
+        return (s0.top + (s1.top - s0.top) * f, s0.low + (s1.low - s0.low) * f, min(max((t - 0.86) / 0.08, 0), 1))
+    }
+
     static let stars: [(x: Double, y: Double, r: Double)] = [
         (0.08, 0.2, 1.2), (0.17, 0.55, 0.9), (0.26, 0.12, 1), (0.34, 0.4, 1.3), (0.43, 0.22, 0.8), (0.55, 0.5, 1),
         (0.62, 0.15, 1.2), (0.71, 0.35, 0.9), (0.8, 0.1, 1.1), (0.88, 0.45, 0.8), (0.94, 0.25, 1.2), (0.48, 0.65, 0.9),
@@ -541,17 +554,12 @@ private struct SkyArc: View, Animatable {
     var body: some View {
         Canvas { ctx, size in
             let w = size.width, h = size.height, pad = 28.0, horizon = h - 26
-            let night = min(max((t - 0.86) / 0.08, 0), 1)
+            let (topV, lowV, night) = Self.sky(t)
             let control = CGPoint(x: w / 2, y: 2 * 26 - horizon) // the arc tops out 26pt from the top
             func point(_ u: Double) -> CGPoint {
                 let a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u
                 return CGPoint(x: a * pad + b * control.x + c * (w - pad), y: (a + c) * horizon + b * control.y)
             }
-            let i = max(Self.skies.firstIndex { $0.t > t } ?? Self.skies.count - 1, 1)
-            let (s0, s1) = (Self.skies[i - 1], Self.skies[i])
-            let f = min(max((t - s0.t) / (s1.t - s0.t), 0), 1)
-            let topV = s0.top + (s1.top - s0.top) * f, lowV = s0.low + (s1.low - s0.low) * f
-
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
                 Gradient(colors: [color(topV), color(lowV)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: horizon)))
             for s in Self.stars where night > 0 {
@@ -789,4 +797,85 @@ private struct MessageBottle: View {
                 .frame(width: 22, height: 32)
         }
     }
+}
+
+// MARK: - 11.7 Your sea
+
+/// 11.7, the peak of the first run: everything you said as one scene. The sky at the hour it
+/// hits hardest, a lantern for each reason, each urge riding a wave of its own, your note in
+/// its bottle. Still under Reduce Motion.
+private struct YourSea: View {
+    let hour: TimeBucket?
+    let urges: [UrgeType]
+    let reasons: [String]
+    let note: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let t = hour.flatMap { b in SkyArc.stops.first { $0.bucket == b }?.t } ?? 0.96 // all day or unsaid: night
+        let (topV, lowV, night) = SkyArc.sky(t)
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height, horizon = h * 0.56
+            TimelineView(.animation(paused: reduceMotion)) { tl in
+                let clock = tl.date.timeIntervalSinceReferenceDate
+                let bob = { (seed: Double) in reduceMotion ? 0 : sin(clock * 1.2 + seed * 7) * 3 }
+                ZStack(alignment: .topLeading) {
+                    Canvas { ctx, size in
+                        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: horizon)), with: .linearGradient(
+                            Gradient(colors: [color(topV), color(lowV)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: horizon)))
+                        for s in SkyArc.stars where night > 0 {
+                            ctx.fill(Path(ellipseIn: CGRect(x: s.x * w - s.r, y: s.y * horizon - s.r, width: 2 * s.r, height: 2 * s.r)),
+                                     with: .color(.white.opacity(0.85 * night)))
+                        }
+                        // The sun, or the moon, over your sea.
+                        let c = CGPoint(x: w * 0.86, y: horizon * 0.24)
+                        let body = night > 0.5 ? Color(red: 0.9, green: 0.93, blue: 0.96) : Color(red: 1, green: 0.9, blue: 0.63)
+                        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 24, y: c.y - 24, width: 48, height: 48)), with: .color(body.opacity(night > 0.5 ? 0.08 : 0.25)))
+                        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 12, y: c.y - 12, width: 24, height: 24)), with: .color(body))
+                        if night > 0.5 {
+                            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 16, width: 22, height: 22)), with: .color(color(topV + (lowV - topV) * 0.24)))
+                        }
+                        // The water, and each urge's own swell on it.
+                        ctx.fill(Path(CGRect(x: 0, y: horizon, width: w, height: h - horizon)), with: .linearGradient(
+                            Gradient(colors: [Color(hex: 0x1d4f6b).opacity(0.6 + 0.4 * (1 - night)), Color(hex: 0x0b1f30)]),
+                            startPoint: CGPoint(x: 0, y: horizon), endPoint: CGPoint(x: 0, y: h)))
+                        var surface = Path()
+                        surface.move(to: CGPoint(x: 0, y: horizon))
+                        for i in 1...40 {
+                            let x = w * Double(i) / 40
+                            var y = horizon + sin(Double(i) * 0.9 + clock * 0.8) * 1.2
+                            for (k, _) in urges.enumerated() {
+                                let ux = w * Double(k + 1) / Double(urges.count + 1)
+                                y -= 14 * exp(-pow((x - ux) / 26, 2)) * (1 + 0.15 * sin(clock * 1.2 + Double(k) * 7))
+                            }
+                            surface.addLine(to: CGPoint(x: x, y: y))
+                        }
+                        ctx.stroke(surface, with: .color(.white.opacity(0.75)), lineWidth: 2.5)
+                    }
+                    ForEach(Array(reasons.enumerated()), id: \.element) { i, r in
+                        let symbol = reasonsList.first { $0.text == r }?.symbol ?? "quote.bubble"
+                        Lantern(symbol: symbol).scaleEffect(0.72)
+                            .position(x: w * (0.1 + 0.62 * Double(i) / Double(max(reasons.count - 1, 1))),
+                                      y: horizon * (i.isMultiple(of: 2) ? 0.28 : 0.5) + bob(Double(i)))
+                    }
+                    ForEach(Array(urges.enumerated()), id: \.element) { k, u in
+                        Image(systemName: u.symbol).font(.system(size: 12, weight: .bold)).foregroundStyle(Ocean.bgDeep)
+                            .frame(width: 28, height: 28).background(Circle().fill(Ocean.crest))
+                            .position(x: w * Double(k + 1) / Double(urges.count + 1), y: horizon - 32 + bob(Double(k) + 0.5))
+                    }
+                    if note {
+                        MessageBottle().rotationEffect(.degrees(12 + bob(3) * 2))
+                            .position(x: w * 0.5, y: horizon + (h - horizon) * 0.55 + bob(2))
+                    }
+                }
+            }
+        }
+        .frame(height: 230)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func color(_ v: SIMD3<Double>) -> Color { Color(red: v.x, green: v.y, blue: v.z) }
 }
