@@ -35,12 +35,31 @@ struct ThemesView: View {
     let onDeep: (String) -> Void // a night sea, without Deep: the paywall, on that sea
     let onClose: () -> Void
     @State private var focused: String?
+    /// The sea you were looking at, drawn over the real one and fading out as the next arrives.
+    @State private var from = Sea()
+    @State private var fromOpacity = 0.0
+    @State private var fading = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The seas you can live on today: Sunlit, and Deep's four night seas. The earned day
     /// seas join once earning them is built.
     private var seas: [WaveTheme] { SeaTheme.all.compactMap { s in waveThemes.first { $0.id == s.id } } }
 
     var body: some View {
+        ZStack {
+            if fading {
+                DiveScene(sea: from, reef: [], motion: reduceMotion ? 0.15 : 1).opacity(fromOpacity)
+            }
+            picker
+        }
+        .onAppear {
+            sea.depth.to(DiveScene.surfaceDepth, 900, Easing.inOutCubic)
+            focused = SeaTheme.active(store.s).id
+        }
+        .onDisappear { sea.theme = SeaTheme.active(store.s) }
+    }
+
+    private var picker: some View {
         GeometryReader { geo in
             let width = geo.size.width
             let living = SeaTheme.active(store.s)
@@ -81,18 +100,30 @@ struct ThemesView: View {
                     .frame(height: itemH)
                     .onChange(of: focused) {
                         Haptic.selection()
-                        sea.theme = SeaTheme.with(focused ?? living.id) // the real sea becomes the one you look at
+                        show(SeaTheme.with(focused ?? living.id)) // the real sea becomes the one you look at
                     }
                 }
                 .padding(.bottom, 22)
                 CloseOrb(action: close).padding(.trailing, 24).padding(.top, 12)
             }
         }
-        .onAppear {
-            sea.depth.to(DiveScene.surfaceDepth, 900, Easing.inOutCubic)
-            focused = SeaTheme.active(store.s).id
+    }
+
+    /// The real sea switches at once; a copy of the old one, on the same clock and at the same
+    /// depth, sits on top and fades out, so one sea melts into the next.
+    private func show(_ next: SeaTheme) {
+        guard next != sea.theme else { return }
+        from.theme = sea.theme
+        from.depth.set(sea.depth.value)
+        from.wordmark.set(sea.wordmark.value)
+        fromOpacity = 1
+        fading = true
+        sea.theme = next
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: reduceMotion ? 0.35 : 0.7)) { fromOpacity = 0 } completion: {
+                if fromOpacity == 0 { fading = false }
+            }
         }
-        .onDisappear { sea.theme = SeaTheme.active(store.s) }
     }
 
     private func use(_ t: SeaTheme, locked: Bool) {
