@@ -96,4 +96,9 @@ struct MigrationTests {
         store.toggleTime(.midday)
         #expect(store.times == [.midday])
     }
+
+    @Test func anOldSingleCheckInBecomesTheFirstOfMany() throws {
+        let s = try JSONDecoder().decode(SurfState.self, from: Data(#"{"checkIn": 1320}"#.utf8))
+        #expect(s.checkIns == [1320])
+    }
 }

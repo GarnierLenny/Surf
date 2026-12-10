@@ -48,6 +48,14 @@ struct ReefTests {
         #expect(CheckIns.minutes(for: CheckIns.hardest(s)) == 22 * 60)
     }
 
+    @Test func theCheckInSpeaksToHowYouFeelEveryOtherDay() {
+        var s = SurfState()
+        #expect(!CheckIns.line(for: s, 0).contains("?")) // no feelings said: the usual words
+        s.feelings = ["Tired", "Not sure"]
+        #expect(CheckIns.line(for: s, 0).hasPrefix("Tired?"))
+        #expect(!CheckIns.line(for: s, 1).hasPrefix("Tired?"))
+    }
+
     @Test func theGuardBringsATurtleAndAComebackAPufferfish() {
         let c = Reef.collect(state([wave(t0), wave(t0 + 2 * day, guardCaught: true), wave(t0 + 12 * day)]), calendar: cal)
         #expect(c.wavePiece["w\(Int(t0 + 2 * day))"] == "turtle")

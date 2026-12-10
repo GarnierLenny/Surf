@@ -435,7 +435,7 @@ private struct CheckInRow: View {
     @State private var open = false
 
     var body: some View {
-        let at = store.s.checkIn
+        let times = store.s.checkIns.sorted()
         let hard = CheckIns.hardest(store.s).map { ["morning": "mornings", "midday": "middays", "evening": "evenings",
                                                      "late": "late nights", "allday": "all day"][$0.rawValue] ?? "" }
         Button {
@@ -447,8 +447,9 @@ private struct CheckInRow: View {
                     .frame(width: 44, height: 44)
                     .background(Circle().fill(Shallows.line))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(at.map { "Check-in at \(CheckIns.label($0))" } ?? "Daily check-in").surf(15, .heavy).foregroundStyle(Shallows.ink)
-                    Text(at == nil ? "Off · a nudge at your hardest time" : hard.map { "Your hardest time: \($0)" } ?? "Once a day")
+                    Text(times.isEmpty ? "Daily check-in" : "Check-in at " + times.map(CheckIns.label).joined(separator: " · "))
+                        .surf(15, .heavy).foregroundStyle(Shallows.ink)
+                    Text(times.isEmpty ? "Off · a nudge at your hardest time" : hard.map { "Your hardest time: \($0)" } ?? "Once a day")
                         .surf(12, .semibold).foregroundStyle(Shallows.dim)
                 }
                 Spacer(minLength: 0)
@@ -468,36 +469,44 @@ private struct CheckInSheet: View {
     @Bindable var store: Store
     @State private var refused = false
 
-    private var time: Binding<Date> {
+    private func time(_ i: Int) -> Binding<Date> {
         Binding(get: {
-            let m = store.s.checkIn ?? CheckIns.minutes(for: CheckIns.hardest(store.s))
+            let m = store.s.checkIns.indices.contains(i) ? store.s.checkIns[i] : CheckIns.minutes(for: CheckIns.hardest(store.s))
             return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
         }, set: { d in
+            guard store.s.checkIns.indices.contains(i) else { return }
             let p = Calendar.current.dateComponents([.hour, .minute], from: d)
-            store.s.checkIn = (p.hour ?? 19) * 60 + (p.minute ?? 0)
+            store.s.checkIns[i] = (p.hour ?? 19) * 60 + (p.minute ?? 0)
         })
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Daily check-in").surf(22, .heavy).foregroundStyle(Shallows.ink)
-            Toggle(isOn: Binding(get: { store.s.checkIn != nil }, set: { on in
+            Toggle(isOn: Binding(get: { !store.s.checkIns.isEmpty }, set: { on in
                 Haptic.selection()
                 if on {
                     Task { refused = !(await CheckIns.enable(store)) }
                 } else {
-                    store.s.checkIn = nil
+                    store.s.checkIns = []
                 }
             })) {
-                Text("Check in once a day").surf(15, .semibold).foregroundStyle(Shallows.ink)
+                Text("Check in at your hardest time").surf(15, .semibold).foregroundStyle(Shallows.ink)
             }
             .tint(Shallows.toggle)
             .padding(.top, 24)
-            if store.s.checkIn != nil {
-                DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
+            if store.s.checkIns.count == 1 {
+                DatePicker("Time", selection: time(0), displayedComponents: .hourAndMinute)
                     .datePickerStyle(.wheel).labelsHidden()
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
+            } else {
+                ForEach(store.s.checkIns.indices, id: \.self) { i in
+                    DatePicker(selection: time(i), displayedComponents: .hourAndMinute) {
+                        Text("Check-in \(i + 1)").surf(15, .semibold).foregroundStyle(Shallows.ink)
+                    }
+                    .padding(.top, 12)
+                }
             }
             if refused {
                 Text("Notifications are off for Surf. You can allow them in the Settings app.")

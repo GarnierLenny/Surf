@@ -3,7 +3,7 @@ import Observation
 import UserNotifications
 
 // Surf's notifications (10 Dec, with the UI and retention skills): help, never guilt.
-// - The check-in: once a day at your hardest time, opt-in. Skipped on a day you already
+// - The check-in: at your hardest time (or the times you tick), opt-in. Skipped on a day you already
 //   rode; scheduled a week ahead and refreshed when you open Surf, so it goes quiet on its
 //   own if you're away. Never names the urge: a lock screen is public.
 // - One comeback after a week of silence: nothing reset. Never repeated.
@@ -43,46 +43,68 @@ enum CheckIns {
         "Whatever you choose, nothing resets. Surf is here if you want it.",
     ]
 
-    /// Asks iOS once, then turns check-ins on at your hardest time. False when refused.
-    static func enable(_ store: Store) async -> Bool {
+    /// How you said you feel just before (first run), said back on alternate days. A feeling,
+    /// never the urge.
+    private static let feelingLines: [String: String] = [
+        "Bored": "Bored? That’s often when it starts. If the pull comes, ride it here: one tap, 90 seconds.",
+        "Stressed": "Stressed? Breathe with the sea for 90 seconds before anything else.",
+        "Lonely": "Feeling alone? That’s often when it rises. Surf is one tap away.",
+        "Tired": "Tired? This is often when the pull is strongest. Ride it here, 90 seconds.",
+        "Anxious": "Anxious? Let it rise and fall with the sea. One tap, 90 seconds.",
+        "Restless": "Restless? Let the wave pass before you decide. One tap, 90 seconds.",
+        "Celebrating": "Celebrating? Enjoy it. If a wave comes, Surf is one tap away.",
+    ]
+
+    /// The check-in's words on day n: every other day, how you feel just before it hits.
+    static func line(for s: SurfState, _ n: Int) -> String {
+        let felt = s.feelings.compactMap { feelingLines[$0] }
+        return !felt.isEmpty && n.isMultiple(of: 2) ? felt[(n / 2) % felt.count] : lines[n % lines.count]
+    }
+
+    /// Asks iOS once, then turns check-ins on at `times` (minutes after midnight; by default
+    /// your hardest time). False when refused.
+    static func enable(_ store: Store, at times: [Int]? = nil) async -> Bool {
         let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         guard ok else { return false }
-        store.s.checkIn = store.s.checkIn ?? minutes(for: hardest(store.s))
+        store.s.checkIns = times ?? (store.s.checkIns.isEmpty ? [minutes(for: hardest(store.s))] : store.s.checkIns)
         await refresh(store.s)
         return true
     }
 
-    /// Re-plans the next seven check-ins and the comeback from now.
+    /// Re-plans the next seven days of check-ins and the comeback from now.
     static func refresh(_ s: SurfState) async {
         let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests().map(\.identifier)
         center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix("checkin") || $0 == "comeback" })
-        guard let at = s.checkIn, await center.notificationSettings().authorizationStatus == .authorized else { return }
+        let times = s.checkIns.sorted()
+        guard let first = times.first, await center.notificationSettings().authorizationStatus == .authorized else { return }
 
         let cal = Calendar.current, now = Date()
         let rodeToday = s.entries.contains { cal.isDateInToday(Date(timeIntervalSince1970: $0.timestamp / 1000)) }
         let note = s.futureNotes.first?.text
         for day in 0..<7 {
-            guard let base = cal.date(byAdding: .day, value: day, to: now),
-                  let when = cal.date(bySettingHour: at / 60, minute: at % 60, second: 0, of: base),
-                  when > now, !(day == 0 && rodeToday) else { continue }
-            let c = UNMutableNotificationContent()
-            let n = cal.ordinality(of: .day, in: .era, for: when) ?? day
-            if let note, n % 7 == 3 {
-                c.title = "A note from you"
-                c.body = "“\(note)”"
-            } else {
-                c.title = "A gentle check-in"
-                c.body = lines[n % lines.count]
+            for (k, at) in times.enumerated() {
+                guard let base = cal.date(byAdding: .day, value: day, to: now),
+                      let when = cal.date(bySettingHour: at / 60, minute: at % 60, second: 0, of: base),
+                      when > now, !(day == 0 && rodeToday) else { continue }
+                let c = UNMutableNotificationContent()
+                let n = cal.ordinality(of: .day, in: .era, for: when) ?? day
+                if let note, n % 7 == 3, k == 0 {
+                    c.title = "A note from you"
+                    c.body = "“\(note)”"
+                } else {
+                    c.title = "A gentle check-in"
+                    c.body = line(for: s, n + k)
+                }
+                c.userInfo = ["ride": true]
+                let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: when)
+                try? await center.add(UNNotificationRequest(identifier: "checkin-\(day)-\(k)", content: c,
+                                                            trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
             }
-            c.userInfo = ["ride": true]
-            let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: when)
-            try? await center.add(UNNotificationRequest(identifier: "checkin-\(day)", content: c,
-                                                        trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
         // Away a whole week: one quiet word, then nothing until you're back.
         guard let back = cal.date(byAdding: .day, value: 7, to: now),
-              let when = cal.date(bySettingHour: at / 60, minute: at % 60, second: 0, of: back) else { return }
+              let when = cal.date(bySettingHour: first / 60, minute: first % 60, second: 0, of: back) else { return }
         let c = UNMutableNotificationContent()
         c.title = "Your reef is just as you left it"
         c.body = "Nothing reset, nothing lost. A wave is one tap away whenever you want one."

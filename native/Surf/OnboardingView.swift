@@ -32,7 +32,7 @@ private let timePhrase: [TimeBucket: String] = [
     .late: "late at night", .allday: "all day long",
 ]
 
-private enum Step: CaseIterable { case feel, urges, timing, checkIns, before, guardApps, why, future, mirror, arrival }
+private enum Step: CaseIterable { case feel, urges, before, timing, checkIns, guardApps, why, future, mirror, arrival }
 
 /// Each step's ink, matched to the sea behind it: dark ink on the sky, light in the
 /// water, sand ink on the seabed.
@@ -73,6 +73,7 @@ struct OnboardingView: View {
     @State private var draft = FamilyActivitySelection()
     @State private var guardProblem: String?
     @State private var checkInProblem: String?
+    @State private var pickedSlots: Set<TimeBucket>? // the check-in's ticks, once you touch one
 
     private let steps = Step.allCases
     private var sc: Scheme { schemes[min(index, schemes.count - 1)] }
@@ -186,7 +187,7 @@ struct OnboardingView: View {
     private func turnOnCheckIns() {
         Haptic.selection()
         Task {
-            if await CheckIns.enable(store) {
+            if await CheckIns.enable(store, at: checkInSlots.filter(tickedSlots.contains).map { CheckIns.minutes(for: $0) }) {
                 checkInProblem = nil
                 Haptic.success()
                 go(1)
@@ -194,6 +195,48 @@ struct OnboardingView: View {
                 checkInProblem = "Notifications are off for Surf. You can allow them later in the Settings app."
             }
         }
+    }
+
+    /// The check-in's slots: the times you said it hits (all day or none said: the evening).
+    private var checkInSlots: [TimeBucket] {
+        let t = TimeBucket.allCases.filter { $0 != .allday && store.times.contains($0) }
+        return t.isEmpty ? [.evening] : t
+    }
+
+    /// The slots that get a check-in: what's on, or before that your hardest time alone (one a day).
+    private var tickedSlots: Set<TimeBucket> {
+        if let pickedSlots { return pickedSlots }
+        if !store.s.checkIns.isEmpty { return Set(checkInSlots.filter { store.s.checkIns.contains(CheckIns.minutes(for: $0)) }) }
+        return [CheckIns.hardest(store.s).flatMap { checkInSlots.contains($0) ? $0 : nil } ?? checkInSlots[0]]
+    }
+
+    private func tickSlot(_ b: TimeBucket) {
+        Haptic.selection()
+        var t = tickedSlots
+        if t.contains(b) { t.remove(b) } else { t.insert(b) }
+        pickedSlots = t
+        if !store.s.checkIns.isEmpty { store.s.checkIns = checkInSlots.filter(t.contains).map { CheckIns.minutes(for: $0) } }
+    }
+
+    private func slotRow(_ b: TimeBucket) -> some View {
+        let on = tickedSlots.contains(b)
+        let item = timesList.first { $0.bucket == b }!
+        return Button { tickSlot(b) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(on ? sc.accent : sc.inkDim)
+                Image(systemName: item.symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(sc.ink)
+                Text(item.text).surf(16, .semibold).foregroundStyle(sc.ink)
+                Spacer(minLength: 8)
+                Text(CheckIns.label(CheckIns.minutes(for: b))).surf(16, .bold).foregroundStyle(on ? sc.ink : sc.inkDim)
+            }
+            .padding(.horizontal, 16)
+            .frame(height: 52)
+            .background(RoundedRectangle(cornerRadius: 16).fill(sc.inputBg))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? sc.accent : sc.line, lineWidth: 1.5))
+        }
+        .buttonStyle(Bare())
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     /// Apple's Screen Time permission, then Apple's app picker.
@@ -359,9 +402,14 @@ struct OnboardingView: View {
                 hint("Only this phone knows which one.")
             case .checkIns:
                 kicker("A gentle check-in")
-                h1("Once a day,\nat your hardest time.")
-                lede("Around \(CheckIns.label(store.s.checkIn ?? CheckIns.minutes(for: CheckIns.hardest(store.s)))), Surf checks in once. One tap opens a wave. It skips days you’ve already ridden, and goes quiet if you’re away.")
-                if store.s.checkIn != nil { hint("On. You can change the time from You.") }
+                h1("We’ll check in\nwhen it’s hardest.")
+                CheckInPreview(message: CheckIns.line(for: store.s, 0)).padding(.top, 22)
+                VStack(spacing: 10) {
+                    ForEach(checkInSlots, id: \.self) { b in slotRow(b) }
+                }
+                .padding(.top, 20)
+                hint(store.s.checkIns.isEmpty ? "It skips days you’ve already ridden, and goes quiet if you’re away."
+                                               : "On. You can change the times from You.")
                 if let checkInProblem { hint(checkInProblem) }
             case .why:
                 // 11.5: each reason lights a lantern over your sea.
@@ -415,7 +463,7 @@ struct OnboardingView: View {
             if step != .feel || felt { footer(for: step) }
             // People often install mid-craving: help first, setup later.
             if step == .feel || step == .arrival || (step == .guardApps && guardModel.app == nil)
-                || (step == .checkIns && store.s.checkIn == nil) {
+                || (step == .checkIns && store.s.checkIns.isEmpty) {
                 Button {
                     switch step {
                     case .feel: surface(after: 1100, ride: true)
@@ -441,7 +489,7 @@ struct OnboardingView: View {
         case .mirror: "That’s me"
         case .arrival: "Ride my first wave"
         case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
-        case .checkIns: store.s.checkIn == nil ? "Turn on check-ins" : "Continue"
+        case .checkIns: store.s.checkIns.isEmpty && !tickedSlots.isEmpty ? "Turn on check-ins" : "Continue"
         default: "Continue"
         }
         HStack(spacing: 12) {
@@ -454,7 +502,7 @@ struct OnboardingView: View {
             CTA(title: label, color: step == .feel ? Ocean.crest : sc.accent) { // the first step's button sits on the water
                 if step == .arrival { rise(ride: true) }
                 else if step == .guardApps && guardModel.app == nil { chooseApp() }
-                else if step == .checkIns && store.s.checkIn == nil { turnOnCheckIns() }
+                else if step == .checkIns && store.s.checkIns.isEmpty && !tickedSlots.isEmpty { turnOnCheckIns() }
                 else if step == .future && !noteEmpty { seal() }
                 else { go(1) }
             }
@@ -800,4 +848,35 @@ private struct YourSea: View {
     }
 
     private func color(_ v: SIMD3<Double>) -> Color { Color(red: v.x, green: v.y, blue: v.z) }
+}
+
+// MARK: - The check-in, as it arrives
+
+/// What the check-in looks like on your screen: a notification with your words.
+private struct CheckInPreview: View {
+    let message: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image("tab-surf").renderingMode(.template).resizable().scaledToFit().foregroundStyle(.white)
+                .padding(8)
+                .frame(width: 38, height: 38)
+                .background(RoundedRectangle(cornerRadius: 9).fill(LinearGradient(colors: [Ocean.crest, Color(hex: 0x0e6f96)],
+                                                                                  startPoint: .top, endPoint: .bottom)))
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("SURF").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text("now").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                Text("A gentle check-in").font(.system(size: 15, weight: .semibold))
+                Text(message).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 22).fill(.regularMaterial))
+        .environment(\.colorScheme, .light)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Preview of the check-in: \(message)")
+    }
 }

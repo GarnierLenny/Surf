@@ -94,7 +94,7 @@ struct RootView: View {
             pendingRide = true
         }
         // The next week of check-ins, re-planned whenever something they depend on changes.
-        .task(id: "\(store.s.checkIn ?? -1)\(store.s.entries.count)\(store.s.futureNotes.first?.id ?? "")\(scenePhase == .active)") {
+        .task(id: "\(store.s.checkIns)\(store.s.entries.count)\(store.s.futureNotes.first?.id ?? "")\(scenePhase == .active)") {
             await CheckIns.refresh(store.s)
         }
         // The shield shows your newest note to yourself.

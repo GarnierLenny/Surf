@@ -50,10 +50,13 @@ struct SurfState: Equatable {
     var scienceRead = false
     var exported = false
     var face: String? // the piece you show as yourself; nil = your first one
-    var checkIn: Int? // the daily check-in, minutes after midnight; nil = off
+    var checkIns: [Int] = [] // the daily check-ins, minutes after midnight; none = off
 }
 
 extension SurfState: Codable {
+    /// Keys an older Surf wrote: one check-in time before there could be several.
+    private enum Legacy: String, CodingKey { case checkIn }
+
     // Every key optional, so a file written by an older or newer Surf still loads.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -78,7 +81,8 @@ extension SurfState: Codable {
         scienceRead = try c.decodeIfPresent(Bool.self, forKey: .scienceRead) ?? d.scienceRead
         exported = try c.decodeIfPresent(Bool.self, forKey: .exported) ?? d.exported
         face = try c.decodeIfPresent(String.self, forKey: .face)
-        checkIn = try c.decodeIfPresent(Int.self, forKey: .checkIn)
+        checkIns = try c.decodeIfPresent([Int].self, forKey: .checkIns)
+            ?? decoder.container(keyedBy: Legacy.self).decodeIfPresent(Int.self, forKey: .checkIn).map { [$0] } ?? []
     }
 }
 
