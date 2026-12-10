@@ -210,6 +210,7 @@ final class Sea {
     var urge = 0.0                             // the first run's wave: 0 calm → 1 its crest
     var urgeX = 0.5                            // where its crest is, rolling from 1 (right) to 0 (left)
     var quake = 0.0                            // how hard the screen shakes with it (0 with the thumb off)
+    var theme = SeaTheme.sunlit                // the sea you live on (or the one being previewed)
 }
 
 // MARK: - Haptics (1.0's expo-haptics table)

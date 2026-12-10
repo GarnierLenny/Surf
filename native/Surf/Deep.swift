@@ -93,6 +93,7 @@ final class Deep {
 /// Where Deep was opened from: the headline speaks to what you were trying to do.
 enum DeepReason {
     case general, apps, length, patterns, firstWave
+    case seas(String) // from the sea picker, on that night sea
 
     var title: String {
         switch self {
@@ -100,6 +101,7 @@ enum DeepReason {
         case .length: "Stay with\nthe big waves."
         case .patterns: "See when your\nwaves come."
         case .firstWave: "That was\nyour first wave."
+        case .seas: "Make the night\nyour sea."
         case .general: "Go deeper."
         }
     }
@@ -110,20 +112,21 @@ enum DeepReason {
         case .length: "Some urges don’t pass in 90 seconds. Deep adds 3 and 5 minute dives."
         case .patterns: "Your hardest hour for each urge, this week against last, how far each wave drops."
         case .firstWave: "The dive stays free forever. Deep is for going further."
+        case .seas: "Four night seas that move: plankton that glows, an aurora, falling petals, a storm. Try each one."
         case .general: "The dive is free forever. Deep is for going further."
         }
     }
 
     /// The perk you came for goes first.
-    var lead: Int { switch self { case .length: 1; case .patterns: 2; default: 0 } }
+    var lead: Int { switch self { case .length: 1; case .patterns: 2; case .seas: 3; default: 0 } }
 }
 
-/// The night sea Deep belongs to: bioluminescent water, dark as the deep, lit by plankton.
+/// The paywall's ink over a night sea; the accent comes from the sea on show.
 private enum Glow {
     static let top = Color(hex: 0x0a2340), bottom = Color(hex: 0x02080f)
     static let light = Color(hex: 0x8ffce0), soft = Color(hex: 0x5ad1e6)
     static let ink = Color(hex: 0xe6fbf6), dim = Color(hex: 0x9fc9c4), faint = Color(hex: 0x6a8f8c)
-    static let card = Color.rgba(143, 252, 224, 0.06), line = Color.rgba(143, 252, 224, 0.18)
+    static let card = Color.rgba(255, 255, 255, 0.06), line = Color.rgba(255, 255, 255, 0.16)
 }
 
 /// Surf Deep's paywall, in the bioluminescent sea: the plankton glows brighter where you
@@ -132,8 +135,26 @@ private enum Glow {
 /// in reach. A clear way out, no countdown, nothing to feel bad about.
 struct DeepView: View {
     let store: Store
-    var reason: DeepReason = .general
+    let reason: DeepReason
     let onBack: () -> Void
+    /// Deep's night seas, live behind the paywall: its own copy of the sea, just under the surface.
+    @State private var preview: Sea
+    @State private var seaID: String
+
+    init(store: Store, reason: DeepReason = .general, onBack: @escaping () -> Void) {
+        self.store = store
+        self.reason = reason
+        self.onBack = onBack
+        var id = SeaTheme.bioluminescent.id
+        if case .seas(let s) = reason, SeaTheme.with(s).deep { id = s }
+        let sea = Sea()
+        sea.depth.set(0.13)
+        sea.theme = SeaTheme.with(id)
+        _preview = State(initialValue: sea)
+        _seaID = State(initialValue: id)
+    }
+
+    private var accent: Color { Color(hex: SeaTheme.with(seaID).accent) }
 
     @State private var deep = Deep.shared
     @State private var pick = DeepProduct.yearly
@@ -142,52 +163,89 @@ struct DeepView: View {
     @State private var busy = false
     @State private var message: String?
     @State private var managing = false
-    @State private var touch: (at: CGPoint, when: Date)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let perks: [(icon: String, title: String, body: String)] = [
         ("shield.lefthalf.filled", "Guard every app", "Free guards two. Deep guards every app that pulls you."),
         ("water.waves", "Longer dives", "3 and 5 minutes, for the big waves."),
         ("chart.bar.xaxis", "Your patterns", "The hardest hour for each urge, this week against last, how far each wave drops."),
+        ("moon.stars.fill", "Four night seas", "Bioluminescent, Aurora, Midnight Bloom, Storm: alive with weather, everywhere in Surf."),
     ]
 
     var body: some View {
         let owned = store.s.isSupporter
         ZStack(alignment: .topTrailing) {
-            LinearGradient(colors: [Glow.top, Glow.bottom], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            Plankton(touch: touch).ignoresSafeArea()
+            DiveScene(sea: preview, reef: [], motion: reduceMotion ? 0.15 : 1)
+            // The sky stays clear; the words below sit on the dark of the deep.
+            LinearGradient(stops: [.init(color: Glow.bottom.opacity(0), location: 0.3), .init(color: Glow.bottom.opacity(0.88), location: 0.62),
+                                   .init(color: Glow.bottom, location: 1)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("SURF DEEP").surf(13, .heavy).tracking(2).foregroundStyle(Glow.light)
-                        .shadow(color: Glow.light.opacity(0.7), radius: 8)
+                    Text("SURF DEEP").surf(13, .heavy).tracking(2).foregroundStyle(accent)
+                        .shadow(color: accent.opacity(0.7), radius: 8)
                         .padding(.top, 56)
                     Text(owned ? "You’re in\nthe deep." : reason.title)
                         .surf(38, .heavy, lh: 42).tracking(-0.5).foregroundStyle(Glow.ink)
-                        .shadow(color: Glow.light.opacity(0.35), radius: 18)
+                        .shadow(color: accent.opacity(0.35), radius: 18)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 12)
                     Text(owned ? "Every perk is yours. Thank you for keeping Surf going." : reason.line)
-                        .surf(17, lh: 25).foregroundStyle(Glow.dim).padding(.top, 14)
+                        .surf(17, lh: 25).foregroundStyle(Glow.ink.opacity(0.85)).seaShadow(0.5).padding(.top, 14)
 
-                    perkList.padding(.top, 30)
+                    seaChips.padding(.top, 22)
+                    perkList.padding(.top, 34)
                     if owned { ownedFooter } else { offer }
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, owned ? 40 : 190)
             }
-            .simultaneousGesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("deep"))
-                .onChanged { touch = ($0.location, Date()) })
 
             CloseOrb(action: onBack).padding(.trailing, 20).padding(.top, 8)
                 .accessibilityLabel("Not now")
         }
-        .coordinateSpace(.named("deep"))
         .safeAreaInset(edge: .bottom) { if !owned && hasPlans { buyBar } }
         .manageSubscriptionsSheet(isPresented: $managing)
         .task {
             await deep.load()
             trial = await deep.product(DeepProduct.yearly)?.subscription?.isEligibleForIntroOffer ?? false
             canRemind = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+        }
+    }
+
+    // MARK: The night seas, live
+
+    private var seaChips: some View {
+        ScrollViewReader { proxy in
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(SeaTheme.night, id: \.id) { t in
+                    let on = t.id == seaID
+                    Button {
+                        Haptic.selection()
+                        seaID = t.id
+                        preview.theme = t
+                    } label: {
+                        HStack(spacing: 7) {
+                            Circle().fill(Color(hex: t.accent)).frame(width: 9, height: 9)
+                                .shadow(color: Color(hex: t.accent).opacity(0.8), radius: 4)
+                            Text(t.name).surf(14, .bold)
+                        }
+                        .foregroundStyle(on ? Glow.bottom : Glow.ink)
+                        .padding(.horizontal, 14).frame(height: 38)
+                        .background(Capsule().fill(on ? Color(hex: t.accent) : Color.rgba(2, 8, 15, 0.45)))
+                        .overlay(Capsule().strokeBorder(on ? .clear : Glow.line, lineWidth: 1))
+                    }
+                    .buttonStyle(Pressable())
+                    .accessibilityLabel("Show \(t.name)")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .id(t.id)
+                }
+            }
+        }
+        .scrollClipDisabled()
+        .onAppear { proxy.scrollTo(seaID, anchor: .center) }
         }
     }
 
@@ -198,11 +256,11 @@ struct DeepView: View {
         return VStack(alignment: .leading, spacing: 18) {
             ForEach(ordered, id: \.title) { p in
                 HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: p.icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(Glow.light)
+                    Image(systemName: p.icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(accent)
                         .frame(width: 40, height: 40)
                         .background(Circle().fill(Glow.card))
                         .overlay(Circle().strokeBorder(Glow.line, lineWidth: 1))
-                        .shadow(color: Glow.light.opacity(0.35), radius: 10)
+                        .shadow(color: accent.opacity(0.35), radius: 10)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(p.title).surf(17, .bold).foregroundStyle(Glow.ink)
@@ -226,7 +284,7 @@ struct DeepView: View {
                     .surf(15, .semibold, lh: 21).foregroundStyle(Glow.faint)
                 if deep.loadFailed {
                     Button { Task { await deep.load() } } label: {
-                        Text("Try again").surf(15, .heavy).foregroundStyle(Glow.light).padding(.vertical, 8)
+                        Text("Try again").surf(15, .heavy).foregroundStyle(accent).padding(.vertical, 8)
                     }
                     .buttonStyle(Bare())
                 }
@@ -243,7 +301,7 @@ struct DeepView: View {
     /// Surf's one App Store review, word for word: the only social proof there is, so no more.
     private var review: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("★★★★★").font(.system(size: 13)).foregroundStyle(Glow.light).accessibilityLabel("Five stars")
+            Text("★★★★★").font(.system(size: 13)).foregroundStyle(accent).accessibilityLabel("Five stars")
             Text("“Just what I needed… beautiful and incredibly helpful.”").surf(15, .semibold, lh: 21).foregroundStyle(Glow.ink)
             Text("A review on the App Store").surf(12, .medium).foregroundStyle(Glow.faint)
         }
@@ -298,16 +356,16 @@ struct DeepView: View {
                 VStack(alignment: .leading, spacing: big ? 4 : 3) { content() }
                 Spacer(minLength: 0)
                 ZStack {
-                    Circle().strokeBorder(on ? Glow.light : Glow.line, lineWidth: 2)
-                    if on { Circle().fill(Glow.light).padding(5) }
+                    Circle().strokeBorder(on ? accent : Glow.line, lineWidth: 2)
+                    if on { Circle().fill(accent).padding(5) }
                 }
                 .frame(width: 22, height: 22)
             }
             .padding(big ? 18 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 20).fill(on ? Color.rgba(143, 252, 224, 0.12) : Glow.card))
-            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(on ? Glow.light : Glow.line, lineWidth: on ? 2 : 1))
-            .shadow(color: Glow.light.opacity(on ? 0.3 : 0), radius: 16)
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(on ? accent : Glow.line, lineWidth: on ? 2 : 1))
+            .shadow(color: accent.opacity(on ? 0.3 : 0), radius: 16)
         }
         .buttonStyle(Pressable())
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -316,7 +374,7 @@ struct DeepView: View {
     private func badge(_ t: String) -> some View {
         Text(t).surf(11, .heavy).foregroundStyle(Glow.bottom)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(Glow.light))
+            .background(Capsule().fill(accent))
     }
 
     /// The trial, day by day: nothing charged today, a reminder before the end, then the price.
@@ -331,12 +389,12 @@ struct DeepView: View {
             ForEach(steps.indices, id: \.self) { i in
                 HStack(alignment: .top, spacing: 14) {
                     VStack(spacing: 0) {
-                        Image(systemName: steps[i].2).font(.system(size: 12, weight: .bold)).foregroundStyle(i == 0 ? Glow.bottom : Glow.light)
+                        Image(systemName: steps[i].2).font(.system(size: 12, weight: .bold)).foregroundStyle(i == 0 ? Glow.bottom : accent)
                             .frame(width: 28, height: 28)
-                            .background(Circle().fill(i == 0 ? Glow.light : Glow.card))
+                            .background(Circle().fill(i == 0 ? accent : Glow.card))
                             .overlay(Circle().strokeBorder(Glow.line, lineWidth: 1))
                         if i < steps.count - 1 {
-                            Rectangle().fill(LinearGradient(colors: [Glow.light.opacity(0.6), Glow.line], startPoint: .top, endPoint: .bottom))
+                            Rectangle().fill(LinearGradient(colors: [accent.opacity(0.6), Glow.line], startPoint: .top, endPoint: .bottom))
                                 .frame(width: 2, height: 26)
                         }
                     }
@@ -386,8 +444,8 @@ struct DeepView: View {
             Button(action: buy) {
                 Text(busy ? "One moment…" : ctaTitle).surf(18, .heavy).foregroundStyle(Glow.bottom)
                     .frame(maxWidth: .infinity).frame(height: 58)
-                    .background(Capsule().fill(Glow.light))
-                    .shadow(color: Glow.light.opacity(0.55), radius: 18)
+                    .background(Capsule().fill(accent))
+                    .shadow(color: accent.opacity(0.55), radius: 18)
             }
             .buttonStyle(Pressable())
             .disabled(busy)
@@ -461,8 +519,8 @@ struct DeepView: View {
             Button(action: onBack) {
                 Text("Back to the sea").surf(18, .heavy).foregroundStyle(Glow.bottom)
                     .frame(maxWidth: .infinity).frame(height: 58)
-                    .background(Capsule().fill(Glow.light))
-                    .shadow(color: Glow.light.opacity(0.55), radius: 18)
+                    .background(Capsule().fill(accent))
+                    .shadow(color: accent.opacity(0.55), radius: 18)
             }
             .buttonStyle(Pressable())
             Button { managing = true } label: {
@@ -471,49 +529,6 @@ struct DeepView: View {
             .buttonStyle(Bare())
         }
         .padding(.top, 40)
-    }
-}
-
-/// Bioluminescent plankton: specks drift up through the dark, pulsing, and flare where your
-/// finger passes, the way the real sea lights up when something moves through it.
-/// Still under Reduce Motion.
-private struct Plankton: View {
-    let touch: (at: CGPoint, when: Date)?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tl in
-            Canvas { ctx, size in
-                let t = reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate
-                let span = size.height + 40
-                for i in 0..<72 {
-                    let s = Double(i)
-                    let r1 = hash(s * 12.9898), r2 = hash(s * 78.233), r3 = hash(s * 3.173)
-                    let x = r1 * size.width + sin(t * (0.25 + r2 * 0.35) + s) * 14
-                    let y = ((r2 * span - t * (5 + 12 * r3)).truncatingRemainder(dividingBy: span) + span)
-                        .truncatingRemainder(dividingBy: span) - 20
-                    var a = (0.2 + 0.8 * r3) * (0.3 + 0.7 * pow((sin(t * (0.7 + r1) + s * 2.1) + 1) / 2, 3))
-                    if let touch {
-                        let age = tl.date.timeIntervalSince(touch.when), d = hypot(touch.at.x - x, touch.at.y - y)
-                        if age < 1.6, d < 140 { a = min(1, a + (1 - age / 1.6) * (1 - d / 140) * 1.2) }
-                    }
-                    let r = 1 + 2 * r1
-                    let halo = CGRect(x: x - r * 6, y: y - r * 6, width: r * 12, height: r * 12)
-                    ctx.fill(Path(ellipseIn: halo),
-                             with: .radialGradient(Gradient(colors: [Color(hex: 0x8ffce0).opacity(a * 0.45), Color(hex: 0x8ffce0).opacity(0)]),
-                                                   center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 6))
-                    ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
-                             with: .color(Color(hex: 0xc9fff1).opacity(a)))
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func hash(_ v: Double) -> Double {
-        let x = sin(v) * 43758.5453
-        return x - x.rounded(.down)
     }
 }
 

@@ -347,19 +347,24 @@ private struct Painter {
     var t: Double { f.t }
     var d: Double { f.d }
     var m: Double { f.m }
+    var th: SeaTheme { sea.theme }
 
     func draw(_ ctx: GraphicsContext) {
         let rect = Path(CGRect(x: 0, y: 0, width: w, height: h))
         ctx.fill(rect, with: .linearGradient(
-            Gradient(colors: [gradientColor(d, gradStops, gradTop), gradientColor(d, gradStops, gradBottom)]),
+            Gradient(colors: [gradientColor(d, gradStops, th.gradTop), gradientColor(d, gradStops, th.gradBottom)]),
             startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
         sky(ctx)
+        if th.weather == .aurora { aurora(ctx) }
         clouds.forEach { cloud(ctx, $0) }
-        birds.forEach { bird(ctx, $0) }
+        if th.weather == .storm { storm(ctx) }
+        if !th.night && th.light != nil { birds.forEach { bird(ctx, $0) } }
         winds.forEach { wind(ctx, $0) }
         surface(ctx)
         wordmark(ctx)
         foam(ctx)
+        if th.weather == .plankton { plankton(ctx) }
+        if th.weather == .petals { petals(ctx) }
         specks(ctx)
         godRays(ctx)
         whaleLayer(ctx)
@@ -397,7 +402,7 @@ private struct Painter {
     // MARK: Rigged swimmers (parts from SeaRigs.swift, generated from the reef pieces' art)
 
     /// The water's own colour at this depth: creatures are mixed toward it, so they sit in the sea.
-    var waterColor: Color { gradientColor(max(d, 0.4), gradStops, gradTop) }
+    var waterColor: Color { gradientColor(max(d, 0.4), gradStops, th.gradTop) }
 
     /// Draws at `op` as one composite, so overlapping parts never show through each other while fading.
     func layered(_ ctx: GraphicsContext, _ op: Double, _ body: (GraphicsContext) -> Void) {
@@ -468,20 +473,27 @@ private struct Painter {
     func sky(_ ctx: GraphicsContext) {
         let op = band(d, [0, 0.25, 0.4], [1, 1, 0])
         guard op > 0 else { return }
+        if th.night { stars(ctx, op) }
+        guard let light = th.light else { return }
         // Its own gentle parallax, so it stays in the corner through the surface band.
         let c = ctx.group(op, y: h * (0.18 - d * 0.44 * m) + sin(t * 0.0004) * 6)
         let cx = w * sunX
-        c.blurred(20).circle(cx, 0, 40, hex(0xfff6d8))
-        c.circle(cx, 0, 30, hex(0xfff2c0))
+        if th.night { // the moon: smaller, cooler, a wide soft halo
+            c.blurred(26).circle(cx, 0, 46, hex(light, 0.35))
+            c.circle(cx, 0, 22, hex(light))
+        } else {
+            c.blurred(20).circle(cx, 0, 40, hex(0xfff6d8))
+            c.circle(cx, 0, 30, hex(light))
+        }
     }
 
     func cloud(_ ctx: GraphicsContext, _ cfg: Cloud) {
-        let op = band(d, [0, 0.22, 0.4], [cfg.op, cfg.op, 0])
+        let op = band(d, [0, 0.22, 0.4], [cfg.op, cfg.op, 0]) * th.clouds
         guard op > 0 else { return }
         let x = mod(t * cfg.speed + cfg.phase, w + 280) - 220
         let c = ctx.group(op, x: x, y: h * cfg.y - d * h * skyParallax * m, sx: cfg.s, sy: cfg.s)
-        c.fill(cloudPath, .white)
-        c.stroke(cloudPath, rgba(180, 210, 230, 0.5), 1)
+        c.fill(cloudPath, hex(th.cloudTint))
+        c.stroke(cloudPath, th.cloudTint == 0xffffff ? rgba(180, 210, 230, 0.5) : hex(th.cloudTint, 0.6), 1)
     }
 
     func bird(_ ctx: GraphicsContext, _ cfg: Bird) {
@@ -497,7 +509,7 @@ private struct Painter {
     }
 
     func wind(_ ctx: GraphicsContext, _ cfg: Wind) {
-        let op = band(d, [0, 0.14, 0.28], [cfg.op, cfg.op, 0])
+        let op = band(d, [0, 0.14, 0.28], [cfg.op, cfg.op, 0]) * (th == .sunlit ? 1 : 0.3)
         guard op > 0 else { return }
         let x = mod(t * cfg.speed + cfg.phase, w + cfg.len + 140) - cfg.len - 70
         let y = h * cfg.y - d * h * windParallax * m
@@ -523,7 +535,7 @@ private struct Painter {
     }
 
     /// The chop grows with the urge, up to three times at its crest.
-    var chop: Double { 1 + 2 * sea.urge }
+    var chop: Double { (1 + 2 * sea.urge) * th.chop }
 
     /// One filled swell: a wavy top edge (two summed sines) closed to the bottom.
     func swell(_ y: Double, _ amp: Double, _ freq: Double, _ phase: Double, _ speed: Double) -> Path {
@@ -544,11 +556,11 @@ private struct Painter {
         guard op > 0 else { return }
         let sy = DiveScene.surfaceY(d, h)
         let c = ctx.group(op)
-        c.fill(swell(sy - 10, 8, 2.0, 0.0, 0.0012), rgba(127, 224, 238, 0.35))
-        c.fill(swell(sy - 2, 7, 1.6, 1.3, 0.0016), rgba(47, 143, 168, 0.9))
+        c.fill(swell(sy - 10, 8, 2.0, 0.0, 0.0012), hex(th.swellBack.0, th.swellBack.1))
+        c.fill(swell(sy - 2, 7, 1.6, 1.3, 0.0016), hex(th.swellMid.0, th.swellMid.1))
         c.fill(swell(sy + 6, 9, 2.2, 2.4, 0.0019), with: .linearGradient(
-            Gradient(stops: [.init(color: hex(0x2f8fa8), location: 0), .init(color: hex(0x14526b), location: 0.45),
-                             .init(color: hex(0x072435), location: 1)]),
+            Gradient(stops: [.init(color: hex(th.swellFront[0]), location: 0), .init(color: hex(th.swellFront[1]), location: 0.45),
+                             .init(color: hex(th.swellFront[2]), location: 1)]),
             startPoint: CGPoint(x: 0, y: sy), endPoint: CGPoint(x: 0, y: h)))
     }
 
@@ -575,8 +587,9 @@ private struct Painter {
         guard op > 0 else { return }
         let p = crestPath()
         let c = ctx.group(op)
-        c.stroke(p, rgba(191, 232, 242, 0.35), 14, round: true)
-        c.stroke(p, rgba(255, 255, 255, 0.85), 4.5, round: true)
+        if th.weather == .plankton { c.blurred(8).stroke(p, hex(th.foamSoft.0, 0.5), 10, round: true) } // the crest glows
+        c.stroke(p, hex(th.foamSoft.0, th.foamSoft.1), 14, round: true)
+        c.stroke(p, hex(th.foamBright.0, th.foamBright.1), 4.5, round: true)
     }
 
     /// The four letters, each bobbing on its own phase through the waterline.
@@ -665,7 +678,7 @@ private struct Painter {
             var p = Path()
             p.m(topX - r.w * 0.4, -40); p.l(topX + r.w * 0.4, -40); p.l(botX + r.w * 1.1, h); p.l(botX - r.w * 1.1, h); p.z()
             let beam = 0.1 + 0.14 * (0.5 + 0.5 * sin(t * 0.0009 + r.phase * 2))
-            ctx.group(op * beam, x: sin(t * r.sway + r.phase) * 26).blurred(20).fill(p, hex(0xd4f0ff))
+            ctx.group(op * beam * th.rayOp, x: sin(t * r.sway + r.phase) * 26).blurred(20).fill(p, hex(th.ray))
         }
     }
 
@@ -1102,6 +1115,114 @@ private struct Painter {
             var p = Path()
             p.m(0, 0); p.l(0, s.len)
             ctx.group(op, x: w * s.x, y: y).stroke(p, hex(0xdbf3ff), s.w, round: true)
+        }
+    }
+}
+
+// MARK: - The night seas' weather (Deep)
+
+private func hash01(_ v: Double) -> Double {
+    let x = sin(v) * 43758.5453
+    return x - x.rounded(.down)
+}
+
+/// A remainder that stays positive, for things that loop.
+private func wrap(_ a: Double, _ b: Double) -> Double {
+    let r = a.truncatingRemainder(dividingBy: b)
+    return r < 0 ? r + b : r
+}
+
+extension Painter {
+    /// Stars over a night sea, twinkling, with a little of the sky's parallax.
+    func stars(_ ctx: GraphicsContext, _ op: Double) {
+        // Measured from the home's resting depth, so they sit in view at the surface.
+        let c = ctx.group(op, y: -(d - DiveScene.surfaceDepth) * h * skyParallax * m * 0.35)
+        for i in 0..<46 {
+            let s = Double(i)
+            let twinkle = 0.45 + 0.55 * (0.5 + 0.5 * sin(t * 0.002 * (0.6 + hash01(s * 3.1)) + s))
+            c.circle(hash01(s * 12.99) * w, hash01(s * 78.23) * h * 0.55, 0.6 + hash01(s * 5.7) * 1.1, hex(0xffffff, 0.85 * twinkle))
+        }
+    }
+
+    /// Aurora: three soft curtains of light that sway and breathe over the sky.
+    func aurora(_ ctx: GraphicsContext) {
+        let op = band(d, [0, 0.25, 0.4], [1, 1, 0])
+        guard op > 0 else { return }
+        let lift = -(d - DiveScene.surfaceDepth) * h * skyParallax * m * 0.5
+        let curtains: [(y: Double, color: UInt32, phase: Double)] = [(0.16, 0x7cf5b4, 0), (0.24, 0x8ffce0, 1.7), (0.1, 0xb98af0, 3.1)]
+        for (i, c) in curtains.enumerated() {
+            var p = Path()
+            for k in 0...40 {
+                let fx = Double(k) / 40
+                let y = h * c.y + lift + sin(fx * .pi * 2.2 + t * 0.00025 + c.phase) * h * 0.035
+                    + sin(fx * .pi * 5 - t * 0.0004 + c.phase) * h * 0.012
+                k == 0 ? p.m(fx * w, y) : p.l(fx * w, y)
+            }
+            let breathe = 0.55 + 0.45 * sin(t * 0.0006 + Double(i) * 2)
+            ctx.group(op * 0.55 * breathe).blurred(22).stroke(p, hex(c.color), 46, round: true)
+            ctx.group(op * 0.45 * breathe).blurred(5).stroke(p, hex(c.color), 5, round: true)
+        }
+    }
+
+    /// Storm: slanted rain down to the water and, now and then, distant lightning
+    /// (a soft flash, never under Reduce Motion).
+    func storm(_ ctx: GraphicsContext) {
+        let op = band(d, [0, 0.25, 0.4], [1, 1, 0])
+        let top = DiveScene.surfaceY(d, h)
+        guard op > 0, top > 0 else { return }
+        if m >= 1 {
+            let p = wrap(t, 11_000)
+            let flash = p < 90 ? 1 - p / 90 : (p > 220 && p < 300 ? (1 - (p - 220) / 80) * 0.6 : 0)
+            if flash > 0 { ctx.group(op * flash * 0.28).fill(Path(CGRect(x: 0, y: 0, width: w, height: top)), hex(0xdfe8f0)) }
+        }
+        var rain = Path()
+        for i in 0..<80 {
+            let s = Double(i)
+            let len = 14 + hash01(s * 7.1) * 12
+            let y = wrap(t * (0.9 + hash01(s * 3.3) * 0.6) + hash01(s * 78.2) * (top + 40), top + 40) - 20
+            guard y < top else { continue }
+            let x = hash01(s * 12.9) * (w + 60) - 30
+            rain.m(x - y * 0.12, y)
+            rain.l(x - (y + len) * 0.12, y + len)
+        }
+        ctx.group(op * 0.45).stroke(rain, hex(0xc9d6df), 1.2, round: true)
+    }
+
+    /// Bioluminescent plankton in the water: specks that pulse and drift up as you sink.
+    func plankton(_ ctx: GraphicsContext) {
+        let op = band(d, [0.06, 0.14, 0.75, 0.9], [0, 1, 1, 0])
+        guard op > 0 else { return }
+        let top = max(0, DiveScene.surfaceY(d, h))
+        let span = h - top + 40
+        guard span > 60 else { return }
+        for i in 0..<60 {
+            let s = Double(i)
+            let r1 = hash01(s * 12.99), r2 = hash01(s * 78.23), r3 = hash01(s * 3.17)
+            let x = r1 * w + sin(t * 0.0003 * (1 + r2) + s) * 14
+            let y = top + wrap(r2 * span - t * (0.004 + 0.012 * r3) - d * h * 3 * m, span) - 20
+            let a = op * (0.25 + 0.75 * r3) * (0.3 + 0.7 * pow((sin(t * 0.0012 * (0.7 + r1) + s * 2.1) + 1) / 2, 3))
+            let r = 1 + 1.8 * r1
+            ctx.fill(Path(ellipseIn: CGRect(x: x - r * 6, y: y - r * 6, width: r * 12, height: r * 12)),
+                     with: .radialGradient(Gradient(colors: [hex(0x8ffce0, a * 0.45), hex(0x8ffce0, 0)]),
+                                           center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 6))
+            ctx.circle(x, y, r, hex(0xc9fff1, a))
+        }
+    }
+
+    /// Midnight Bloom: petals drifting down through the night, turning as they fall.
+    func petals(_ ctx: GraphicsContext) {
+        let op = band(d, [0, 0.6, 0.85], [1, 1, 0])
+        guard op > 0 else { return }
+        let colors: [UInt32] = [0xf3b6e0, 0xc9a2ff, 0xffe6f4]
+        let span = h + 60
+        for i in 0..<26 {
+            let s = Double(i)
+            let r1 = hash01(s * 12.99), r2 = hash01(s * 78.23), r3 = hash01(s * 3.17)
+            let y = wrap(r2 * span + t * (0.012 + 0.02 * r3) - d * h * 2 * m, span) - 30
+            let x = r1 * w + sin(t * 0.0009 * (0.6 + r2) + s) * 26
+            var p = Path()
+            p.addEllipse(in: CGRect(x: -5, y: -2.6, width: 10, height: 5.2))
+            ctx.group(op * (0.55 + 0.4 * r3), x: x, y: y, rot: t * 0.0015 * (r3 - 0.5) + s).fill(p, hex(colors[i % 3]))
         }
     }
 }

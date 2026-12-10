@@ -70,6 +70,8 @@ struct RootView: View {
         // The first run's wave shakes everything, sea and words alike.
         .modifier(Quake(sea: sea, on: !store.s.hasOnboarded))
         .task { Deep.shared.start(store) }
+        // The sea you live on: a night sea only while you have Deep.
+        .onChange(of: SeaTheme.active(store.s).id, initial: true) { sea.theme = SeaTheme.active(store.s) }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear {
             Sound.start { sea.depth.value }
@@ -162,7 +164,7 @@ struct RootView: View {
             case .about:
                 AboutView(sea: sea, onClose: { go(.surface) }, onDeep: { openDeep() }, onRead: { store.s.scienceRead = true })
             case .themes:
-                ThemesView(store: store, sea: sea) { go(.surface) }
+                ThemesView(store: store, sea: sea, onDeep: { openDeep(.seas($0)) }) { go(.surface) }
             case .guardian:
                 GuardView(sea: sea, model: guardModel, deep: store.s.isSupporter, onDeep: { openDeep(.apps) }, onClose: { go(.surface) })
             case .surface:
@@ -200,6 +202,7 @@ struct RootView: View {
             YouView(store: store, sea: sea, guardModel: guardModel,
                     onGuard: { go(.guardian) },
                     onDeep: { openDeep($0) },
+                    onThemes: { go(.themes) },
                     onReplay: {
                         tab = .surf
                         store.s.hasOnboarded = false

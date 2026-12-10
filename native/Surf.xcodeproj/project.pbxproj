@@ -34,6 +34,7 @@
 		788D4B121D65DE2EF28B5575 /* YouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3E9A478E3C629093B915B1 /* YouView.swift */; };
 		7D84961B6BB3F14B300B6AA6 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B98664DE7079DAB50E12F65D /* AboutView.swift */; };
 		7FFF768A8BB9E1CFC8743737 /* home-music.m4a in Resources */ = {isa = PBXBuildFile; fileRef = CAECEF0EF00B6E8809D34E71 /* home-music.m4a */; };
+		859BB61A409F7CD4C60B5873 /* Seas.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16F0939BAB3CDFF1BD2E27B /* Seas.swift */; };
 		91CBD100C6FC3F30340ABA62 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157F700791BEE674A9C0EAAD /* OnboardingView.swift */; };
 		95613BBF1F409E913739310A /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11129B664346E1E25D73A7C6 /* Store.swift */; };
 		9916ABC44E2CD21D1B8E54AC /* bubble-5.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9BEC8DF580B483386694D24C /* bubble-5.m4a */; };
@@ -152,6 +153,7 @@
 		EA2D517BC950FB1932113FF2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EE284373D152CCB3B2FE2F45 /* FeelWave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeelWave.swift; sourceTree = "<group>"; };
 		F0868907E08A8A238A8381CB /* ShieldLook.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShieldLook.entitlements; sourceTree = "<group>"; };
+		F16F0939BAB3CDFF1BD2E27B /* Seas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Seas.swift; sourceTree = "<group>"; };
 		F7F8A0B6A113A54E862BBB25 /* ShieldButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldButtons.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -240,6 +242,7 @@
 				C93763E4F15243E682B8D7DA /* ReefViews.swift */,
 				99D7EACB2B3DB78E7B6E56DC /* RideView.swift */,
 				541561C6E64184A141C2AF17 /* SeaRigs.swift */,
+				F16F0939BAB3CDFF1BD2E27B /* Seas.swift */,
 				774A1E81EDD8FD4FAA92EB67 /* Sound.swift */,
 				11129B664346E1E25D73A7C6 /* Store.swift */,
 				8D0B32FAE477AEE9B1F6CAE0 /* Surf.entitlements */,
@@ -512,6 +515,7 @@
 				403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */,
 				35DDA655D054C41007A6B737 /* RideView.swift in Sources */,
 				566D29C10730ED192361352F /* SeaRigs.swift in Sources */,
+				859BB61A409F7CD4C60B5873 /* Seas.swift in Sources */,
 				2B488268B5EFDEF749808D10 /* Sound.swift in Sources */,
 				95613BBF1F409E913739310A /* Store.swift in Sources */,
 				BE4BCA268D3C2B1B7C29B1CA /* SurfApp.swift in Sources */,

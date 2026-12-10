@@ -16,6 +16,16 @@ struct DeepTests {
         #expect(s.diveLength == 90)
     }
 
+    @Test func nightSeasComeWithDeep() {
+        var s = SurfState()
+        s.activeThemeId = "aurora"
+        #expect(SeaTheme.active(s) == .sunlit) // picked, then Deep lapsed: back to Sunlit, the pick kept
+        s.isSupporter = true
+        #expect(SeaTheme.active(s) == .aurora)
+        s.activeThemeId = "dawn" // an earned day sea: not live yet
+        #expect(SeaTheme.active(s) == .sunlit)
+    }
+
     @Test func patternsCountTheWeekAndEachUrge() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!

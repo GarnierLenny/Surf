@@ -40,12 +40,22 @@ enum Face {
 }
 
 /// Night Sea as the You card shows it. ponytail: one sea until the seas are real (M2), then one palette per sea.
-private enum CardSea {
-    static let sky = [Color(hex: 0x5aa9d6), Color(hex: 0xa8d4ec)]
-    static let water = [Color(hex: 0x3a9bb5), Color(hex: 0x1b5f78)]
+/// Your sea, painted small for the You card: its sky, its water, its light.
+private struct CardSea {
+    let sky: [Color], water: [Color], sun: Color, name: String
     static let sand = Color(hex: 0xe8c878)
-    static let sun = Color(hex: 0xfff6d8)
-    static let name = "Night Sea"
+    static let sunlit = CardSea(sky: [Color(hex: 0x5aa9d6), Color(hex: 0xa8d4ec)], water: [Color(hex: 0x3a9bb5), Color(hex: 0x1b5f78)],
+                                sun: Color(hex: 0xfff6d8), name: SeaTheme.sunlit.name)
+
+    init(sky: [Color], water: [Color], sun: Color, name: String) {
+        self.sky = sky; self.water = water; self.sun = sun; self.name = name
+    }
+
+    init(_ t: SeaTheme) {
+        guard t.id != SeaTheme.sunlit.id else { self = .sunlit; return }
+        self.init(sky: [Color(hex: t.gradTop[1]), Color(hex: t.gradBottom[1])], water: [Color(hex: t.swellFront[0]), Color(hex: t.swellFront[1])],
+                  sun: Color(hex: t.light ?? t.cloudTint), name: t.name)
+    }
 }
 
 struct YouView: View {
@@ -54,6 +64,7 @@ struct YouView: View {
     let guardModel: GuardModel
     let onGuard: () -> Void
     let onDeep: (DeepReason) -> Void
+    let onThemes: () -> Void
     let onReplay: () -> Void
     let onJournal: () -> Void
     let onReef: () -> Void
@@ -76,7 +87,7 @@ struct YouView: View {
 
                 SeaCard(face: Face.current(store.s, c), days: c.days,
                         since: first.map { "since " + day($0) } ?? "starts with your first wave",
-                        onFace: { picking = true }, onSea: nil) // the seas come back once they're real
+                        onFace: { picking = true }, onSea: onThemes, theme: SeaTheme.active(store.s))
                     .padding(.top, 24)
 
                 HStack(spacing: 12) {
@@ -237,6 +248,8 @@ private struct SeaCard: View {
     let since: String
     let onFace: () -> Void
     let onSea: (() -> Void)? // nil: the sea's name only, nothing to change yet
+    var theme = SeaTheme.sunlit
+    private var cs: CardSea { CardSea(theme) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -274,7 +287,7 @@ private struct SeaCard: View {
             Button { onSea?() } label: {
                 HStack(spacing: 6) {
                     swatch
-                    Text(CardSea.name).surf(12, .heavy)
+                    Text(cs.name).surf(12, .heavy)
                     if onSea != nil { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
                 }
                 .foregroundStyle(.white)
@@ -286,7 +299,7 @@ private struct SeaCard: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(12)
             .disabled(onSea == nil)
-            .accessibilityLabel("Your sea: \(CardSea.name)" + (onSea == nil ? "" : ". Change it"))
+            .accessibilityLabel("Your sea: \(cs.name)" + (onSea == nil ? "" : ". Change it"))
         }
         .frame(height: 200)
         .clipShape(RoundedRectangle(cornerRadius: 28))
@@ -300,10 +313,10 @@ private struct SeaCard: View {
 
     private var swatch: some View {
         ZStack {
-            LinearGradient(stops: [.init(color: CardSea.sky[0], location: 0), .init(color: CardSea.sky[0], location: 0.5),
-                                   .init(color: CardSea.water[1], location: 0.5), .init(color: CardSea.water[1], location: 1)],
+            LinearGradient(stops: [.init(color: cs.sky[0], location: 0), .init(color: cs.sky[0], location: 0.5),
+                                   .init(color: cs.water[1], location: 0.5), .init(color: cs.water[1], location: 1)],
                            startPoint: .top, endPoint: .bottom)
-            Circle().fill(CardSea.sun).frame(width: 6, height: 6).offset(x: 4, y: -5)
+            Circle().fill(cs.sun).frame(width: 6, height: 6).offset(x: 4, y: -5)
         }
         .frame(width: 24, height: 24)
         .clipShape(Circle())
@@ -314,16 +327,16 @@ private struct SeaCard: View {
         func lin(_ c: [Color], _ y0: Double, _ y1: Double) -> GraphicsContext.Shading {
             .linearGradient(Gradient(colors: c), startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: y1))
         }
-        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: sea)), with: lin(CardSea.sky, 0, sea))
+        ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: sea)), with: lin(cs.sky, 0, sea))
         // The sun, its glow breathing over 12 seconds.
         let sun = CGPoint(x: 150 * k, y: 38 * k)
         var glow = ctx
         glow.opacity = reduceMotion ? 0.8 : 0.55 + 0.45 * wave(t, 12)
         glow.fill(Path(ellipseIn: CGRect(x: sun.x - 40 * k, y: sun.y - 40 * k, width: 80 * k, height: 80 * k)),
-                  with: .radialGradient(Gradient(colors: [CardSea.sun.opacity(0.8), CardSea.sun.opacity(0)]),
+                  with: .radialGradient(Gradient(colors: [cs.sun.opacity(0.8), cs.sun.opacity(0)]),
                                         center: sun, startRadius: 0, endRadius: 40 * k))
-        ctx.fill(Path(ellipseIn: CGRect(x: sun.x - 13 * k, y: sun.y - 13 * k, width: 26 * k, height: 26 * k)), with: .color(CardSea.sun))
-        ctx.fill(Path(CGRect(x: 0, y: sea, width: w, height: size.height - sea)), with: lin(CardSea.water, sea, size.height))
+        ctx.fill(Path(ellipseIn: CGRect(x: sun.x - 13 * k, y: sun.y - 13 * k, width: 26 * k, height: 26 * k)), with: .color(cs.sun))
+        ctx.fill(Path(CGRect(x: 0, y: sea, width: w, height: size.height - sea)), with: lin(cs.water, sea, size.height))
         // The swell: crests 38 apart, drifting one full wave every 9 seconds.
         let step = 38 * k
         var swell = Path()
@@ -587,10 +600,10 @@ struct SeaFace: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(stops: [.init(color: CardSea.sky[0], location: 0), .init(color: CardSea.sky[1], location: 0.44),
-                                   .init(color: CardSea.water[0], location: 0.45), .init(color: CardSea.water[1], location: 1)],
+            LinearGradient(stops: [.init(color: CardSea.sunlit.sky[0], location: 0), .init(color: CardSea.sunlit.sky[1], location: 0.44),
+                                   .init(color: CardSea.sunlit.water[0], location: 0.45), .init(color: CardSea.sunlit.water[1], location: 1)],
                            startPoint: .top, endPoint: .bottom)
-            Circle().fill(CardSea.sun).frame(width: size * 0.13).offset(x: size * 0.22, y: -size * 0.25)
+            Circle().fill(CardSea.sunlit.sun).frame(width: size * 0.13).offset(x: size * 0.22, y: -size * 0.25)
             Ellipse().fill(CardSea.sand).frame(width: size * 1.3, height: size * 0.5).offset(y: size * 0.42)
             if let piece { PieceImage(piece: piece, size: size * 0.62).offset(y: size * 0.05) }
         }
