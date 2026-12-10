@@ -246,9 +246,9 @@ struct OnboardingView: View {
                 // not under your thumb. The title keeps its room, so the ring never moves.
                 ZStack(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 0) {
-                        h1(felt ? "It passed." : "Put your thumb\non the water.")
-                        lede(felt ? "You didn’t fight it. You just watched it go. Every wave goes down. Every single time."
-                                  : "Something will rise. You don’t have to do anything. Just stay with it.")
+                        h1(felt ? "It passed." : "An urge\nis a wave.")
+                        lede(felt ? "Every wave goes down, and you just rode your first. This ocean is yours now. Every wave you ride brings it to life."
+                                  : "Put your thumb on the water and feel one rise. Don’t do anything. Just watch.")
                     }
                     .opacity(waveStage == nil ? 1 : 0)
                     if let waveStage {
@@ -380,7 +380,7 @@ struct OnboardingView: View {
 
     @ViewBuilder private func footer(for step: Step) -> some View {
         let label: String = switch step {
-        case .feel: "Show me more"
+        case .feel: "Make it mine"
         case .future: noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Skip this" : "Save it"
         case .arrival: "Ride my first wave"
         case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"

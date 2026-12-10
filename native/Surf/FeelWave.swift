@@ -17,10 +17,10 @@ private func pull(_ t: Double) -> Double {
 }
 
 private let captions: [(until: Double, text: String)] = [
-    (2, "Something’s rising."),
-    (4.5, "It wants you to act.\nYou don’t have to."),
-    (7, "This is the peak.\nJust watch it."),
-    (10, "It’s already\ngoing down."),
+    (2, "An urge is coming."),
+    (4.5, "It gets louder.\n“Just once. Right now.”"),
+    (7, "The peak.\nIt feels like it will never stop."),
+    (10, "It’s falling.\nYou didn’t do a thing."),
     (rideSeconds, "Almost gone."),
 ]
 
@@ -82,7 +82,7 @@ struct FeelWave: View {
 
     private func stageText(_ t: Double) -> String? {
         guard !passed, holding || elapsed > 0 else { return nil }
-        if !holding { return "Stay with it.\nPut your thumb back." }
+        if !holding { return "It’s still here.\nDon’t look away." }
         return captions.first { t < $0.until }?.text
     }
 

@@ -35,7 +35,7 @@ enum CheckIns {
 
     private static let lines = [
         "This is often when it rises. If it comes, ride it: Surf is one tap away.",
-        "No need to fight anything. If a wave comes, breathe with the sea for 90 seconds.",
+        "No need to push anything away. If a wave comes, breathe with the sea for 90 seconds.",
         "Checking in. However today went, your reef is still growing.",
         "If the pull is here, let it rise and fall. One tap, 90 seconds.",
         "A wave can't stay up forever. If one is building, ride it here.",
