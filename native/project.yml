@@ -146,3 +146,22 @@ schemes:
         SurfTests: [test]
     test:
       targets: [SurfTests]
+schemes:
+  Surf:
+    build:
+      targets:
+        Surf: all
+        SurfTests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: Surf.storekit # Deep's products when run from Xcode
+    test:
+      config: Debug
+      targets:
+        - SurfTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

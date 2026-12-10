@@ -77,7 +77,7 @@ struct AboutView: View {
             Text(c.body).surf(17, lh: 26).foregroundStyle(Color(hex: 0xcfe3ee)).seaShadow().padding(.top, 18)
             if i == cards.count - 1 {
                 Button(action: onDeep) {
-                    Text("Surf is free. Leave a tip if it helped").surf(15, .bold).foregroundStyle(Ocean.crest).seaShadow()
+                    Text("The dive is free forever. Surf Deep goes further").surf(15, .bold).foregroundStyle(Ocean.crest).seaShadow()
                         .padding(.vertical, 10)
                 }
                 .buttonStyle(Bare())

@@ -10,10 +10,11 @@ import UserNotifications
 private let guardDepth = 0.5
 /// Free guards two apps, one more than one sec (his call, 10 Dec); Deep will guard every app, on your hours.
 let freeGuardedApps = 2
-/// Apple's picker, as the free Guard words it.
+/// Apple's picker, and what Surf says about a pick it can't guard.
 let guardPickerHeader = "Pick the apps that pull you."
-let guardPickerFooter = "Two apps are free."
+func guardPickerFooter(deep: Bool) -> String { deep ? "Surf Deep guards every app you pick." : "Two apps are free." }
 let guardTooMany = "Two apps are free. Pick the two that pull you most."
+let guardOnlyApps = "Pick apps one by one: Surf guards apps, not whole categories or websites."
 
 /// The Guard's state, kept in the App Group so the shield's extensions see it too.
 @Observable
@@ -43,13 +44,15 @@ final class GuardModel {
         return authorized
     }
 
-    /// Guards what you picked. False when it's more than the free Guard covers.
-    func guardApps(_ s: FamilyActivitySelection) -> Bool {
-        guard s.applicationTokens.count <= freeGuardedApps, s.categoryTokens.isEmpty, s.webDomainTokens.isEmpty else { return false }
+    /// Guards what you picked, or says why it can't: more apps than the free Guard covers,
+    /// or a category or website (Deep guards every app, one by one).
+    func guardApps(_ s: FamilyActivitySelection, deep: Bool) -> String? {
+        if !s.categoryTokens.isEmpty || !s.webDomainTokens.isEmpty { return guardOnlyApps }
+        if !deep && s.applicationTokens.count > freeGuardedApps { return guardTooMany }
         selection = s
         GuardShared.selection = s
         setOn(!s.applicationTokens.isEmpty)
-        return true
+        return nil
     }
 
     func setOn(_ on: Bool) {
@@ -63,6 +66,8 @@ final class GuardModel {
 struct GuardView: View {
     let sea: Sea
     let model: GuardModel
+    let deep: Bool // Surf Deep: every app
+    let onDeep: () -> Void
     let onClose: () -> Void
 
     @State private var picking = false
@@ -94,12 +99,12 @@ struct GuardView: View {
                                 }
                                 Spacer(minLength: 8)
                                 Button(action: choose) {
-                                    Text(model.apps.count < freeGuardedApps ? "Add" : "Change").surf(14, .heavy).foregroundStyle(Ocean.crest)
+                                    Text(!deep && model.apps.count < freeGuardedApps ? "Add" : "Change").surf(14, .heavy).foregroundStyle(Ocean.crest)
                                         .padding(.horizontal, 14).frame(height: 36)
                                         .background(Capsule().fill(Color.rgba(90, 209, 230, 0.12)))
                                 }
                                 .buttonStyle(Pressable())
-                                .accessibilityLabel(model.apps.count < freeGuardedApps ? "Add a second app" : "Change the guarded apps")
+                                .accessibilityLabel(!deep && model.apps.count < freeGuardedApps ? "Add a second app" : "Change the guarded apps")
                             }
                             .padding(16)
                             Ocean.divider.frame(height: 1)
@@ -128,6 +133,18 @@ struct GuardView: View {
 
                     if let problem {
                         Text(problem).surf(15, .semibold, lh: 21).foregroundStyle(Ocean.urge).padding(.top, 14)
+                        if problem == guardTooMany {
+                            Button(action: onDeep) {
+                                Text("Guard every app with Surf Deep").surf(15, .heavy).foregroundStyle(Ocean.crest).padding(.vertical, 8)
+                            }
+                            .buttonStyle(Bare())
+                        }
+                    } else if !deep && model.apps.count >= freeGuardedApps {
+                        Button(action: onDeep) {
+                            Text("More apps? Surf Deep guards every one").surf(14, .semibold).foregroundStyle(Ocean.textDim).padding(.vertical, 8)
+                        }
+                        .buttonStyle(Bare())
+                        .padding(.top, 10)
                     }
 
                     VStack(alignment: .leading, spacing: 18) {
@@ -146,16 +163,16 @@ struct GuardView: View {
                 .padding(.bottom, 40)
             }
         }
-        .familyActivityPicker(headerText: guardPickerHeader, footerText: guardPickerFooter,
+        .familyActivityPicker(headerText: guardPickerHeader, footerText: guardPickerFooter(deep: deep),
                               isPresented: $picking, selection: $draft)
         .onChange(of: picking) { _, open in
             guard !open, draft != model.selection else { return }
-            if model.guardApps(draft) {
+            if let p = model.guardApps(draft, deep: deep) {
+                problem = p
+                draft = model.selection
+            } else {
                 problem = nil
                 Haptic.success()
-            } else {
-                problem = guardTooMany
-                draft = model.selection
             }
         }
         .onAppear {

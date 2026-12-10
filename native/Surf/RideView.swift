@@ -1,15 +1,14 @@
 import StoreKit
 import SwiftUI
 
-// The ride: 90 seconds where your breath carries you from the surface to the
+// The ride: 90 seconds (3 or 5 minutes with Deep) where your breath carries you from the surface to the
 // seabed, then a quiet arrival, two honest ratings, naming the pull and the outcome
 // on one screen, and last the reveal and the piece: the ending is what people
 // remember, so nothing is asked after it. Ported from 1.0's RideFlow.tsx.
 
-private let rideSeconds = 90
 private let endDepth = 1.0
 // You float up a little on the inhale and sink on the exhale; the net per cycle is
-// derived from the pace so any pace lands on the seabed at exactly 90 seconds.
+// derived from the pace so any pace lands on the seabed at exactly the dive's length.
 private let lift = 0.01
 
 private let microTexts = [
@@ -22,14 +21,14 @@ private let microTexts = [
 ]
 
 /// Milestone waves get their own headline; otherwise the ending picks it. Both are wins.
-private func headline(_ n: Int, early: Bool) -> String {
+private func headline(_ n: Int, early: Bool, seconds: Int) -> String {
     switch n {
     case 1: "Your first wave.\nIt counts forever."
     case 5: "Five waves ridden.\nThis is becoming yours."
     case 10: "Ten waves.\nYou keep showing up."
     case 25: "Twenty-five waves.\nLook at your reef."
     case 50: "Fifty waves.\nYou changed the tide."
-    default: early ? "The wave broke\nbefore you did." : "90 seconds.\nYou stayed."
+    default: early ? "The wave broke\nbefore you did." : "\(diveLabel(seconds).prefix(1).uppercased())\(diveLabel(seconds).dropFirst()).\nYou stayed."
     }
 }
 
@@ -38,6 +37,8 @@ struct RideView: View {
     let sea: Sea
     let intercepted: Bool
     let onDone: () -> Void
+    /// The dive's length, fixed when it starts.
+    @State private var rideSeconds = 90
 
     private enum Phase { case diving, arrival, strength, now, temptation, reveal, piece }
 
@@ -256,6 +257,7 @@ struct RideView: View {
 
     private func dive() async {
         Haptic.success()
+        rideSeconds = store.s.diveLength
         let pace = "\(store.s.breathInSec)-\(store.s.breathOutSec)"
         if !store.s.pacesTried.contains(pace) { store.s.pacesTried.append(pace) }
         let inMs = Double(store.s.breathInSec * 1000)
@@ -334,7 +336,7 @@ struct RideView: View {
         if let before, let after {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text(headline(waveNo, early: early))
+                Text(headline(waveNo, early: early, seconds: rideSeconds))
                     .surf(40, .heavy, lh: 46).tracking(-0.8).foregroundStyle(Ocean.sandInk)
                     .enter(600, delay: 300, dy: 25)
                 RevealWave(before: before, after: after)

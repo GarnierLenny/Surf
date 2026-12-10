@@ -53,13 +53,14 @@ struct YouView: View {
     let sea: Sea
     let guardModel: GuardModel
     let onGuard: () -> Void
-    let onThemes: () -> Void
+    let onDeep: () -> Void
     let onReplay: () -> Void
     let onJournal: () -> Void
     let onReef: () -> Void
 
     @State private var picking = false
     @State private var breathing = false
+    @State private var lengthOpen = false
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.0.0"
@@ -75,7 +76,7 @@ struct YouView: View {
 
                 SeaCard(face: Face.current(store.s, c), days: c.days,
                         since: first.map { "since " + day($0) } ?? "starts with your first wave",
-                        onFace: { picking = true }, onSea: onThemes)
+                        onFace: { picking = true }, onSea: nil) // the seas come back once they're real
                     .padding(.top, 24)
 
                 HStack(spacing: 12) {
@@ -91,6 +92,8 @@ struct YouView: View {
 
                 label("Your dive")
                 VStack(spacing: 0) {
+                    row("Length", diveLabel(store.s.diveLength)) { lengthOpen = true }
+                    Shallows.line.frame(height: 1)
                     row("Breathing", "\(store.s.breathInSec)s in · \(store.s.breathOutSec)s out") { breathing = true }
                     Shallows.line.frame(height: 1)
                     HStack {
@@ -109,6 +112,11 @@ struct YouView: View {
                 }
                 .shallowCard()
 
+                label("Surf Deep")
+                row(store.s.isSupporter ? "You have Surf Deep" : "Every app, longer dives, patterns", store.s.isSupporter ? "Yours" : nil,
+                    action: onDeep)
+                    .shallowCard()
+
                 Text("Nothing you enter ever leaves your phone.\nNo account, no cloud, no tracking. · Surf \(version)")
                     .surf(12, .semibold, lh: 16).foregroundStyle(Shallows.foot).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity).padding(.top, 32)
@@ -121,6 +129,17 @@ struct YouView: View {
         .background(Shallows.bg.opacity(0.82).ignoresSafeArea())
         .onAppear { sea.depth.to(youDepth, 1200, Easing.inOutCubic) }
         .sheet(isPresented: $picking) { FacePicker(store: store) }
+        .sheet(isPresented: $lengthOpen) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Dive length").surf(22, .heavy).foregroundStyle(Ocean.text)
+                Text("90 seconds carries most waves. Deep adds longer dives for the big ones.")
+                    .surf(15, .medium, lh: 21).foregroundStyle(Ocean.textDim).padding(.bottom, 10)
+                ForEach(diveLengths, id: \.self) { s in lengthRow(s) }
+            }
+            .padding(24)
+            .presentationDetents([.height(420)])
+            .presentationBackground(Ocean.bg)
+        }
         .sheet(isPresented: $breathing) {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -138,6 +157,32 @@ struct YouView: View {
 
     private func day(_ ts: Double) -> String {
         Date(timeIntervalSince1970: ts / 1000).formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    private func lengthRow(_ seconds: Int) -> some View {
+        let locked = seconds != 90 && !store.s.isSupporter
+        let on = store.s.diveLength == seconds
+        return Button {
+            Haptic.selection()
+            lengthOpen = false
+            if locked { onDeep() } else { store.s.diveSeconds = seconds }
+        } label: {
+            HStack(spacing: 10) {
+                Text(diveLabel(seconds).prefix(1).uppercased() + diveLabel(seconds).dropFirst()).surf(17, .bold).foregroundStyle(Ocean.text)
+                if locked {
+                    Text("Deep").surf(11, .heavy).foregroundStyle(Ocean.bgDeep)
+                        .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Ocean.crest))
+                }
+                Spacer()
+                if on { Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ocean.crest) }
+            }
+            .padding(.horizontal, 16).frame(minHeight: 56)
+            .background(RoundedRectangle(cornerRadius: 16).fill(on ? Color.rgba(90, 209, 230, 0.1) : Ocean.surface))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(on ? Ocean.crest : Ocean.surfaceLine, lineWidth: on ? 2 : 1))
+        }
+        .buttonStyle(Pressable())
+        .accessibilityLabel(diveLabel(seconds) + (locked ? ", with Surf Deep" : ""))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func label(_ t: String) -> some View {
@@ -191,7 +236,7 @@ private struct SeaCard: View {
     let days: Int
     let since: String
     let onFace: () -> Void
-    let onSea: () -> Void
+    let onSea: (() -> Void)? // nil: the sea's name only, nothing to change yet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -226,11 +271,11 @@ private struct SeaCard: View {
             .shadow(color: Color.rgba(3, 32, 45, 0.35), radius: 4, y: 1)
             .offset(x: 192 * k, y: 92 * k)
             .accessibilityElement(children: .combine)
-            Button(action: onSea) {
+            Button { onSea?() } label: {
                 HStack(spacing: 6) {
                     swatch
                     Text(CardSea.name).surf(12, .heavy)
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                    if onSea != nil { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)) }
                 }
                 .foregroundStyle(.white)
                 .padding(.leading, 6).padding(.trailing, 12)
@@ -240,7 +285,8 @@ private struct SeaCard: View {
             .buttonStyle(Pressable())
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(12)
-            .accessibilityLabel("Your sea: \(CardSea.name). Change it")
+            .disabled(onSea == nil)
+            .accessibilityLabel("Your sea: \(CardSea.name)" + (onSea == nil ? "" : ". Change it"))
         }
         .frame(height: 200)
         .clipShape(RoundedRectangle(cornerRadius: 28))
@@ -717,94 +763,5 @@ struct BreathPicker: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Surf Deep, as 1.0 shows it. Purchases come back with StoreKit 2 in M2; until
-/// then the unlock shows as unavailable, which is what 1.0 shows without an offering.
-struct DeepView: View {
-    let store: Store
-    let onBack: () -> Void
-    @State private var message: String?
-
-    // What unlocking Deep gives. All cosmetic or convenience: never the help itself.
-    private let perks = [
-        "Weather for your sea: rain, night, and more",
-        "Every wave theme",
-        "Extra ambient soundscapes",
-        "Deeper journal insights",
-    ]
-
-    var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                Button(action: onBack) {
-                    HStack(spacing: 2) {
-                        Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold))
-                        Text("Back").surf(16, .semibold)
-                    }
-                    .foregroundStyle(Ocean.textDim)
-                    .padding(12)
-                }
-                .buttonStyle(Bare())
-                .padding(-12)
-                .padding(.bottom, 20)
-
-                if store.s.isSupporter {
-                    HStack(spacing: 7) {
-                        Image(systemName: "heart.fill").font(.system(size: 13, weight: .bold))
-                        Text("You have Surf Deep").surf(13, .bold)
-                    }
-                    .foregroundStyle(Ocean.crest)
-                    .padding(.vertical, 7).padding(.horizontal, 12)
-                    .background(Capsule().fill(Ocean.surface))
-                    .overlay(Capsule().strokeBorder(Ocean.surfaceLine, lineWidth: 1))
-                    .padding(.bottom, 18)
-                    title("Thank you.")
-                    lede("You helped keep Surf free for everyone. Every extra is unlocked, just for the joy of it.")
-                    CTA(title: "Back to the sea", radius: 16, height: 18, size: 17, action: onBack).padding(.top, 34)
-                } else {
-                    title("Surf Deep")
-                    lede("The whole app, and all the help, is free forever. Deep is a one-time, optional unlock for the extras, just if you love Surf and want to support it.")
-                    VStack(alignment: .leading, spacing: 14) {
-                        ForEach(perks, id: \.self) { p in
-                            HStack(spacing: 12) {
-                                Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ocean.crest)
-                                Text(p).surf(17, .semibold).foregroundStyle(Ocean.text)
-                            }
-                        }
-                    }
-                    .padding(.top, 30)
-                    // ponytail: no store until M2's StoreKit 2; 1.0's "unavailable" state stands in.
-                    Text("Deep is not available right now. Please check back soon.")
-                        .surf(15, .semibold, lh: 22).foregroundStyle(Ocean.textFaint).padding(.top, 32)
-                    if let message {
-                        Text(message).surf(14, .semibold).foregroundStyle(Ocean.textDim)
-                            .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 20)
-                    }
-                    Button { message = "Nothing to restore yet." } label: {
-                        Text("Restore purchase").surf(14, .semibold).foregroundStyle(Ocean.textFaint).padding(10)
-                    }
-                    .buttonStyle(Bare())
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 14)
-                    Text("One-time purchase. No subscription. Surf works the same without it.")
-                        .surf(12, .medium, lh: 18).foregroundStyle(Ocean.textFaint)
-                        .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 12)
-                }
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 24)
-            .padding(.bottom, 40)
-        }
-        .background(Ocean.bg.ignoresSafeArea())
-    }
-
-    private func title(_ t: String) -> some View {
-        Text(t).surf(36, .heavy).tracking(-0.5).foregroundStyle(Ocean.text)
-    }
-
-    private func lede(_ t: String) -> some View {
-        Text(t).surf(18, lh: 27).foregroundStyle(Ocean.textDim).padding(.top, 14)
     }
 }

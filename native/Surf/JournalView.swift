@@ -76,6 +76,7 @@ struct JournalView: View {
     @State private var sandIn = false
     @State private var onSand = false // the sand has scrolled up under the status bar
     @State private var showAll = false
+    @State private var showPatterns = false
 
     private var entries: [WaveEntry] { store.s.entries }
 
@@ -90,6 +91,11 @@ struct JournalView: View {
         }
         // Reading on the sand: no white clock on the sand.
         .statusBarHidden(onSand || showAll)
+        .sheet(isPresented: $showPatterns) {
+            PatternsView(entries: entries)
+                .presentationDetents([.large])
+                .presentationBackground(Color(hex: 0xe8c878))
+        }
         .onAppear {
             sea.depth.to(journalDepth, 1400, Easing.inOutCubic)
             // The sand rises into place as the sea reaches the bottom.
@@ -168,7 +174,9 @@ struct JournalView: View {
                     .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
             } else {
                 values
-                PatternsCard(entries: entries, onDeep: onDeep)
+                PatternsCard(entries: entries, deep: store.s.isSupporter) {
+                    if store.s.isSupporter { showPatterns = true } else { onDeep() }
+                }
                 SeabedMonth(entries: entries)
             }
             NotesCard(store: store)
@@ -408,7 +416,8 @@ private struct WaveRow: View {
 
 private struct PatternsCard: View {
     let entries: [WaveEntry]
-    let onDeep: () -> Void
+    let deep: Bool
+    let onOpen: () -> Void // Deep's full patterns, or the paywall
 
     var body: some View {
         var counts = Array(repeating: 0, count: 24)
@@ -443,10 +452,10 @@ private struct PatternsCard: View {
                 Text("Your hardest hour shows up after a few waves.")
                     .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
             }
-            Button(action: onDeep) {
+            Button(action: onOpen) {
                 HStack(spacing: 8) {
                     Text("See all your patterns").surf(15, .heavy).foregroundStyle(Ocean.sandAccentInk)
-                    DeepTag()
+                    if !deep { DeepTag() }
                 }
             }
             .buttonStyle(Pressable())
@@ -473,6 +482,112 @@ private struct PatternsCard: View {
         let (b, a) = best.value
         return avg.count > 1 ? "\(best.key.label) waves drop the most: \(b) → \(a)."
                              : "Your \(best.key.label.lowercased()) waves drop from \(b) to \(a)."
+    }
+}
+
+// MARK: - Deep's patterns
+
+/// What your waves say: this week against the last, and for each urge its hardest hour and
+/// how far its waves drop. Facts Surf can see on the phone, never a score.
+struct Patterns {
+    struct Urge: Equatable {
+        let urge: UrgeType
+        let waves: Int
+        let hour: Int // 0…23, the hour its waves come most
+        let before: Int, after: Int // the average pull, before and after
+    }
+
+    let thisWeek: Int, lastWeek: Int
+    let urges: [Urge] // most waves first
+    let hardestDay: Int? // Calendar weekday, 1 = Sunday
+
+    init(_ entries: [WaveEntry], now: Date = Date(), calendar cal: Calendar = .current) {
+        let start = cal.dateInterval(of: .weekOfYear, for: now)?.start ?? now
+        let prev = cal.date(byAdding: .weekOfYear, value: -1, to: start) ?? start
+        let dates = entries.map { date($0.timestamp) }
+        thisWeek = dates.filter { $0 >= start }.count
+        lastWeek = dates.filter { $0 >= prev && $0 < start }.count
+        urges = Dictionary(grouping: entries, by: \.urgeType).map { u, list in
+            var hours = [Int](repeating: 0, count: 24)
+            for e in list { hours[cal.component(.hour, from: date(e.timestamp))] += 1 }
+            let n = Double(list.count)
+            return Urge(urge: u, waves: list.count, hour: hours.firstIndex(of: hours.max() ?? 0) ?? 0,
+                        before: Int((Double(list.reduce(0) { $0 + $1.intensityBefore }) / n).rounded()),
+                        after: Int((Double(list.reduce(0) { $0 + $1.intensityAfter }) / n).rounded()))
+        }
+        .sorted { $0.waves != $1.waves ? $0.waves > $1.waves : $0.urge.rawValue < $1.urge.rawValue }
+        var days = [Int](repeating: 0, count: 8)
+        for d in dates { days[cal.component(.weekday, from: d)] += 1 }
+        hardestDay = entries.isEmpty ? nil : days.firstIndex(of: days.max() ?? 0)
+    }
+}
+
+/// Deep's patterns, on the sand.
+private struct PatternsView: View {
+    let entries: [WaveEntry]
+
+    var body: some View {
+        let p = Patterns(entries)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Your patterns").surf(28, .heavy).tracking(-0.4).foregroundStyle(Ocean.sandInk)
+                    .padding(.bottom, 4)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    sectionLabel("Your week")
+                    HStack(alignment: .firstTextBaseline, spacing: 28) {
+                        stat(p.thisWeek, "waves this week")
+                        stat(p.lastWeek, "waves last week")
+                    }
+                    if let d = p.hardestDay {
+                        Text("Waves come most on \(Calendar.current.weekdaySymbols[d - 1])s.")
+                            .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+                    }
+                }
+                .padding(24).frame(maxWidth: .infinity, alignment: .leading).sandCard()
+
+                VStack(alignment: .leading, spacing: 18) {
+                    sectionLabel("Each urge")
+                    ForEach(p.urges, id: \.urge) { u in
+                        HStack(spacing: 14) {
+                            Image(systemName: u.urge.symbol).font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(Ocean.sandAccent).frame(width: 26).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(u.urge.label).surf(16, .bold).foregroundStyle(Ocean.sandInk)
+                                Text("\(u.waves) \(u.waves == 1 ? "wave" : "waves") · hardest around \(hourLabel(u.hour))")
+                                    .surf(13, .medium).foregroundStyle(Ocean.sandDim)
+                            }
+                            Spacer(minLength: 8)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text("\(u.before) → \(u.after)").surf(17, .heavy).monospacedDigit().foregroundStyle(Ocean.sandInk)
+                                Text("the pull").surf(11, .semibold).foregroundStyle(Ocean.sandDim)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(24).frame(maxWidth: .infinity, alignment: .leading).sandCard()
+
+                Text("Counted on your phone from the waves you rode. Nothing leaves it.")
+                    .surf(12, .semibold, lh: 17).foregroundStyle(Ocean.sandDim)
+                    .frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 4)
+            }
+            .padding(24)
+            .padding(.top, 12)
+        }
+    }
+
+    private func stat(_ n: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(n)").surf(28, .heavy).monospacedDigit().foregroundStyle(Ocean.sandInk)
+            Text(n == 1 ? label.replacingOccurrences(of: "waves", with: "wave") : label)
+                .surf(12, .semibold).foregroundStyle(Ocean.sandDim)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func hourLabel(_ h: Int) -> String {
+        Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()).map(time) ?? "\(h):00"
     }
 }
 

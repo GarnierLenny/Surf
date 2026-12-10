@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1065EC34CD436090982A00D8 /* Deep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8580A103070C1E0DA3342635 /* Deep.swift */; };
 		192818F8123EF4749E7230E5 /* MigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3593D2693184C7AA0078DF6C /* MigrationTests.swift */; };
 		1BA00B7B3D7CE077387286B9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EA2D517BC950FB1932113FF2 /* PrivacyInfo.xcprivacy */; };
 		1BECEFCC19CF2CBEBA65D231 /* ThemesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1192DA2C041065CD2108F258 /* ThemesView.swift */; };
@@ -16,6 +17,7 @@
 		35DDA655D054C41007A6B737 /* RideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99D7EACB2B3DB78E7B6E56DC /* RideView.swift */; };
 		3603B112FF1D5EA6E983ED4A /* bubble-3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 9FFA496F902F653E0842EF5E /* bubble-3.m4a */; };
 		403724E7F5253F8DB5F39038 /* ReefViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93763E4F15243E682B8D7DA /* ReefViews.swift */; };
+		442419AD37DDDB7D7666B2F2 /* DeepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0BC0349C440C557BD00684 /* DeepTests.swift */; };
 		49AC4C6E67485FE439F2E97B /* CheckIns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DC65330996156C2A3F9EE9B /* CheckIns.swift */; };
 		4C690CE508CFE48763BEF369 /* ocean-deep.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 36C3F3098B36C8EA04F10E8C /* ocean-deep.m4a */; };
 		50F464A6BD8450F746AE7209 /* GuardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F9E796871D3CDE46F288393 /* GuardMonitor.swift */; };
@@ -123,7 +125,9 @@
 		774A1E81EDD8FD4FAA92EB67 /* Sound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sound.swift; sourceTree = "<group>"; };
 		77EF66787D553478F73FD36E /* ShieldLook.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ShieldLook.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7C3E9A478E3C629093B915B1 /* YouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouView.swift; sourceTree = "<group>"; };
+		7D0BC0349C440C557BD00684 /* DeepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepTests.swift; sourceTree = "<group>"; };
 		7D97BF382772D37C89A7C274 /* Kit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kit.swift; sourceTree = "<group>"; };
+		8580A103070C1E0DA3342635 /* Deep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Deep.swift; sourceTree = "<group>"; };
 		8D0B32FAE477AEE9B1F6CAE0 /* Surf.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Surf.entitlements; sourceTree = "<group>"; };
 		8F9E796871D3CDE46F288393 /* GuardMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuardMonitor.swift; sourceTree = "<group>"; };
 		99D7EACB2B3DB78E7B6E56DC /* RideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideView.swift; sourceTree = "<group>"; };
@@ -155,6 +159,7 @@
 		12E82A918F5D9C244AFC43F0 /* SurfTests */ = {
 			isa = PBXGroup;
 			children = (
+				7D0BC0349C440C557BD00684 /* DeepTests.swift */,
 				6C734BAF38BC15E6FD066367 /* JournalTests.swift */,
 				3593D2693184C7AA0078DF6C /* MigrationTests.swift */,
 				0C336348F7A61F8506E2BAC6 /* ReefTests.swift */,
@@ -223,6 +228,7 @@
 				B98664DE7079DAB50E12F65D /* AboutView.swift */,
 				DDD1478F7A45E49E6DFED4BC /* Assets.xcassets */,
 				1DC65330996156C2A3F9EE9B /* CheckIns.swift */,
+				8580A103070C1E0DA3342635 /* Deep.swift */,
 				BC7607C3EEB0AE30CDEE859D /* DiveScene.swift */,
 				EE284373D152CCB3B2FE2F45 /* FeelWave.swift */,
 				64C36477FC84766BF61691AF /* GuardView.swift */,
@@ -454,6 +460,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				442419AD37DDDB7D7666B2F2 /* DeepTests.swift in Sources */,
 				9E45F8BAE39D902A58B890F4 /* JournalTests.swift in Sources */,
 				192818F8123EF4749E7230E5 /* MigrationTests.swift in Sources */,
 				C8F513D730A8B33965026C57 /* ReefTests.swift in Sources */,
@@ -493,6 +500,7 @@
 			files = (
 				7D84961B6BB3F14B300B6AA6 /* AboutView.swift in Sources */,
 				49AC4C6E67485FE439F2E97B /* CheckIns.swift in Sources */,
+				1065EC34CD436090982A00D8 /* Deep.swift in Sources */,
 				BF761C2D61D6DE02EDBA8455 /* DiveScene.swift in Sources */,
 				C6FBC256E36AF7DC9EF96686 /* FeelWave.swift in Sources */,
 				F2993AFCC5E0D3D57FE4B250 /* GuardShared.swift in Sources */,

@@ -68,6 +68,7 @@ struct RootView: View {
         }
         // The first run's wave shakes everything, sea and words alike.
         .modifier(Quake(sea: sea, on: !store.s.hasOnboarded))
+        .task { Deep.shared.start(store) }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear {
             Sound.start { sea.depth.value }
@@ -148,13 +149,21 @@ struct RootView: View {
                     if rideIntercepted { GuardShared.lift(GuardShared.rideApp) }
                     rideIntercepted = false
                     go(.surface)
+                    // Once, after your first wave's reveal: what Deep adds. Closable, never again.
+                    if store.s.entries.count == 1, !store.s.isSupporter, !store.s.deepOffered {
+                        store.s.deepOffered = true
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(900))
+                            openDeep()
+                        }
+                    }
                 }
             case .about:
                 AboutView(sea: sea, onClose: { go(.surface) }, onDeep: openDeep, onRead: { store.s.scienceRead = true })
             case .themes:
                 ThemesView(store: store, sea: sea) { go(.surface) }
             case .guardian:
-                GuardView(sea: sea, model: guardModel, onClose: { go(.surface) })
+                GuardView(sea: sea, model: guardModel, deep: store.s.isSupporter, onDeep: openDeep, onClose: { go(.surface) })
             case .surface:
                 tabs
             }
@@ -163,7 +172,7 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            HomeSurface(ridden: store.s.entries.count, onRide: {
+            HomeSurface(ridden: store.s.entries.count, seconds: store.s.diveLength, onRide: {
                 Haptic.impact(.medium)
                 rideIntercepted = false
                 go(.ride)
@@ -189,7 +198,7 @@ struct RootView: View {
 
             YouView(store: store, sea: sea, guardModel: guardModel,
                     onGuard: { go(.guardian) },
-                    onThemes: { go(.themes) },
+                    onDeep: openDeep,
                     onReplay: {
                         tab = .surf
                         store.s.hasOnboarded = false
@@ -252,6 +261,7 @@ struct RootView: View {
 /// The calm surface: the whole sea is the button.
 struct HomeSurface: View {
     let ridden: Int
+    let seconds: Int // the dive's length
     let onRide: () -> Void
     let onAbout: () -> Void
     let onReef: () -> Void
@@ -262,14 +272,14 @@ struct HomeSurface: View {
                 .buttonStyle(Bare())
                 .ignoresSafeArea()
                 .accessibilityLabel("Ride a wave")
-                .accessibilityHint("Starts a 90 second dive")
+                .accessibilityHint("Starts a \(diveLabel(seconds)) dive")
             GeometryReader { geo in
               VStack(spacing: 0) {
                 // Pushed below the wordmark's submerged letters.
                 VStack(spacing: 0) {
                     VStack(spacing: 8) {
                         Text("Ride a wave").surf(36, .heavy).tracking(-0.5)
-                        Text("tap anywhere · 90 seconds").surf(15, .semibold).opacity(0.85)
+                        Text("tap anywhere · \(diveLabel(seconds))").surf(15, .semibold).opacity(0.85)
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

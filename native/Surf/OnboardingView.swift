@@ -126,16 +126,16 @@ struct OnboardingView: View {
             sea.depth.to(depth(0), 1500, Easing.inOutCubic)
             withAnimation { shown = 0 }
         }
-        .familyActivityPicker(headerText: guardPickerHeader, footerText: guardPickerFooter,
+        .familyActivityPicker(headerText: guardPickerHeader, footerText: guardPickerFooter(deep: store.s.isSupporter),
                               isPresented: $picking, selection: $draft)
         .onChange(of: picking) { _, open in
             guard !open, draft != guardModel.selection else { return }
-            if guardModel.guardApps(draft) {
+            if let problem = guardModel.guardApps(draft, deep: store.s.isSupporter) {
+                guardProblem = problem
+                draft = guardModel.selection
+            } else {
                 guardProblem = nil
                 Haptic.success()
-            } else {
-                guardProblem = guardTooMany
-                draft = guardModel.selection
             }
         }
     }

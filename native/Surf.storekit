@@ -1,0 +1,88 @@
+{
+  "identifier": "5F1A2B3C",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "49.99",
+      "familyShareable": false,
+      "internalID": "6790000101",
+      "localizations": [
+        {
+          "description": "Every Deep perk, paid once, yours for good.",
+          "displayName": "Surf Deep for life",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "surf_deep",
+      "referenceName": "Surf Deep",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6797871509",
+    "_developerTeamID": "L5A7ARM753",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500001",
+      "localizations": [],
+      "name": "Surf Deep",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "19.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6790000102",
+          "introductoryOffer": {
+            "internalID": "6790000104",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W",
+            "numberOfPeriods": 1
+          },
+          "localizations": [
+            {
+              "description": "Every app in the Guard, longer dives, your patterns.",
+              "displayName": "Surf Deep yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "surf_deep_yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Surf Deep Yearly",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "3.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6790000103",
+          "localizations": [
+            {
+              "description": "Every app in the Guard, longer dives, your patterns.",
+              "displayName": "Surf Deep monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "surf_deep_monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Surf Deep Monthly",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
