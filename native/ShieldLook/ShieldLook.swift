@@ -30,7 +30,7 @@ final class ShieldLook: ShieldConfigurationDataSource {
         if breath {
             sub = "Tap again in 5 seconds and \(app) opens. Or ride the wave instead."
         } else if let note = GuardShared.note, !note.isEmpty {
-            sub = "“\(note)”\nYou wrote this for right now."
+            sub = "“\(note)”\nFrom the calm you, for right now."
         } else {
             sub = "\(app) can wait 90 seconds. Ride the urge first, then decide."
         }
