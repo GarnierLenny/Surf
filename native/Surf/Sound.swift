@@ -10,7 +10,7 @@ enum Sound {
     private static let base = 0.16      // surface loop: very discreet, barely there
     private static let deepVol = 0.32   // underwater loop when fully submerged
     private static let skyGain = 0.3    // surface presence up in the sky
-    private static let musicVol = 0.3   // the home's gentle piano loop
+    private static let musicVol = 0.4   // the home's dreamy piano loop (Music/home_music.py), level with the old one
     private static let rideFloor = 0.06 // the ambience all but disappears once you are down
     private static let rideFadeMs = 20_000.0
 
