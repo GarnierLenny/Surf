@@ -1068,29 +1068,7 @@ private struct Painter {
         c.fill(sand, with: .linearGradient(Gradient(colors: [hex(0xe8c878), hex(0xc79a4e)]),
                                            startPoint: CGPoint(x: 0, y: top - 10), endPoint: CGPoint(x: 0, y: h)))
 
-        // Your pieces: back row first, so the front row stands in front of it. At the very
-        // bottom of a ride the front row steps aside, so the questions stay clear.
-        let front = band(d, [0.98, 0.995], [1, 0])
-        for (i, spot) in DiveScene.reefSpots(w: w, top: top).enumerated() where i < reef.count && !reef[i].isEmpty {
-            let op = i < 3 ? 1 : front
-            guard op > 0 else { continue }
-            let id = reef[i]
-            let swims = reefSwimmers.contains(id)
-            let image = Reef.piece(id)?.image ?? "piece-\(id)"
-            let y = spot.base + (swims ? sin(t * 0.0012 + Double(i)) * 3 - 8 * spot.k : 0)
-            layered(c, op) { l in
-                if !swims { l.fill(Path(ellipseIn: CGRect(x: spot.x - 17 * spot.k, y: spot.base - 3 * spot.k, width: 34 * spot.k, height: 7 * spot.k)),
-                                   rgba(36, 23, 4, 0.12)) }
-                if swims, let rig = SeaRigs.byName[String(image.dropFirst(6))] {
-                    // A placed swimmer swims in place, gently (the image's centre is 20 units above its base).
-                    drawRig(l, rig, x: spot.x, y: y - 20 * spot.k, k: spot.k, dir: -1, op: 1, clock: t / 1000 * 0.7 + Double(i), amp: 0.6)
-                } else {
-                    let g = l.group(1, x: spot.x, y: y, sx: spot.k, sy: spot.k, rot: swims ? 0 : sin(t * 0.0015 + Double(i) * 1.7) * 0.035)
-                    g.draw(g.resolve(Image(image)), in: CGRect(x: -24, y: -44, width: 48, height: 48))
-                }
-            }
-        }
-
+        // The eels and the crab live behind every piece (drawn last, they showed through them).
         // Garden eels easing in and out of their burrows.
         var eelPath = Path()
         for (i, e) in eels.enumerated() {
@@ -1117,6 +1095,36 @@ private struct Painter {
         crab.circle(8, -3, 2.6, hex(0xcf5a3f))
         crab.circle(-3, -2, 1.1, hex(0x2a1208))
         crab.circle(3, -2, 1.1, hex(0x2a1208))
+
+
+        // Your pieces, back row first. At the very bottom of a ride the front row washes into the sand
+        // (never vanishes: nothing on your reef goes away, and it stays solid, so nothing shows
+        // through), so the questions over it stay readable.
+        let wash = band(d, [0.98, 0.995], [0, 0.72])
+        let spots = DiveScene.reefSpots(w: w, top: top)
+        for i in spots.indices where i < reef.count && !reef[i].isEmpty {
+            let spot = spots[i]
+            let id = reef[i]
+            let swims = reefSwimmers.contains(id)
+            let image = Reef.piece(id)?.image ?? "piece-\(id)"
+            let y = spot.base + (swims ? sin(t * 0.0012 + Double(i)) * 3 - 8 * spot.k : 0)
+            layered(c, 1) { l in
+                if !swims { l.fill(Path(ellipseIn: CGRect(x: spot.x - 17 * spot.k, y: spot.base - 3 * spot.k, width: 34 * spot.k, height: 7 * spot.k)),
+                                   rgba(36, 23, 4, 0.12)) }
+                if swims, let rig = SeaRigs.byName[String(image.dropFirst(6))] {
+                    // A placed swimmer swims in place, gently (the image's centre is 20 units above its base).
+                    drawRig(l, rig, x: spot.x, y: y - 20 * spot.k, k: spot.k, dir: -1, op: 1, clock: t / 1000 * 0.7 + Double(i), amp: 0.6)
+                } else {
+                    let g = l.group(1, x: spot.x, y: y, sx: spot.k, sy: spot.k, rot: swims ? 0 : sin(t * 0.0015 + Double(i) * 1.7) * 0.035)
+                    g.draw(g.resolve(Image(image)), in: CGRect(x: -24, y: -44, width: 48, height: 48))
+                }
+                if i >= 3 && wash > 0 {
+                    var sand = l
+                    sand.blendMode = .sourceAtop // only over the piece itself
+                    sand.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)), with: .color(hex(0xdcb469).opacity(wash)))
+                }
+            }
+        }
     }
 
     func speedStreaks(_ ctx: GraphicsContext) {
