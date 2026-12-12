@@ -33,7 +33,7 @@ CHECK-INS, IF YOU WANT THEM
 Surf can check in at the time your urges hit hardest. It never names the urge on your lock screen.
 
 WHAT YOU CAN SURF
-Scrolling, vaping, smoking, drinking, weed, snacking, shopping, porn, betting, or a wave without a name.
+Scrolling, vaping, smoking, drinking, weed, snacking, shopping, betting, or a wave without a name.
 
 WHY 90 SECONDS
 Surf is built on urge surfing, a technique from Mindfulness-Based Relapse Prevention (Bowen, Marlatt). Cravings are not commands. They come and go on their own, and watching one pass makes the next one easier to sit with. A short pause before acting on an impulse leads people to drop many of those impulses, and putting a feeling into words lowers its intensity: rating your urge is a small version of that.

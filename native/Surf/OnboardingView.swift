@@ -74,6 +74,7 @@ struct OnboardingView: View {
     @State private var picking = false
     @State private var draft = FamilyActivitySelection()
     @State private var guardProblem: String?
+    @State private var guardAsked = false // Apple's Screen Time prompt has had its say
     @State private var checkInProblem: String?
     @State private var pickedSlots: Set<TimeBucket>? // the check-in's ticks, once you touch one
 
@@ -98,6 +99,9 @@ struct OnboardingView: View {
                         }
                         .buttonStyle(Bare())
                         .padding(-12)
+                        .opacity(skipHidden ? 0 : 1)
+                        .disabled(skipHidden)
+                        .accessibilityHidden(skipHidden)
                     }
                     .opacity(1 - sea.surge.at(tl.date.ms))
                 }
@@ -186,6 +190,14 @@ struct OnboardingView: View {
 
     private func skip() { surface(after: 1100, ride: false) }
 
+    // App Review (5.1.1(iv), 12 Dec): a step that explains a permission leads only to Apple's
+    // prompt, so these two have no "Not now" or Skip until it has been asked.
+    private var asksScreenTime: Bool { guardModel.app == nil && !guardAsked }
+    private var asksNotifications: Bool { store.s.checkIns.isEmpty && !tickedSlots.isEmpty && checkInProblem == nil }
+    private var skipHidden: Bool {
+        (steps[index] == .guardApps && asksScreenTime) || (steps[index] == .checkIns && asksNotifications)
+    }
+
     private func turnOnCheckIns() {
         Haptic.selection()
         Task {
@@ -245,7 +257,9 @@ struct OnboardingView: View {
     private func chooseApp() {
         Haptic.selection()
         Task {
-            guard await guardModel.authorize() else {
+            let allowed = await guardModel.authorize()
+            guardAsked = true
+            guard allowed else {
                 guardProblem = "Surf needs Screen Time permission for this. You can set it up later from You."
                 return
             }
@@ -339,7 +353,51 @@ struct OnboardingView: View {
 
     @ViewBuilder private func stepView(_ step: Step) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 24)
+            if step == .feel {
+                // The wave fills the room left, and its hold can't sit in a scroll view.
+                Spacer(minLength: 24)
+                content(step)
+                Spacer(minLength: 24)
+            } else {
+                // On a short screen (an iPhone SE, or Surf on an iPad) a long step scrolls under
+                // its buttons instead of pushing them off (App Review, 12 Dec).
+                GeometryReader { geo in
+                    ScrollView {
+                        content(step)
+                            .padding(.vertical, 24)
+                            .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .leading)
+                            .padding(.horizontal, 28)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)
+                    // What scrolls under the header and the buttons fades out instead of being cut.
+                    .mask {
+                        VStack(spacing: 0) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 16)
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                        }
+                    }
+                }
+                .padding(.horizontal, -28) // edge to edge, so shadows and the tilted note aren't clipped
+            }
+            if step != .feel || felt { footer(for: step) }
+            // People often install mid-craving: help first, setup later. The Guard and the
+            // check-in have no "Not now": Apple's own prompt is where you say no (5.1.1(iv)).
+            if step == .feel {
+                Button { surface(after: 1100, ride: true) } label: {
+                    Text("An urge right now? Ride a wave first")
+                        .surf(15, .semibold).foregroundStyle(Color.white.opacity(0.8))
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                }
+                .buttonStyle(Bare())
+                .padding(.top, 4).padding(.bottom, -12)
+            }
+        }
+    }
+
+    @ViewBuilder private func content(_ step: Step) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             switch step {
             case .feel:
                 // Once your thumb is down, the wave's stages take the title's place: up here,
@@ -474,25 +532,6 @@ struct OnboardingView: View {
                 h1("Your sea\nis ready.")
                 lede("When the next urge rises, open Surf and ride it: 90 seconds, breathing with the sea.")
             }
-            Spacer(minLength: 24)
-            if step != .feel || felt { footer(for: step) }
-            // People often install mid-craving: help first, setup later.
-            if step == .feel || (step == .guardApps && guardModel.app == nil)
-                || (step == .checkIns && store.s.checkIns.isEmpty) {
-                Button {
-                    switch step {
-                    case .feel: surface(after: 1100, ride: true)
-                    default: go(1) // the Guard and the check-in: "Not now"
-                    }
-                } label: {
-                    Text(step == .feel ? "An urge right now? Ride a wave first"
-                         : "Not now")
-                        .surf(15, .semibold).foregroundStyle(step == .feel ? Color.white.opacity(0.8) : sc.inkDim)
-                        .frame(maxWidth: .infinity).padding(.vertical, 12)
-                }
-                .buttonStyle(Bare())
-                .padding(.top, 4).padding(.bottom, -12)
-            }
         }
     }
 
@@ -502,8 +541,8 @@ struct OnboardingView: View {
         case .future: noteEmpty ? "Skip this" : "Seal it"
         case .mirror: "That’s me"
         case .arrival: "Rise to the surface"
-        case .guardApps: guardModel.app == nil ? "Choose an app" : "Continue"
-        case .checkIns: store.s.checkIns.isEmpty && !tickedSlots.isEmpty ? "Turn on check-ins" : "Continue"
+        case .guardApps: asksScreenTime ? "Choose an app" : "Continue"
+        case .checkIns: asksNotifications ? "Turn on check-ins" : "Continue"
         default: "Continue"
         }
         HStack(spacing: 12) {
@@ -515,8 +554,8 @@ struct OnboardingView: View {
             }
             CTA(title: label, color: step == .feel ? Ocean.crest : sc.accent) { // the first step's button sits on the water
                 if step == .arrival { rise() }
-                else if step == .guardApps && guardModel.app == nil { chooseApp() }
-                else if step == .checkIns && store.s.checkIns.isEmpty && !tickedSlots.isEmpty { turnOnCheckIns() }
+                else if step == .guardApps && asksScreenTime { chooseApp() }
+                else if step == .checkIns && asksNotifications { turnOnCheckIns() }
                 else if step == .future && !noteEmpty { seal() }
                 else { go(1) }
             }
