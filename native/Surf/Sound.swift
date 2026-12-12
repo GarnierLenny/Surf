@@ -3,8 +3,9 @@ import AVFoundation
 // The ocean ambience, driven by DEPTH so it is right wherever the sea is: quiet up
 // in the sky, full at the waterline (home), muffled as you go deep. A ride adds a
 // slow fade on top and random bubbles. The home's piano only plays on the resting
-// home. Nothing here is the help: it is atmosphere, under the user's control and
-// the mute switch (.ambient also mixes with the user's own music).
+// home. Nothing here is the help: it is atmosphere, under the user's control (the
+// home's speaker button). It plays through the silent switch (his call, 12 Dec) and
+// still mixes with the user's own music.
 enum Sound {
     private static let surfaceDepth = 0.16
     private static let base = 0.16      // surface loop: very discreet, barely there
@@ -29,7 +30,7 @@ enum Sound {
     static func start(depth: @escaping () -> Double) {
         self.depth = depth
         guard !ready else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
         try? AVAudioSession.sharedInstance().setActive(true)
         func player(_ name: String, loop: Bool) -> AVAudioPlayer? {
             guard let url = Bundle.main.url(forResource: name, withExtension: "m4a"),

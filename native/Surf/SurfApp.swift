@@ -175,14 +175,17 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            HomeSurface(ridden: store.s.entries.count, seconds: store.s.diveLength, onRide: {
+            HomeSurface(ridden: store.s.entries.count, seconds: store.s.diveLength, soundOn: store.s.soundEnabled, onRide: {
                 Haptic.impact(.medium)
                 rideIntercepted = false
                 go(.ride)
             }, onAbout: {
                 Haptic.selection()
                 go(.about)
-            }, onReef: { tab = .reef })
+            }, onReef: { tab = .reef }, onSound: {
+                Haptic.selection()
+                store.s.soundEnabled.toggle()
+            })
             .tabItem { Label("Surf", image: "tab-surf") }
             .background { seaCopy }
             .tag(Tab.surf)
@@ -267,9 +270,11 @@ struct RootView: View {
 struct HomeSurface: View {
     let ridden: Int
     let seconds: Int // the dive's length
+    let soundOn: Bool
     let onRide: () -> Void
     let onAbout: () -> Void
     let onReef: () -> Void
+    let onSound: () -> Void
 
     var body: some View {
         ZStack {
@@ -281,29 +286,12 @@ struct HomeSurface: View {
             GeometryReader { geo in
               VStack(spacing: 0) {
                 // Pushed below the wordmark's submerged letters.
-                VStack(spacing: 0) {
-                    VStack(spacing: 8) {
-                        Text("Ride a wave").surf(36, .heavy).tracking(-0.5)
-                        Text("tap anywhere · \(diveLabel(seconds))").surf(15, .semibold).opacity(0.85)
-                    }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    // What you've built, as a total that only counts up (never a streak).
-                    if ridden > 0 {
-                        Button(action: onReef) {
-                            HStack(spacing: 6) {
-                                Text("\(ridden) \(ridden == 1 ? "wave" : "waves") ridden · your reef is growing")
-                                    .surf(15, .semibold).monospacedDigit()
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
-                            }
-                            .opacity(0.75)
-                            .padding(.horizontal, 16).padding(.vertical, 10)
-                        }
-                        .buttonStyle(Bare())
-                        .padding(.top, 24)
-                        .accessibilityHint("Opens your reef")
-                    }
+                VStack(spacing: 8) {
+                    Text("Ride a wave").surf(36, .heavy).tracking(-0.5)
+                    Text("tap anywhere · \(diveLabel(seconds))").surf(15, .semibold).opacity(0.85)
                 }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
                 .foregroundStyle(Ocean.text)
                 .seaShadow(0.5)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -319,10 +307,48 @@ struct HomeSurface: View {
                 .buttonStyle(Bare())
                 .padding(-10)
               }
+              .overlay(alignment: .topTrailing) { corner }
               .padding(.horizontal, 28)
               .padding(.top, 16)
               .padding(.bottom, 18)
             }
         }
+    }
+
+    /// Top right, out of the way: the waves you've ridden (a total that only counts up, never
+    /// a streak) and the sound.
+    private var corner: some View {
+        HStack(spacing: 8) {
+            if ridden > 0 {
+                Button(action: onReef) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "water.waves").font(.system(size: 14, weight: .bold))
+                        Text("\(ridden)").surf(15, .bold).monospacedDigit()
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(Capsule().fill(.black.opacity(0.22)))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(Bare())
+                .accessibilityLabel("\(ridden) \(ridden == 1 ? "wave" : "waves") ridden")
+                .accessibilityHint("Opens your reef")
+            }
+            Button(action: onSound) {
+                Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(.black.opacity(0.22)))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(Bare())
+            .accessibilityLabel("Sound")
+            .accessibilityValue(soundOn ? "On" : "Off")
+        }
+        .foregroundStyle(Ocean.text)
+        .padding(.top, -4)
     }
 }
