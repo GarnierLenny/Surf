@@ -3,7 +3,15 @@ import SwiftUI
 // The Reef tab: your placed pieces on the seabed (drawn by the sea itself), your
 // collection, and days at sea. Every piece is earned; Reef.swift says how.
 
-private let reefDepth = 0.965
+/// The Reef tab rests at 0.965, a little deeper on short screens (an iPhone SE, or Surf in an
+/// iPad's iPhone window), so the sand rises and the front row stands clear of the hint and the
+/// pieces card under it. Taller phones keep 0.965.
+private func reefDepth(_ screen: CGSize) -> Double {
+    guard screen.height > 0 else { return 0.965 }
+    let highest = screen.height - 260 - 112 * screen.width / 390 // the sand line that keeps the front row clear
+    let p = (screen.height + 120 - highest) / (0.84 * screen.height + 120) // inverts DiveScene.sandTop
+    return min(0.99, max(0.965, 0.9 + 0.1 * p))
+}
 
 /// A piece's drawing; a locked one is a black silhouette with a pale contour.
 struct PieceImage: View {
@@ -56,6 +64,8 @@ struct ReefView: View {
     @State private var shown = false
     @State private var page: ReefPage?
     @State private var slot: SlotPick?
+    @State private var screen = CGSize.zero // the whole screen, safe areas included
+    @State private var here = false
 
     var body: some View {
         let c = Reef.collect(store.s)
@@ -87,8 +97,11 @@ struct ReefView: View {
         .sheet(item: $slot) { s in
             SlotSheet(store: store, index: s.id).presentationDetents([.medium, .large])
         }
+        .onChange(of: screen) { if here { sea.depth.to(reefDepth(screen), 1400, Easing.inOutCubic) } }
+        .onDisappear { here = false }
         .onAppear {
-            sea.depth.to(reefDepth, 1400, Easing.inOutCubic)
+            here = true
+            sea.depth.to(reefDepth(screen), 1400, Easing.inOutCubic)
             withAnimation(.easeOut(duration: 0.4).delay(reduceMotion ? 0.2 : 1.1)) { shown = true }
         }
     }
@@ -104,7 +117,7 @@ struct ReefView: View {
 
     private func slots(_ placed: [String]) -> some View {
         GeometryReader { geo in
-            let spots = DiveScene.reefSpots(w: geo.size.width, top: DiveScene.sandTop(reefDepth, geo.size.height))
+            let spots = DiveScene.reefSpots(w: geo.size.width, top: DiveScene.sandTop(reefDepth(geo.size), geo.size.height))
             ForEach(spots.indices, id: \.self) { i in
                 let s = spots[i]
                 if i < placed.count {
@@ -144,6 +157,7 @@ struct ReefView: View {
             }
         }
         .ignoresSafeArea()
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
     }
 
     // MARK: Header and the pieces card
