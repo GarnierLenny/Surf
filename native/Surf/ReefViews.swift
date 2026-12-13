@@ -61,7 +61,8 @@ struct ReefView: View {
     let onGuard: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
+    @State private var shown = false   // the words and the card
+    @State private var settled = false // the slots, which stand on the sand once it has stopped
     @State private var page: ReefPage?
     @State private var slot: SlotPick?
     @State private var screen = CGSize.zero // the whole screen, safe areas included
@@ -71,7 +72,7 @@ struct ReefView: View {
         let c = Reef.collect(store.s)
         let placed = Reef.placed(store.s, c)
         ZStack {
-            slots(placed).opacity(shown ? 1 : 0)
+            slots(placed).opacity(settled ? 1 : 0)
             // Everything waits for the sea to reach the seabed (13 Dec): the words, the hint and the card.
             VStack(alignment: .leading, spacing: 0) {
                 header(c)
@@ -102,11 +103,14 @@ struct ReefView: View {
         .onDisappear {
             here = false
             shown = false // so they wait again next time
+            settled = false
         }
         .onAppear {
             here = true
-            sea.depth.to(reefDepth(screen), 1400, Easing.inOutCubic)
-            withAnimation(.easeOut(duration: 0.5).delay(reduceMotion ? 0.2 : 1.2)) { shown = true } // as the sand settles
+            let a = SeabedArrival(from: sea.depth.value, reduceMotion: reduceMotion)
+            sea.depth.to(reefDepth(screen), a.ms, Easing.inOutCubic)
+            withAnimation(.easeOut(duration: 0.5).delay(a.words)) { shown = true }
+            withAnimation(.easeOut(duration: 0.4).delay(a.settled)) { settled = true }
         }
     }
 

@@ -198,6 +198,22 @@ final class Driven {
     }
 }
 
+/// How a tab on the seabed (Journal, Reef) arrives: a full dive from above, or a short
+/// glide along the bottom when you come from the other one (his call, 13 Dec: the words
+/// took too long to show between them).
+struct SeabedArrival {
+    let ms: Double        // the depth's move
+    let words: Double     // seconds before the words fade in
+    let settled: Double   // seconds before what sits on the sand (the Reef's slots)
+
+    init(from depth: Double, reduceMotion: Bool) {
+        let along = depth >= 0.9 // the sand is already on screen
+        ms = along ? 650 : 1400
+        words = reduceMotion ? 0.2 : along ? 0.15 : 1.2
+        settled = reduceMotion ? 0.2 : along ? 0.55 : 1.2
+    }
+}
+
 /// The shared sea's moving parts (DiveScene's props in 1.0).
 final class Sea {
     let depth = Driven(DiveScene.surfaceDepth) // 0 = sky, 1 = seabed

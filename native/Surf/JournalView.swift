@@ -112,9 +112,10 @@ struct JournalView: View {
         }
         .onAppear {
             here = true
-            withAnimation(.easeOut(duration: 0.5).delay(reduceMotion ? 0.2 : 1.2)) { wordsIn = true } // as the sand settles
+            let a = SeabedArrival(from: sea.depth.value, reduceMotion: reduceMotion)
+            withAnimation(.easeOut(duration: 0.5).delay(a.words)) { wordsIn = true } // as the sand settles
             // The page's sand rides the sea's sand line (SandRides), so it rises as the sea dives.
-            sea.depth.to(seabed, 1400, Easing.inOutCubic)
+            sea.depth.to(seabed, a.ms, Easing.inOutCubic)
         }
     }
 
@@ -133,7 +134,7 @@ struct JournalView: View {
                             // The sea's sand line in the middle of the page sand's wavy edge, so the page's
                             // sand and the sea's are one sand when you switch to or from the Reef (13 Dec).
                             seabed = seabedDepth(sandAt: h + sandEdge, full)
-                            if here { sea.depth.to(seabed, 1400, Easing.inOutCubic) }
+                            if here { sea.depth.to(seabed, SeabedArrival(from: sea.depth.value, reduceMotion: reduceMotion).ms, Easing.inOutCubic) }
                         }
                     sand
                         .modifier(SandRides(sea: sea, water: water, full: full))
