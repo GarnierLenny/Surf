@@ -1,12 +1,16 @@
 import SwiftUI
 
-// The journal lives on the seabed, under the reef your waves grew. The sea sinks
-// to the sand: your why sits in the water above the reef, and the page continues
-// on the sand: values first, then your hardest hour, the month, your notes to your
-// future self, and this week's waves. Every wave, month by month, and the export
-// are one tap further, in All your waves.
+// The journal lives on the seabed (the tide line, his pick on 13 Dec). In the water: the
+// last 7 days drawn as the sea's surface, each wave a swell that rises to its pull and
+// settles where you ended. On the sand: your totals, this week's waves as cards written
+// as a sentence, the month as one small wave per ride, your patterns, and your notes to
+// your future self. No reef here (it has its own tab). Every wave, month by month, and
+// the export are one tap further, in All your waves.
 
-private let journalDepth = 0.975
+/// The depth at which the sea's own sand line sits at y on a screen h tall (DiveScene.sandTop, inverted).
+private func seabedDepth(sandAt y: Double, _ h: Double) -> Double {
+    min(1, max(0.9, 0.9 + 0.1 * (h + 120 - y) / (0.84 * h + 120)))
+}
 
 private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
 
@@ -37,6 +41,9 @@ private let reasonPhrase: [String: String] = [
 ]
 
 private let sinceFmt = formatter("d MMMM")
+private let dayNumFmt = formatter("d")
+private let letterFmt = formatter("EEEEE")
+private let monthNameFmt = formatter("MMMM")
 private let longDayFmt = formatter("EEEE d MMMM")
 private let shortDayFmt = formatter("EEE d")
 
@@ -77,6 +84,9 @@ struct JournalView: View {
     @State private var onSand = false // the sand has scrolled up under the status bar
     @State private var showAll = false
     @State private var showPatterns = false
+    @State private var water = 0.0    // where the page's sand starts: right under the header
+    @State private var seabed = 0.975 // the sea's depth, so its own sand, crab and eels hide under the page's
+    @State private var here = false
 
     private var entries: [WaveEntry] { store.s.entries }
 
@@ -96,8 +106,10 @@ struct JournalView: View {
                 .presentationDetents([.large])
                 .presentationBackground(Color(hex: 0xe8c878))
         }
+        .onDisappear { here = false }
         .onAppear {
-            sea.depth.to(journalDepth, 1400, Easing.inOutCubic)
+            here = true
+            sea.depth.to(seabed, 1400, Easing.inOutCubic)
             // The sand rises into place as the sea reaches the bottom.
             withAnimation(reduceMotion ? .easeOut(duration: 0.3).delay(0.8)
                                        : .timingCurve(0.23, 1, 0.32, 1, duration: 0.6).delay(0.8)) { sandIn = true }
@@ -106,14 +118,19 @@ struct JournalView: View {
 
     private var journal: some View {
         GeometryReader { geo in
-            // The page runs from the top of the screen: the water and the reef are its top,
-            // drawn by a copy of the sea at the same depth, and scroll away with it like a page.
+            // The page runs from the top of the screen: the water is its top, drawn by a copy
+            // of the sea at the same depth (without the reef), and scrolls away with it like a page.
             let safeTop = geo.safeAreaInsets.top
             let full = geo.size.height + safeTop + geo.safeAreaInsets.bottom
-            let water = DiveScene.sandTop(journalDepth, full)
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
-                    header.padding(.top, safeTop).frame(minHeight: water, alignment: .top)
+                    header.padding(.top, safeTop)
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { h in
+                            water = h
+                            // 60 below the page's sand line: past its 48 pt fade and the eels' tips.
+                            seabed = seabedDepth(sandAt: h + 60, full)
+                            if here { sea.depth.to(seabed, 1400, Easing.inOutCubic) }
+                        }
                     sand
                         .opacity(sandIn ? 1 : 0)
                         .offset(y: sandIn || reduceMotion ? 0 : 120)
@@ -124,7 +141,7 @@ struct JournalView: View {
                 .background(alignment: .top) {
                     ZStack {
                         Ocean.bg
-                        DiveScene(sea: sea, reef: Reef.placed(store.s, Reef.collect(store.s)), motion: reduceMotion ? 0.15 : 1)
+                        DiveScene(sea: sea, reef: [], motion: reduceMotion ? 0.15 : 1)
                     }
                     .frame(height: full)
                     .frame(height: water + 120, alignment: .top)
@@ -145,45 +162,79 @@ struct JournalView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Your waves").surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.text)
-            if let why = whyLine {
-                Text(why).surf(15, .medium, lh: 22).foregroundStyle(Color(hex: 0xcfe3ee))
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let days = (0..<7).map { cal.date(byAdding: .day, value: $0 - 6, to: today)! }
+        let week = thisWeek(entries)
+        let surfed = week.filter { $0.outcome == .surfed }.count
+        let span = cal.isDate(days[0], equalTo: days[6], toGranularity: .month)
+            ? "\(dayNumFmt.string(from: days[0])) to \(sinceFmt.string(from: days[6]))"
+            : "\(sinceFmt.string(from: days[0])) to \(sinceFmt.string(from: days[6]))"
+        let headline = entries.isEmpty ? "Your waves" : week.isEmpty ? "A calm week." : week.count == 1 ? "Your wave passed." : "Every wave passed."
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("This week · \(span)").surf(12, .heavy).tracking(1).textCase(.uppercase)
+                    .foregroundStyle(Color(hex: 0x8fe6f2))
+                Text(headline).surf(34, .heavy, lh: 40).tracking(-0.5).foregroundStyle(Ocean.text)
+                    .accessibilityAddTraits(.isHeader)
+                if let why = whyLine {
+                    Text(why).surf(15, .medium, lh: 22).foregroundStyle(Color(hex: 0xcfe3ee))
+                }
+                #if DEBUG
+                HStack(spacing: 16) {
+                    Button("seed") { store.seedDemo() }
+                    Button("clear") { store.clear() }
+                }
+                .font(.system(size: 12, weight: .bold)).foregroundStyle(Ocean.urge)
+                #endif
             }
-            #if DEBUG
-            HStack(spacing: 16) {
-                Button("seed") { store.seedDemo() }
-                Button("clear") { store.clear() }
+            .seaShadow()
+            SwellWeek(entries: week, days: days)
+                .frame(height: 150)
+                .padding(.top, 32)
+                .accessibilityElement()
+                .accessibilityLabel(week.isEmpty ? "A calm sea: no waves in the last 7 days"
+                                                 : "The last 7 days as swells on the water: \(week.count) \(week.count == 1 ? "wave" : "waves"), \(surfed) surfed")
+            HStack(spacing: 0) {
+                ForEach(Array(days.enumerated()), id: \.offset) { i, d in
+                    Text(letterFmt.string(from: d)).surf(12, i == 6 ? .heavy : .medium)
+                        .foregroundStyle(i == 6 ? Ocean.text : Color(hex: 0x8fb0c6))
+                        .frame(maxWidth: .infinity)
+                }
             }
-            .font(.system(size: 12, weight: .bold)).foregroundStyle(Ocean.urge)
-            #endif
+            .padding(.top, 8)
+            .accessibilityHidden(true)
+            if !entries.isEmpty {
+                Text(week.isEmpty ? "No waves in the last 7 days." : "\(week.count) \(week.count == 1 ? "wave" : "waves") · \(surfed) surfed")
+                    .surf(12, .medium).foregroundStyle(Color(hex: 0x8fb0c6))
+                    .padding(.top, 8)
+            }
         }
-        .seaShadow()
         .padding(.horizontal, 24)
         .padding(.top, 64)
-        .padding(.bottom, 24)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: On the sand
 
     private var sand: some View {
-        VStack(alignment: .leading, spacing: 32) {
+        VStack(alignment: .leading, spacing: 48) {
             if entries.isEmpty {
                 Text("No waves yet. The first one you ride shows up here, and plants the first piece of your reef.")
                     .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
             } else {
                 values
-                PatternsCard(entries: entries, deep: store.s.isSupporter) {
+                week
+                MonthMarks(entries: entries)
+                PatternsRow(entries: entries, deep: store.s.isSupporter) {
                     if store.s.isSupporter { showPatterns = true } else { onDeep() }
                 }
-                SeabedMonth(entries: entries)
             }
             NotesCard(store: store)
-            if !entries.isEmpty { week }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 56)
+        .padding(.top, 48)
         .padding(.bottom, 48)
         .background(alignment: .top) { SandSheet().padding(.bottom, -1000) }
     }
@@ -217,14 +268,13 @@ struct JournalView: View {
         let shown = Array(thisWeek(entries).prefix(6))
         let planted = plantedPieces(store.s)
         let since = entries.map(\.timestamp).min().map { sinceFmt.string(from: date($0)) } ?? ""
-        return VStack(alignment: .leading, spacing: 8) {
-            sectionLabel("This week")
-            if shown.isEmpty {
-                Text("No waves this week.").surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
-            }
-            ForEach(grouped(shown, [.year, .month, .day], dayLabel), id: \.key) { g in
-                Text(g.label).surf(12, .medium).foregroundStyle(Ocean.sandDim).padding(.top, 8)
-                WaveList(store: store, entries: g.items, planted: planted)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(grouped(shown, [.year, .month, .day], dayLabel).enumerated()), id: \.element.key) { i, g in
+                sectionLabel(g.label).padding(.top, i == 0 ? 0 : 32)
+                VStack(spacing: 16) {
+                    ForEach(g.items) { WaveCard(store: store, entry: $0, planted: planted[$0.id]) }
+                }
+                .padding(.top, 16)
             }
             Button {
                 Haptic.selection()
@@ -245,7 +295,76 @@ struct JournalView: View {
                 .sandCard()
             }
             .buttonStyle(Pressable())
-            .padding(.top, 16)
+            .padding(.top, shown.isEmpty ? 0 : 16)
+        }
+    }
+}
+
+// MARK: - The week as swells
+
+/// The last 7 days drawn as the sea's surface: each wave a swell that rises to its pull and
+/// settles to where you ended, at its hour of its day. The surface is the highest swell at each
+/// point; a wave you gave in to is traced again in grey. Today's column is lit.
+private struct SwellWeek: View {
+    let entries: [WaveEntry]
+    let days: [Date] // the 7 day starts, oldest first
+
+    var body: some View {
+        // Each wave as (its spot in the week from 0 to 7, pull before, pull after, gave in).
+        let cal = Calendar.current
+        let waves = entries.map { e -> (at: Double, b: Double, a: Double, gaveIn: Bool) in
+            let d = date(e.timestamp)
+            let day = days.lastIndex { $0 <= d } ?? 0
+            let c = cal.dateComponents([.hour, .minute], from: d)
+            return (Double(day) + (Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60) / 24,
+                    Double(e.intensityBefore), Double(min(e.intensityAfter, e.intensityBefore)), e.outcome == .wiped)
+        }
+        return Canvas { ctx, size in
+            let w = size.width, base = size.height - 14, k = (base - 51) / 10, colW = w / 7
+            func swell(_ v: (at: Double, b: Double, a: Double, gaveIn: Bool)) -> (Double) -> Double {
+                let day = v.at.rounded(.down)
+                let x0 = colW * day + 8 + (colW - 16) * (v.at - day)
+                let b = v.b, a = v.a
+                return { x in
+                    let t = x - x0
+                    if t < 0 { return b * exp(-pow(t / 13, 2)) }
+                    return (a + (b - a) * exp(-pow(t / 9, 2))) * exp(-pow(max(0, t - 10) / 18, 2))
+                }
+            }
+            let all = waves.map(swell)
+            let gaveIn = waves.filter(\.gaveIn).map(swell)
+            let top = { (x: Double) in all.map { $0(x) }.max() ?? 0 }
+            let xs = Array(stride(from: 0.0, through: w, by: 2))
+
+            ctx.fill(Path(roundedRect: CGRect(x: colW * 6, y: 0, width: colW, height: size.height), cornerRadius: 12),
+                     with: .color(Ocean.crest.opacity(0.07)))
+            var calm = Path()
+            calm.move(to: CGPoint(x: 0, y: base)); calm.addLine(to: CGPoint(x: w, y: base))
+            ctx.stroke(calm, with: .color(Ocean.text.opacity(0.18)), lineWidth: 1)
+
+            var surface = Path()
+            for x in xs {
+                let p = CGPoint(x: x, y: base - k * top(x))
+                if x == 0 { surface.move(to: p) } else { surface.addLine(to: p) }
+            }
+            var area = surface
+            area.addLine(to: CGPoint(x: w, y: base)); area.addLine(to: CGPoint(x: 0, y: base)); area.closeSubpath()
+            ctx.fill(area, with: .linearGradient(Gradient(colors: [Ocean.crest.opacity(0.38), Ocean.crest.opacity(0)]),
+                                                 startPoint: CGPoint(x: 0, y: 30), endPoint: CGPoint(x: 0, y: base)))
+            ctx.stroke(surface, with: .color(Ocean.crest), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+
+            for g in gaveIn {
+                var trace = Path(), on = false
+                for x in xs {
+                    let v = g(x)
+                    if v > 0.05 && v >= top(x) - 0.01 {
+                        let p = CGPoint(x: x, y: base - k * v)
+                        if on { trace.addLine(to: p) } else { trace.move(to: p) }
+                        on = true
+                    } else { on = false }
+                }
+                ctx.stroke(trace, with: .color(Color.rgba(169, 198, 214, 0.7)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
         }
     }
 }
@@ -412,9 +531,86 @@ private struct WaveRow: View {
     }
 }
 
+/// One wave of this week as a card: when, its curve, the wave in a sentence, your note.
+/// Tap it to write the note. Giving in reads plainly, "this time", never as a failure.
+private struct WaveCard: View {
+    let store: Store
+    let entry: WaveEntry
+    let planted: String?
+    @State private var open = false
+    @State private var draft = ""
+
+    private var sentence: Text {
+        let e = entry
+        let b = e.intensityBefore, a = e.intensityAfter
+        let urge = e.urgeType == .custom ? "" : e.urgeType.label.lowercased()
+        let lead = urge.isEmpty ? Text("A") : Text("\("aeiou".contains(urge.first!) ? "An" : "A") ") + Text(urge).fontWeight(.heavy)
+        let rest = e.outcome == .wiped ? " wave. You gave in this time."
+            : a < b ? " wave, ridden from \(b) down to \(a)." : " wave, ridden from \(b) to \(a)."
+        return lead + Text(rest)
+    }
+
+    var body: some View {
+        let e = entry
+        let t = time(date(e.timestamp))
+        let footer = ([e.outcome == .wiped ? "Pull \(e.intensityBefore) → \(e.intensityAfter)" : nil,
+                       planted.map { "Planted \($0)" },
+                       e.viaGuard == true ? "The Guard caught it" : nil] as [String?]).compactMap { $0 }
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                Haptic.selection()
+                withAnimation(Motion.out) {
+                    if !open { draft = e.note ?? "" }
+                    open.toggle()
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(t).surf(12, .medium).monospacedDigit().foregroundStyle(Ocean.sandDim)
+                        Spacer(minLength: 16)
+                        WaveCurve(before: e.intensityBefore, after: e.intensityAfter).frame(width: 56, height: 28)
+                    }
+                    sentence.surf(22, .medium, lh: 28).foregroundStyle(Ocean.sandInk)
+                        .multilineTextAlignment(.leading)
+                    if !open, let note = e.note, !note.isEmpty {
+                        Text("“\(note)”").surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandDim)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if !footer.isEmpty {
+                        Text(footer.joined(separator: " · ")).surf(12, .medium).foregroundStyle(Ocean.sandDim)
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(RowPress())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(e.urgeType.label), \(t), pull \(e.intensityBefore) to \(e.intensityAfter), \(e.outcome == .surfed ? "surfed" : "gave in")\(e.note.map { ", note: \($0)" } ?? "")")
+            .accessibilityHint(open ? "Closes the note" : "Opens a note about this wave")
+
+            if open {
+                TextField("", text: $draft,
+                          prompt: Text("A line about this wave").foregroundStyle(Ocean.sandDim),
+                          axis: .vertical)
+                    .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk).tint(Ocean.sandAccent)
+                    .lineLimit(2...8)
+                    .padding(12)
+                    .frame(minHeight: 64, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.rgba(255, 248, 228, 0.6)))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.rgba(36, 23, 4, 0.28), lineWidth: 1))
+                    .padding(.horizontal, 24).padding(.bottom, 24)
+                    .transition(.opacity)
+            }
+        }
+        .sandCard()
+        .onChange(of: draft) { _, v in if open { store.setEntryNote(id: e.id, note: v) } }
+    }
+}
+
 // MARK: - Patterns
 
-private struct PatternsCard: View {
+/// The door to Deep's patterns: one row with your hardest hour, the Deep tag at its right.
+private struct PatternsRow: View {
     let entries: [WaveEntry]
     let deep: Bool
     let onOpen: () -> Void // Deep's full patterns, or the paywall
@@ -422,66 +618,28 @@ private struct PatternsCard: View {
     var body: some View {
         var counts = Array(repeating: 0, count: 24)
         for e in entries { counts[Calendar.current.component(.hour, from: date(e.timestamp))] += 1 }
-        let peak = max(1, counts.max() ?? 1)
-        let hardest = counts.firstIndex(of: peak) ?? 0
-        return VStack(alignment: .leading, spacing: 16) {
-            sectionLabel("Your patterns")
-            if entries.count >= 3 {
-                HStack(alignment: .bottom, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(hourLabel(hardest)).surf(22, .heavy).monospacedDigit().foregroundStyle(Ocean.sandInk)
-                        Text("your hardest hour").surf(12, .medium).foregroundStyle(Ocean.sandDim)
-                    }
-                    .fixedSize()
-                    .accessibilityElement(children: .combine)
-                    Spacer(minLength: 8)
-                    HStack(alignment: .bottom, spacing: 3) {
-                        ForEach(0..<24, id: \.self) { h in
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(h == hardest ? Ocean.sandAccent : Ocean.sandInk.opacity(0.22))
-                                .frame(width: 3, height: max(2, 40 * CGFloat(counts[h]) / CGFloat(peak)))
-                        }
-                    }
-                    .frame(height: 40, alignment: .bottom)
-                    .accessibilityHidden(true)
-                }
-                if let line = dropLine {
-                    Text(line).surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
-                }
-            } else {
-                Text("Your hardest hour shows up after a few waves.")
-                    .surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
-            }
-            Button(action: onOpen) {
-                HStack(spacing: 8) {
+        let hardest = counts.firstIndex(of: counts.max() ?? 0) ?? 0
+        let hour = Calendar.current.date(bySettingHour: hardest, minute: 0, second: 0, of: Date()).map(time) ?? "\(hardest):00"
+        return Button(action: onOpen) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("See all your patterns").surf(15, .heavy).foregroundStyle(Ocean.sandAccentInk)
-                    if !deep { DeepTag() }
+                    Text(entries.count >= 3 ? "Your hardest hour is \(hour)." : "Your hardest hour shows up after a few waves.")
+                        .surf(12, .medium, lh: 16).foregroundStyle(Ocean.sandDim)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                if deep {
+                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .bold)).foregroundStyle(Ocean.sandInk)
+                } else {
+                    DeepTag()
                 }
             }
-            .buttonStyle(Pressable())
+            .padding(.vertical, 16).padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sandCard()
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sandCard()
-    }
-
-    private func hourLabel(_ h: Int) -> String {
-        Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()).map(time) ?? "\(h):00"
-    }
-
-    /// The urge whose waves drop the most, counting urges with at least two waves.
-    private var dropLine: String? {
-        let byUrge = Dictionary(grouping: entries, by: \.urgeType).filter { $0.value.count >= 2 }
-        let avg = byUrge.mapValues { list -> (Int, Int) in
-            let n = Double(list.count)
-            return (Int((Double(list.reduce(0) { $0 + $1.intensityBefore }) / n).rounded()),
-                    Int((Double(list.reduce(0) { $0 + $1.intensityAfter }) / n).rounded()))
-        }
-        guard let best = avg.max(by: { $0.value.0 - $0.value.1 < $1.value.0 - $1.value.1 }),
-              best.value.0 > best.value.1 else { return nil }
-        let (b, a) = best.value
-        return avg.count > 1 ? "\(best.key.label) waves drop the most: \(b) → \(a)."
-                             : "Your \(best.key.label.lowercased()) waves drop from \(b) to \(a)."
+        .buttonStyle(Pressable())
     }
 }
 
@@ -593,85 +751,75 @@ private struct PatternsView: View {
 
 // MARK: - The month
 
-/// A month on the sand: green for days you surfed (deeper the more you rode),
-/// a soft shadow for a day you gave in but showed up, plain sand otherwise.
+/// This month on the sand: a small wave under each day for each wave you rode (three at most),
+/// green when you surfed it, faint when you gave in. Today is ringed, days to come are pale.
 /// A blank day is never a mark of shame.
-private struct SeabedMonth: View {
+private struct MonthMarks: View {
     let entries: [WaveEntry]
-    @State private var offset = 0 // months back from the current one
 
     var body: some View {
         let cal = Calendar.current
         let now = Date()
-        let first = cal.date(byAdding: .month, value: offset, to: cal.date(from: cal.dateComponents([.year, .month], from: now))!)!
+        let first = cal.date(from: cal.dateComponents([.year, .month], from: now))!
         let days = cal.range(of: .day, in: .month, for: first)!.count
         let lead = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
-        let ym = cal.dateComponents([.year, .month], from: first)
-        let byDay = Dictionary(grouping: entries.filter {
-            let c = cal.dateComponents([.year, .month], from: date($0.timestamp))
-            return c.year == ym.year && c.month == ym.month
-        }) { cal.component(.day, from: date($0.timestamp)) }
-        let today = offset == 0 ? cal.component(.day, from: now) : -1
+        let byDay = Dictionary(grouping: entries.filter { cal.isDate(date($0.timestamp), equalTo: now, toGranularity: .month) }) {
+            cal.component(.day, from: date($0.timestamp))
+        }
+        let total = byDay.values.reduce(0) { $0 + $1.count }
+        let today = cal.component(.day, from: now)
         let letters = (0..<7).map { ["S", "M", "T", "W", "T", "F", "S"][(cal.firstWeekday - 1 + $0) % 7] }
 
-        return VStack(spacing: 16) {
-            HStack {
-                arrow("chevron.left", "Previous month", enabled: true) { step(-1) }
-                Spacer()
-                Text(monthFmt.string(from: first)).surf(15, .heavy).foregroundStyle(Ocean.sandInk)
-                Spacer()
-                arrow("chevron.right", "Next month", enabled: offset < 0) { step(1) }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                sectionLabel(monthNameFmt.string(from: first))
+                Spacer(minLength: 0)
+                Text("\(total) \(total == 1 ? "wave" : "waves") this month").surf(12, .medium).foregroundStyle(Ocean.sandDim)
             }
-            VStack(spacing: 4) {
-                HStack(spacing: 4) {
-                    ForEach(Array(letters.enumerated()), id: \.offset) { _, d in
-                        Text(d).surf(12, .medium).foregroundStyle(Ocean.sandDim).frame(maxWidth: .infinity)
-                    }
-                }
-                .accessibilityHidden(true)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
-                    ForEach(0..<(lead + days), id: \.self) { i in
-                        let day = i - lead + 1
-                        if day < 1 { Color.clear.frame(height: 36) } else { tile(day, byDay[day] ?? [], today: day == today) }
-                    }
+            HStack(spacing: 4) {
+                ForEach(Array(letters.enumerated()), id: \.offset) { _, d in
+                    Text(d).surf(12, .medium).foregroundStyle(Ocean.sandDim).frame(maxWidth: .infinity)
                 }
             }
+            .padding(.top, 16)
+            .accessibilityHidden(true)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                ForEach(0..<(lead + days), id: \.self) { i in
+                    let day = i - lead + 1
+                    if day < 1 { Color.clear.frame(height: 44) } else { cell(day, byDay[day] ?? [], today: today) }
+                }
+            }
+            .padding(.top, 8)
         }
-        .padding(24)
-        .sandCard()
     }
 
-    private func step(_ delta: Int) {
-        Haptic.selection()
-        offset = min(0, offset + delta)
-    }
-
-    private func arrow(_ icon: String, _ label: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 15, weight: .bold))
-                .foregroundStyle(enabled ? Ocean.sandInk : Ocean.sandInk.opacity(0.25))
-                .frame(width: 44, height: 44)
+    private func cell(_ day: Int, _ list: [WaveEntry], today: Int) -> some View {
+        let surfed = min(3, list.filter { $0.outcome == .surfed }.count)
+        let gaveIn = min(3 - surfed, list.count - list.filter { $0.outcome == .surfed }.count)
+        return VStack(spacing: 4) {
+            Text("\(day)").surf(12, .medium).monospacedDigit()
+                .foregroundStyle(day > today ? Ocean.sandInk.opacity(0.35) : day == today ? Ocean.sandInk : Ocean.sandDim)
+            Canvas { ctx, size in
+                let n = surfed + gaveIn
+                let start = (size.width - Double(n * 10 - 2)) / 2
+                for j in 0..<n {
+                    let x = start + Double(j * 10)
+                    var arc = Path()
+                    arc.move(to: CGPoint(x: x, y: 8.5))
+                    arc.addQuadCurve(to: CGPoint(x: x + 8, y: 8.5), control: CGPoint(x: x + 4, y: -2.5))
+                    ctx.stroke(arc, with: .color(j < surfed ? Ocean.sandAccent : Color.rgba(36, 23, 4, 0.4)),
+                               style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                }
+            }
+            .frame(width: 32, height: 10)
         }
-        .buttonStyle(Pressable())
-        .padding(-12)
-        .disabled(!enabled)
-        .accessibilityLabel(label)
-    }
-
-    private func tile(_ day: Int, _ list: [WaveEntry], today: Bool) -> some View {
-        let surfed = list.filter { $0.outcome == .surfed }.count
-        let fill: Color = list.isEmpty ? .clear
-            : surfed > 0 ? Color.rgba(14, 111, 87, min(1, 0.45 + Double(surfed) * 0.18))
-            : Color.rgba(36, 23, 4, 0.12)
-        let ink: Color = surfed > 0 ? Color(hex: 0xfbf3dc) : Ocean.sandDim
-        let edge: Color = today ? Ocean.sandInk : list.isEmpty ? Color.rgba(36, 23, 4, 0.18) : .clear
-        return RoundedRectangle(cornerRadius: 8)
-            .fill(fill)
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(edge, lineWidth: today ? 2 : 1))
-            .overlay(Text("\(day)").font(.system(size: 12, weight: .heavy)).monospacedDigit().foregroundStyle(ink))
-            .frame(height: 36)
-            .accessibilityElement()
-            .accessibilityLabel(list.isEmpty ? "Day \(day), calm" : "Day \(day), \(list.count) \(list.count == 1 ? "wave" : "waves"), \(surfed) surfed")
+        .frame(maxWidth: .infinity)
+        .frame(height: 44)
+        .overlay {
+            if day == today { RoundedRectangle(cornerRadius: 12).strokeBorder(Ocean.sandInk, lineWidth: 1.5) }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(list.isEmpty ? "Day \(day), calm" : "Day \(day), \(list.count) \(list.count == 1 ? "wave" : "waves"), \(list.filter { $0.outcome == .surfed }.count) surfed")
     }
 }
 
@@ -695,7 +843,7 @@ private struct NotesCard: View {
                     editor
                 } else {
                     Button { start(n.id, n.text) } label: {
-                        Text("“\(n.text)”").surf(15, .medium, lh: 22).foregroundStyle(Ocean.sandInk)
+                        Text("“\(n.text)”").surf(22, .medium, lh: 28).foregroundStyle(Ocean.sandInk)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -772,14 +920,20 @@ private struct WaveCurve: View {
     }
 }
 
-/// The sand the journal is written on, one even colour so the band at the top always
-/// matches it. Its top fades in over the scene's own sand line, so the two read as one seabed.
+/// The sand the journal is written on, one even colour, its top a slow wave of seabed
+/// over the dark water (the scene's own sand line hides under it).
 private struct SandSheet: View {
     var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [Color(hex: 0xe8c878).opacity(0), Color(hex: 0xe8c878)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 48)
-            Color(hex: 0xe8c878)
+        Canvas { ctx, size in
+            let sx = size.width / 390
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: 22))
+            p.addCurve(to: CGPoint(x: 200 * sx, y: 20), control1: CGPoint(x: 70 * sx, y: 10), control2: CGPoint(x: 130 * sx, y: 30))
+            p.addCurve(to: CGPoint(x: size.width, y: 18), control1: CGPoint(x: 270 * sx, y: 10), control2: CGPoint(x: 330 * sx, y: 8))
+            p.addLine(to: CGPoint(x: size.width, y: size.height))
+            p.addLine(to: CGPoint(x: 0, y: size.height))
+            p.closeSubpath()
+            ctx.fill(p, with: .color(Color(hex: 0xe8c878)))
         }
     }
 }
