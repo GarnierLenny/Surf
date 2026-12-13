@@ -3,14 +3,17 @@ import SwiftUI
 // The Reef tab: your placed pieces on the seabed (drawn by the sea itself), your
 // collection, and days at sea. Every piece is earned; Reef.swift says how.
 
-/// The Reef tab rests at 0.965, a little deeper on short screens (an iPhone SE, or Surf in an
-/// iPad's iPhone window), so the sand rises and the front row stands clear of the hint and the
-/// pieces card under it. Taller phones keep 0.965.
+/// The Reef rests on the Journal's sand (Seabed), so switching between them doesn't move the sea:
+/// no lower than the line that keeps the front row clear of the hint and the pieces card (short
+/// screens: an iPhone SE, or Surf in an iPad's iPhone window), no higher than the title and its
+/// button need. Before the Journal has been measured on this screen, 0.965.
 private func reefDepth(_ screen: CGSize) -> Double {
-    guard screen.height > 0 else { return 0.965 }
-    let highest = screen.height - 260 - 112 * screen.width / 390 // the sand line that keeps the front row clear
-    let p = (screen.height + 120 - highest) / (0.84 * screen.height + 120) // inverts DiveScene.sandTop
-    return min(0.99, max(0.965, 0.9 + 0.1 * p))
+    let h = screen.height
+    guard h > 0 else { return 0.965 }
+    let floor = Seabed.depth(sandAt: Seabed.reefLowest(screen), h)
+    let ceiling = Seabed.depth(sandAt: h * 0.3, h)
+    let r = min(0.99, max(floor, min(ceiling, Seabed.journal(h) ?? 0.965)))
+    return r
 }
 
 /// A piece's drawing; a locked one is a black silhouette with a pale contour.
@@ -99,7 +102,7 @@ struct ReefView: View {
         .sheet(item: $slot) { s in
             SlotSheet(store: store, index: s.id).presentationDetents([.medium, .large])
         }
-        .onChange(of: screen) { if here { sea.depth.to(reefDepth(screen), 1400, Easing.inOutCubic) } }
+        .onChange(of: screen) { if here { sea.depth.to(reefDepth(screen), 650, Easing.inOutCubic) } }
         .onDisappear {
             here = false
             shown = false // so they wait again next time
@@ -165,7 +168,16 @@ struct ReefView: View {
             }
         }
         .ignoresSafeArea()
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
+        // The whole screen, as the sea is drawn on it. (A geometry change on this view also reported
+        // the screen without its safe areas during tab switches, so the sea rested 70 pt off on an SE.)
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { screen = geo.size }
+                    .onChange(of: geo.size) { _, s in screen = s }
+            }
+            .ignoresSafeArea()
+        }
     }
 
     // MARK: Header and the pieces card

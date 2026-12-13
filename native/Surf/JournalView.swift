@@ -7,10 +7,6 @@ import SwiftUI
 // your future self. No reef here (it has its own tab). Every wave, month by month, and
 // the export are one tap further, in All your waves.
 
-/// The depth at which the sea's own sand line sits at y on a screen h tall (DiveScene.sandTop, inverted).
-private func seabedDepth(sandAt y: Double, _ h: Double) -> Double {
-    min(1, max(0.9, 0.9 + 0.1 * (h + 120 - y) / (0.84 * h + 120)))
-}
 
 private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
 
@@ -85,6 +81,7 @@ struct JournalView: View {
     @State private var showPatterns = false
     @State private var water = 0.0    // where the page's sand starts: right under the header
     @State private var seabed = 0.975 // the sea's depth, so its own sand, crab and eels hide under the page's
+    @State private var tighten = 0.0  // points taken out of the week on short screens, to meet the Reef's sand
     @State private var here = false
     @State private var wordsIn = false // the words in the water wait for the sea to reach the seabed
 
@@ -130,10 +127,16 @@ struct JournalView: View {
                     header.padding(.top, safeTop)
                         .opacity(wordsIn ? 1 : 0)
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { h in
+                            // Short screens: the Reef can't rest as low as the week reaches, so the week
+                            // gives up some top space, then some chart, until its sand meets the Reef's.
+                            let natural = h + min(118, tighten)
+                            let needed = max(0, natural + sandEdge - Seabed.reefLowest(CGSize(width: geo.size.width, height: full)))
+                            if abs(needed - tighten) > 0.5 { tighten = needed }
                             water = h
                             // The sea's sand line in the middle of the page sand's wavy edge, so the page's
                             // sand and the sea's are one sand when you switch to or from the Reef (13 Dec).
-                            seabed = seabedDepth(sandAt: h + sandEdge, full)
+                            seabed = Seabed.depth(sandAt: h + sandEdge, full)
+                            Seabed.setJournal(seabed, full)
                             if here { sea.depth.to(seabed, SeabedArrival(from: sea.depth.value, reduceMotion: reduceMotion).ms, Easing.inOutCubic) }
                         }
                     sand
@@ -193,7 +196,7 @@ struct JournalView: View {
             }
             .seaShadow()
             SwellWeek(entries: week, days: days)
-                .frame(height: 150)
+                .frame(height: 150 - min(86, max(0, tighten - 32)))
                 .padding(.top, 32)
                 .accessibilityElement()
                 .accessibilityLabel(week.isEmpty ? "A calm sea: no waves in the last 7 days"
@@ -214,7 +217,7 @@ struct JournalView: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.top, 64)
+        .padding(.top, 64 - min(32, tighten))
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

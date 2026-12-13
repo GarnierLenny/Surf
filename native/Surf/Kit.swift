@@ -198,6 +198,29 @@ final class Driven {
     }
 }
 
+/// The seabed the Journal and the Reef share (his ask, 13 Dec: one sand level, so switching
+/// between them doesn't move the sea). The Journal measures it; the Reef takes it whenever its
+/// pieces still fit. Kept per screen height across launches, so the Reef knows it before you
+/// open the Journal again.
+enum Seabed {
+    /// The lowest sand line (screen y) that keeps the Reef's front row clear of its hint and card.
+    static func reefLowest(_ screen: CGSize) -> Double { screen.height - 260 - 112 * screen.width / 390 }
+
+    /// The depth whose sand line (DiveScene.sandTop) sits at y on a screen h tall.
+    static func depth(sandAt y: Double, _ h: Double) -> Double {
+        min(1, max(0.9, 0.9 + 0.1 * (h + 120 - y) / (0.84 * h + 120)))
+    }
+
+    static func journal(_ h: Double) -> Double? {
+        let v = UserDefaults.standard.double(forKey: key(h))
+        return v > 0 ? v : nil
+    }
+
+    static func setJournal(_ depth: Double, _ h: Double) { UserDefaults.standard.set(depth, forKey: key(h)) }
+
+    private static func key(_ h: Double) -> String { "seabed.journal.\(Int(h.rounded()))" }
+}
+
 /// How a tab on the seabed (Journal, Reef) arrives: a full dive from above, or a short
 /// glide along the bottom when you come from the other one (his call, 13 Dec: the words
 /// took too long to show between them).
