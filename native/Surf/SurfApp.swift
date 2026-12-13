@@ -221,7 +221,7 @@ struct RootView: View {
                     onJournal: { tab = .journal },
                     onReef: { tab = .reef })
                 .tabItem { Label { Text("You") } icon: { Image(uiImage: SeaFace.tabIcon(face)) } }
-                .background { seaCopy }
+                .background { Ocean.bg.ignoresSafeArea() } // no sea: You hides it (and doesn't draw one for nothing)
                 .toolbarColorScheme(.light, for: .tabBar) // dark ink in the shallows
                 .tag(Tab.you)
         }

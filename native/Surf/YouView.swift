@@ -2,10 +2,11 @@ import ManagedSettings
 import SwiftUI
 
 // The You tab (was Settings, 10 Dec): you standing on your sea, what Surf does for
-// you without being opened, and how your dive feels. Light glass and dark ink over
-// the shallows, as drawn on the canvas (row 8).
-
-private let youDepth = 0.3
+// you without being opened, and how your dive feels. Light glass and dark ink on the
+// shallows' colours, as drawn on the canvas (row 8).
+//
+// You is a page above the ocean, not a place in it (his call, 13 Dec): it doesn't move
+// the sea, and it hides it, so leaving You moves the sea from where you last saw it.
 
 /// The shallows' palette: dark ink on light glass.
 enum Shallows {
@@ -136,9 +137,8 @@ struct YouView: View {
             .padding(.top, 24)
             .padding(.bottom, 48)
         }
-        // The shallows: light water over the moving sea, which still shows through.
-        .background(Shallows.bg.opacity(0.82).ignoresSafeArea())
-        .onAppear { sea.depth.to(youDepth, 1200, Easing.inOutCubic) }
+        // The shallows' colours, opaque: the sea behind stays wherever you were.
+        .background(Shallows.bg.ignoresSafeArea())
         .sheet(isPresented: $picking) { FacePicker(store: store) }
         .sheet(isPresented: $lengthOpen) {
             VStack(alignment: .leading, spacing: 10) {
