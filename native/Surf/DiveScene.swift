@@ -609,22 +609,37 @@ private struct Painter {
         c.stroke(p, hex(th.foamBright.0, th.foamBright.1), 4.5, round: true)
     }
 
-    /// The four letters, each bobbing on its own phase through the waterline.
+    /// How far letter i has surfaced, 0 to 1: the wordmark's gate brings up S, U, R, F one after
+    /// another, each over half the gate (his ask, 13 Dec: letter after letter, calmly).
+    func letterUp(_ i: Int) -> Double {
+        let n = Double(WordLayout.word.count), span = 0.5
+        let x = min(1, max(0, (sea.wordmark.at(now) - Double(i) * (1 - span) / max(1, n - 1)) / span))
+        return x * x * (3 - 2 * x)
+    }
+
+    /// The four letters, each bobbing on its own phase through the waterline, and each rising out
+    /// of the water as it surfaces (fading only, with Reduce Motion).
     func letters(_ c: GraphicsContext, _ L: WordLayout, _ color: Color, dy: Double = 0) {
         let waterY = DiveScene.surfaceY(DiveScene.surfaceDepth, h)
         for (i, letter) in WordLayout.word.enumerated() {
+            let up = letterUp(i)
+            guard up > 0.001 else { continue }
+            var lc = c
+            lc.opacity *= up
+            let rise = m < 0.5 ? 0 : (1 - up) * L.size * 0.22
             let bob = sin(t * 0.0009 + Double(i) * 0.85) * L.size * 0.05
-            let text = c.resolve(Text(letter).font(.custom(WordLayout.fontName, fixedSize: L.size)).foregroundColor(color))
+            let text = lc.resolve(Text(letter).font(.custom(WordLayout.fontName, fixedSize: L.size)).foregroundColor(color))
             let box = text.measure(in: CGSize(width: CGFloat.infinity, height: .infinity))
-            c.draw(text, in: CGRect(x: L.xs[i], y: waterY + L.size * 0.36 + bob + dy - text.firstBaseline(in: box),
-                                    width: box.width, height: box.height))
+            lc.draw(text, in: CGRect(x: L.xs[i], y: waterY + L.size * 0.36 + bob + dy + rise - text.firstBaseline(in: box),
+                                     width: box.width, height: box.height))
         }
     }
 
     func wordmark(_ ctx: GraphicsContext) {
-        // Only around the resting home; sinks away as soon as you dive.
-        let fade = sea.wordmark.at(now) * band(d, [0.12, 0.15, 0.175, 0.205], [0, 1, 1, 0])
-        guard fade > 0.001 else { return }
+        // Only around the resting home; sinks away as soon as you dive. The gate itself is per
+        // letter (letterUp), so it isn't in this fade.
+        let fade = band(d, [0.12, 0.15, 0.175, 0.205], [0, 1, 1, 0])
+        guard fade > 0.001, sea.wordmark.at(now) > 0.001 else { return }
         let L = WordLayout.forWidth(w)
         let size = L.size
         let waterY = DiveScene.surfaceY(DiveScene.surfaceDepth, h)

@@ -182,7 +182,8 @@ struct RootView: View {
 
     private var tabs: some View {
         TabView(selection: $tab) {
-            HomeSurface(ridden: store.s.entries.count, seconds: store.s.diveLength, soundOn: store.s.soundEnabled, onRide: {
+            HomeSurface(ridden: store.s.entries.count, seconds: store.s.diveLength, soundOn: store.s.soundEnabled,
+                        wordsDelay: homeArrival.words, onRide: {
                 Haptic.impact(.medium)
                 rideIntercepted = false
                 go(.ride)
@@ -267,8 +268,15 @@ struct RootView: View {
         store.s.hasOnboarded && ((mode == .surface && tab == .surf) || mode == .themes)
     }
 
+    /// SURF surfaces letter by letter (DiveScene.letterUp) once the sea is up: on launch soon,
+    /// and only as you reach the surface when you rise from a tab under water (13 Dec).
     private func wordmark(_ on: Bool) {
-        on ? sea.wordmark.to(1, 700, delay: 500) : sea.wordmark.to(0, 200)
+        on ? sea.wordmark.to(1, 1800, Easing.linear, delay: homeArrival.letters * 1000) : sea.wordmark.to(0, 250)
+    }
+
+    /// When home's wordmark and words arrive, in seconds: later when the sea still has to rise.
+    private var homeArrival: (letters: Double, words: Double) {
+        sea.depth.value > 0.25 ? (1.3, 2.2) : (0.4, 1.3)
     }
 }
 
@@ -277,13 +285,18 @@ struct HomeSurface: View {
     let ridden: Int
     let seconds: Int // the dive's length
     let soundOn: Bool
+    /// Seconds before the words fade in: after the wordmark has started to surface (13 Dec).
+    let wordsDelay: Double
     let onRide: () -> Void
     let onAbout: () -> Void
     let onReef: () -> Void
     let onSound: () -> Void
 
+    @State private var shown = false
+
     var body: some View {
         ZStack {
+            // The whole sea rides at once, words or not.
             Button(action: onRide) { Color.clear }
                 .buttonStyle(Bare())
                 .ignoresSafeArea()
@@ -317,8 +330,12 @@ struct HomeSurface: View {
               .padding(.horizontal, 28)
               .padding(.top, 16)
               .padding(.bottom, 18)
+              .opacity(shown ? 1 : 0)
+              .offset(y: shown ? 0 : 6)
             }
         }
+        .onAppear { withAnimation(.easeOut(duration: 0.8).delay(wordsDelay)) { shown = true } }
+        .onDisappear { shown = false }
     }
 
     /// Top right, out of the way: the waves you've ridden (a total that only counts up, never
