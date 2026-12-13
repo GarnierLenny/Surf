@@ -15,6 +15,11 @@
 #   python3 -m venv /tmp/v && /tmp/v/bin/pip install numpy
 #   /tmp/v/bin/python home_music.py /tmp/home.wav
 #   afconvert -f m4af -d aac -b 160000 /tmp/home.wav ../Surf/Audio/home-music.m4a
+#
+# --deep renders the same loop heard from under water (the Journal, Reef and You tabs):
+# muffled, washier, sample-for-sample the same length, so the app crossfades the two in step.
+#   /tmp/v/bin/python home_music.py /tmp/home-deep.wav --deep
+#   afconvert -f m4af -d aac -b 128000 /tmp/home-deep.wav ../Surf/Audio/home-music-deep.m4a
 import sys, wave
 import numpy as np
 
@@ -101,7 +106,7 @@ def pad(midis, start, dur):
     return y * env / (3 * len(midis))
 
 
-def render():
+def render(deep=False):
     vs = cyclic_voicings(SEQ)
     passes = 3
     out = np.zeros((int((passes * LOOP + 8) * SR), 2))
@@ -132,20 +137,24 @@ def render():
     dark = 1 / (1 + (freqs / 2200) ** 2) * (1 - np.exp(-freqs / 150))
     wet = np.zeros_like(out)
     for c in range(2):
-        ir = rng.standard_normal(len(ir_t)) * np.exp(-ir_t / 1.3) * np.minimum(1, ir_t / 0.08)
+        ir = rng.standard_normal(len(ir_t)) * np.exp(-ir_t / (2.0 if deep else 1.3)) * np.minimum(1, ir_t / 0.08)
         ir[: int(0.045 * SR)] = 0                       # pre-delay
         wet[:, c] = np.fft.irfft(np.fft.rfft(out[:, c], size) * np.fft.rfft(ir, size) * dark, size)[:n]
-    dry = np.fft.irfft(np.fft.rfft(out, size, axis=0) * (1 / (1 + (freqs / 4500) ** 2))[:, None], size, axis=0)[:n]
+    cut = 650 if deep else 4500                        # under water, the highs are the first to go
+    lp = 1 / (1 + (freqs / cut) ** (4 if deep else 2))
+    dry = np.fft.irfft(np.fft.rfft(out, size, axis=0) * lp[:, None], size, axis=0)[:n]
+    if deep:
+        wet = np.fft.irfft(np.fft.rfft(wet, size, axis=0) * (1 / (1 + (freqs / 1100) ** 4))[:, None], size, axis=0)[:n]
 
     a, b = int(round(LOOP * SR)), int(round(2 * LOOP * SR))   # the middle pass
     dry, wet = dry[a:b], wet[a:b]
-    mix = dry / np.max(np.abs(dry)) + 0.75 * wet / np.max(np.abs(wet))
+    mix = (0.6 if deep else 1) * dry / np.max(np.abs(dry)) + (1.1 if deep else 0.75) * wet / np.max(np.abs(wet))
     mix = np.tanh(1.6 * mix / np.max(np.abs(mix)))      # gentle glue
     return 0.95 * mix / np.max(np.abs(mix))
 
 
 if __name__ == '__main__':
-    y = render()
+    y = render(deep='--deep' in sys.argv)
     with wave.open(sys.argv[1], 'wb') as w:
         w.setnchannels(2)
         w.setsampwidth(2)

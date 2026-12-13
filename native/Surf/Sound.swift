@@ -2,8 +2,8 @@ import AVFoundation
 
 // The ocean ambience, driven by DEPTH so it is right wherever the sea is: quiet up
 // in the sky, full at the waterline (home), muffled as you go deep. A ride adds a
-// slow fade on top and random bubbles. The home's piano only plays on the resting
-// home. Nothing here is the help: it is atmosphere, under the user's control (the
+// slow fade on top and random bubbles. The piano plays clear on the resting home,
+// muffled and low on the other tabs, and never in a dive. Nothing here is the help: it is atmosphere, under the user's control (the
 // home's speaker button). It plays through the silent switch (his call, 12 Dec) and
 // still mixes with the user's own music.
 enum Sound {
@@ -12,16 +12,20 @@ enum Sound {
     private static let deepVol = 0.32   // underwater loop when fully submerged
     private static let skyGain = 0.3    // surface presence up in the sky
     private static let musicVol = 0.4   // the home's dreamy piano loop (Music/home_music.py), level with the old one
+    private static let belowVol = 0.24  // the same loop heard from under water, on Journal, Reef and You
     private static let rideFloor = 0.06 // the ambience all but disappears once you are down
     private static let rideFadeMs = 20_000.0
 
     private static var surface: AVAudioPlayer?
     private static var deep: AVAudioPlayer?
     private static var music: AVAudioPlayer?
+    private static var musicBelow: AVAudioPlayer? // home_music.py --deep: same length, played in step
     private static var bubbles: [AVAudioPlayer] = []
     private static var ready = false
     private static var enabled = true
-    private static var onHome = false
+    /// Where the piano plays: clear on the resting home, muffled on the other tabs, never in a dive.
+    enum Place { case home, below, none }
+    private static var place = Place.none
     private static var bubbling = false
     private static var bubbleRun = 0
     private static let atten = Driven(1)
@@ -43,6 +47,7 @@ enum Sound {
         surface = player("ocean-surface", loop: true)
         deep = player("ocean-deep", loop: true)
         music = player("home-music", loop: true)
+        musicBelow = player("home-music-deep", loop: true)
         bubbles = (1...6).compactMap { player("bubble-\($0)", loop: false) }
         ready = true
         if enabled { playLoops() }
@@ -80,19 +85,24 @@ enum Sound {
         let a = atten.value
         lerp(surface, surfaceGain(d) * base * a)
         lerp(deep, deepGain(d) * deepVol * a)
-        lerp(music, onHome ? surfaceGain(d) * musicVol : 0)
+        lerp(music, place == .home ? surfaceGain(d) * musicVol : 0)
+        lerp(musicBelow, place == .below ? belowVol : 0)
     }
 
     private static func playLoops() {
         surface?.play()
         deep?.play()
-        music?.play()
+        // The two takes of the piano start on the same instant, so crossfading them only muffles it.
+        let at = (music?.deviceCurrentTime ?? 0) + 0.05
+        music?.play(atTime: at)
+        musicBelow?.play(atTime: at)
     }
 
     private static func pauseLoops() {
         surface?.pause()
         deep?.pause()
         music?.pause()
+        musicBelow?.pause()
     }
 
     /// Master on/off, from the Settings toggle.
@@ -102,7 +112,7 @@ enum Sound {
         if on {
             playLoops()
         } else {
-            [surface, deep, music].forEach { $0?.volume = 0 }
+            [surface, deep, music, musicBelow].forEach { $0?.volume = 0 }
             pauseLoops()
             bubbling = false
         }
@@ -114,7 +124,7 @@ enum Sound {
         active ? playLoops() : pauseLoops()
     }
 
-    static func setOnHome(_ v: Bool) { onHome = v }
+    static func setPlace(_ p: Place) { place = p }
 
     /// A ride begins: the ambience fades fast to near-silence, then intermittent
     /// bubbles carry the deep.

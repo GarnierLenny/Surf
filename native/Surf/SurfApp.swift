@@ -51,9 +51,16 @@ struct RootView: View {
 
     private var onHome: Bool { store.s.hasOnboarded && mode == .surface && tab == .surf }
 
+    /// The piano: clear on the home, muffled on the other tabs (you're under water there), silent in a dive.
+    private var musicPlace: Sound.Place {
+        guard store.s.hasOnboarded, mode == .surface else { return .none }
+        return tab == .surf ? .home : .below
+    }
+
     var body: some View {
         ZStack {
             Ocean.bg.ignoresSafeArea()
+                .onChange(of: musicPlace, initial: true) { Sound.setPlace(musicPlace) }
             // The tabs draw their own copy of the sea (their pages are opaque), so this one rests meanwhile.
             DiveScene(sea: sea, reef: reef, motion: reduceMotion ? 0.15 : 1,
                       paused: store.s.hasOnboarded && mode == .surface)
@@ -253,7 +260,6 @@ struct RootView: View {
             sea.breathAmp.set(0)
             sea.depth.to(DiveScene.surfaceDepth, 1600, Easing.inOutCubic)
         }
-        Sound.setOnHome(home)
     }
 
     /// The SURF wordmark stands on the water at home, and behind the sea picker.
