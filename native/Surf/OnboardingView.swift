@@ -286,17 +286,19 @@ struct OnboardingView: View {
         case 0: return "the pulls that catch you"
         case 1: return l[0]
         case 2: return "\(l[0]) and \(l[1])"
-        default: return l.dropLast().joined(separator: ", ") + ", and " + l[l.count - 1]
+        case 3: return "\(l[0]), \(l[1]) and \(l[2])"
+        default: return "\(l[0]), \(l[1]) and \(l.count - 2) more" // the mirror stays short (13 Dec)
         }
     }
 
-    /// From 11.4 and 11.5: " It hits in the evening and late at night, often when you’re lonely or tired."
+    /// From 11.4 and 11.5: " It hits hardest in the evening, often when you’re lonely or tired."
+    /// The hardest time only, the one the scene's sky shows; two feelings at most (13 Dec, it was packed).
     private var whenLine: String {
-        let when = TimeBucket.allCases.filter(store.times.contains).compactMap { timePhrase[$0] }
+        let when = CheckIns.hardest(store.s).map { $0 == .allday ? "can hit all day long" : "hits hardest \(timePhrase[$0] ?? "")" }
         let felt = store.s.feelings.filter { $0 != "Not sure" }.map { $0.lowercased() }
-        switch (joined(when, "and"), joined(felt, "or")) {
-        case let (w?, f?): return " It hits \(w), often when you’re \(f)."
-        case let (w?, nil): return " It hits \(w)."
+        switch (when, joined(Array(felt.prefix(2)), "or")) {
+        case let (w?, f?): return " It \(w), often when you’re \(f)."
+        case let (w?, nil): return " It \(w)."
         case let (nil, f?): return " It often comes when you’re \(f)."
         default: return ""
         }
@@ -305,13 +307,6 @@ struct OnboardingView: View {
     /// "a", "a and b", "a, b and c"; nil when there is nothing to say.
     private func joined(_ items: [String], _ word: String) -> String? {
         items.count < 2 ? items.first : items.dropLast().joined(separator: ", ") + " \(word) " + items[items.count - 1]
-    }
-
-    private var whyLine: String {
-        let t = store.s.whyText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !t.isEmpty { return "You said: “\(t)”." }
-        if let w = firstWish { return "You want to \(w)." }
-        return ""
     }
 
     /// Your first reason, as it reads after "You want to".
@@ -525,8 +520,8 @@ struct OnboardingView: View {
                 kicker("Here’s what we heard")
                 h1(store.s.name.trimmingCharacters(in: .whitespaces).isEmpty ? "This is you,\nright now."
                                                                      : "This is you,\n\(store.s.name.trimmingCharacters(in: .whitespaces)).")
-                lede("You’re here to ride \(urgesSentence).\(whenLine) \(whyLine)")
-                lede("We’ll be here for those moments. No fixing, no judging. Just the wave, and you, riding it.").padding(.top, -2)
+                // One sentence or two (his call, 13 Dec: it was packed). Your reasons are the scene's lanterns.
+                lede("You’re here to ride \(urgesSentence).\(whenLine)")
             case .arrival:
                 // No pretend wave here: you rode one under your thumb, and the next one should
                 // be a real urge (the check-in and the Guard bring you back for it).
