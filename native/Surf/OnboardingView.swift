@@ -463,13 +463,23 @@ struct OnboardingView: View {
                 }
                 .padding(.top, 22)
             case .guardApps:
-                // One app, on purpose: blocking everything at once rarely lasts.
-                kicker("Guard one app")
-                h1("Start with\none app.")
-                lede("Blocking everything at once rarely lasts. One is enough to begin.")
-                GuardRow(app: guardModel.app, more: guardModel.apps.count > 1, sc: sc, action: chooseApp).padding(.top, 24)
+                // Two apps, free (his call, 13 Dec: other apps guard one): the one that pulls you most,
+                // and the one you'd switch to. Not everything: blocking everything at once rarely lasts.
+                kicker("Guard two apps")
+                h1("Start with what\npulls you most.")
+                lede("Two apps are free. Blocking everything at once rarely lasts.")
+                let apps = guardModel.apps
+                VStack(spacing: 10) {
+                    GuardRow(app: apps.first, empty: "The app that pulls you most",
+                             detail: "When it opens, a wave rises first.", sc: sc, action: chooseApp)
+                    GuardRow(app: apps.dropFirst().first, empty: "The one you’d switch to",
+                             detail: apps.count > 2 ? "And \(apps.count - 2) more, all guarded."
+                                 : apps.count > 1 ? "When it opens, a wave rises first." : "Optional, and free too.",
+                             sc: sc, action: chooseApp)
+                }
+                .padding(.top, 24)
                 if let guardProblem { hint(guardProblem) }
-                hint("Only this phone knows which one.")
+                hint("Only this phone knows which ones.")
             case .checkIns:
                 kicker("A gentle check-in")
                 h1("We’ll check in\nwhen it’s hardest.")
@@ -712,13 +722,14 @@ private struct Lantern: View {
     }
 }
 
-// MARK: - The Guard step's one app
+// MARK: - The Guard step's two apps
 
-/// The one app, as a row like the check-in's: empty, it says what happens; filled, it shows the
+/// One guarded app as a row like the check-in's: empty, it says what the slot is for; filled, it shows the
 /// app (Apple draws it, Surf never sees which) and lets you change it.
 private struct GuardRow: View {
     let app: ApplicationToken?
-    let more: Bool // a second app is guarded too
+    let empty: String // what the slot is for, until an app fills it
+    let detail: String
     let sc: Scheme
     let action: () -> Void
 
@@ -741,12 +752,11 @@ private struct GuardRow: View {
                         if let app {
                             Label(app).labelStyle(.titleOnly).font(.system(size: 16, weight: .semibold))
                         } else {
-                            Text("The app that pulls you most").surf(16, .semibold)
+                            Text(empty).surf(16, .semibold)
                         }
                     }
                     .foregroundStyle(sc.ink).lineLimit(1).frame(height: 21)
-                    Text(more ? "And 1 more. When either opens, a wave rises first." : "When it opens, a wave rises first.")
-                        .surf(13, .semibold).foregroundStyle(sc.inkDim)
+                    Text(detail).surf(13, .semibold).foregroundStyle(sc.inkDim)
                 }
                 Spacer(minLength: 8)
                 if app != nil { Text("Change").surf(14, .bold).foregroundStyle(sc.accent) }
@@ -757,7 +767,7 @@ private struct GuardRow: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(app == nil ? sc.line : sc.accent, lineWidth: 1.5))
         }
         .buttonStyle(Bare())
-        .accessibilityLabel(app == nil ? "Choose the app that pulls you" : "Change the guarded apps")
+        .accessibilityLabel(app == nil ? "Choose \(empty.lowercased())" : "Change the guarded apps")
     }
 }
 
