@@ -15,6 +15,8 @@ enum Sound {
     private static let belowVol = 0.24  // the same loop heard from under water, on Journal, Reef and You
     private static let rideFloor = 0.06 // the ambience all but disappears once you are down
     private static let rideFadeMs = 20_000.0
+    /// After each play of the piano, the ocean alone for a while before it starts again (his ask, 13 Dec).
+    private static let musicRest = 10.0...20.0
 
     private static var surface: AVAudioPlayer?
     private static var deep: AVAudioPlayer?
@@ -26,6 +28,10 @@ enum Sound {
     /// Where the piano plays: clear on the resting home, muffled on the other tabs, never in a dive.
     enum Place { case home, below, none }
     private static var place = Place.none
+    private static var active = true        // the app is in front
+    private static var musicOn = false      // the piano is playing (not paused, not resting)
+    private static var restUntil: Date?     // when it starts again after a rest
+    private static var musicStarted = Date.distantPast
     private static var bubbling = false
     private static var bubbleRun = 0
     private static let atten = Driven(1)
@@ -46,8 +52,8 @@ enum Sound {
         }
         surface = player("ocean-surface", loop: true)
         deep = player("ocean-deep", loop: true)
-        music = player("home-music", loop: true)
-        musicBelow = player("home-music-deep", loop: true)
+        music = player("home-music", loop: false) // once, then a rest (tick starts it again)
+        musicBelow = player("home-music-deep", loop: false)
         bubbles = (1...6).compactMap { player("bubble-\($0)", loop: false) }
         ready = true
         if enabled { playLoops() }
@@ -87,15 +93,30 @@ enum Sound {
         lerp(deep, deepGain(d) * deepVol * a)
         lerp(music, place == .home ? surfaceGain(d) * musicVol : 0)
         lerp(musicBelow, place == .below ? belowVol : 0)
+        // The piano reached its end: rest, ocean only; then play it again from the top.
+        if musicOn, music?.isPlaying == false, Date().timeIntervalSince(musicStarted) > 1 { // (a scheduled start isn't playing yet)
+            musicOn = false
+            restUntil = Date().addingTimeInterval(.random(in: musicRest))
+        }
+        if !musicOn, active, let r = restUntil, Date() >= r { startMusic() }
+    }
+
+    /// Both takes of the piano from where they are (the top after a rest), on the same instant, so
+    /// crossfading them only muffles it. Not while it rests.
+    private static func startMusic() {
+        if let r = restUntil, Date() < r { return }
+        restUntil = nil
+        let at = (music?.deviceCurrentTime ?? 0) + 0.05
+        music?.play(atTime: at)
+        musicBelow?.play(atTime: at)
+        musicOn = true
+        musicStarted = Date()
     }
 
     private static func playLoops() {
         surface?.play()
         deep?.play()
-        // The two takes of the piano start on the same instant, so crossfading them only muffles it.
-        let at = (music?.deviceCurrentTime ?? 0) + 0.05
-        music?.play(atTime: at)
-        musicBelow?.play(atTime: at)
+        startMusic()
     }
 
     private static func pauseLoops() {
@@ -103,6 +124,7 @@ enum Sound {
         deep?.pause()
         music?.pause()
         musicBelow?.pause()
+        musicOn = false // paused, not finished: tick mustn't take this for its end
     }
 
     /// Master on/off, from the Settings toggle.
@@ -120,6 +142,7 @@ enum Sound {
 
     /// The app went to the background or came back.
     static func setActive(_ active: Bool) {
+        self.active = active
         guard ready, enabled else { return }
         active ? playLoops() : pauseLoops()
     }
