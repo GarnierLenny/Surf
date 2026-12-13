@@ -21,13 +21,16 @@ struct DiveScene: View {
     let motion: Double
     /// Stops drawing while something opaque covers this copy of the sea.
     var paused = false
+    /// The crab and the garden eels on the sand. The Journal's copy leaves them out: its own
+    /// sand lies on this sand line, and they'd poke out of it.
+    var residents = true
 
     var body: some View {
         TimelineView(.animation(paused: paused)) { tl in
             Canvas { ctx, size in
                 let now = tl.date.ms
                 let f = Frame(w: size.width, h: size.height, t: now - seaEpoch, d: sea.depth.at(now), m: motion)
-                Painter(f: f, sea: sea, now: now, reef: reef).draw(ctx)
+                Painter(f: f, sea: sea, now: now, reef: reef, residents: residents).draw(ctx)
             }
         }
         .ignoresSafeArea()
@@ -341,6 +344,7 @@ private struct Painter {
     let sea: Sea
     let now: Double
     let reef: [String]
+    let residents: Bool
 
     var w: Double { f.w }
     var h: Double { f.h }
@@ -1055,21 +1059,8 @@ private struct Painter {
         layered(ctx, op) { seabedContent($0) }
     }
 
-    func seabedContent(_ c: GraphicsContext) {
-        // Surfaces on the final stretch and sits high, so the copy rests on sand.
-        let top = DiveScene.sandTop(d, h)
-        var sand = Path()
-        sand.m(0, top + 14)
-        for i in 0...14 {
-            let fx = Double(i) / 14
-            sand.l(fx * w, top + sin(fx * .pi * 3) * 10)
-        }
-        sand.l(w, h); sand.l(0, h); sand.z()
-        c.fill(sand, with: .linearGradient(Gradient(colors: [hex(0xe8c878), hex(0xc79a4e)]),
-                                           startPoint: CGPoint(x: 0, y: top - 10), endPoint: CGPoint(x: 0, y: h)))
-
-        // The eels and the crab live behind every piece (drawn last, they showed through them).
-        // Garden eels easing in and out of their burrows.
+    /// Garden eels easing in and out of their burrows, and the crab: the reef's permanent residents.
+    func drawResidents(_ c: GraphicsContext, _ top: Double) {
         var eelPath = Path()
         for (i, e) in eels.enumerated() {
             let x = w * e.fx
@@ -1095,6 +1086,23 @@ private struct Painter {
         crab.circle(8, -3, 2.6, hex(0xcf5a3f))
         crab.circle(-3, -2, 1.1, hex(0x2a1208))
         crab.circle(3, -2, 1.1, hex(0x2a1208))
+    }
+
+    func seabedContent(_ c: GraphicsContext) {
+        // Surfaces on the final stretch and sits high, so the copy rests on sand.
+        let top = DiveScene.sandTop(d, h)
+        var sand = Path()
+        sand.m(0, top + 14)
+        for i in 0...14 {
+            let fx = Double(i) / 14
+            sand.l(fx * w, top + sin(fx * .pi * 3) * 10)
+        }
+        sand.l(w, h); sand.l(0, h); sand.z()
+        c.fill(sand, with: .linearGradient(Gradient(colors: [hex(0xe8c878), hex(0xc79a4e)]),
+                                           startPoint: CGPoint(x: 0, y: top - 10), endPoint: CGPoint(x: 0, y: h)))
+
+        // The eels and the crab live behind every piece (drawn last, they showed through them).
+        if residents { drawResidents(c, top) }
 
 
         // Your pieces, back row first. At the very bottom of a ride the front row washes into the sand

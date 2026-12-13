@@ -80,7 +80,6 @@ struct JournalView: View {
     let onDeep: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var sandIn = false
     @State private var onSand = false // the sand has scrolled up under the status bar
     @State private var showAll = false
     @State private var showPatterns = false
@@ -109,10 +108,8 @@ struct JournalView: View {
         .onDisappear { here = false }
         .onAppear {
             here = true
+            // The page's sand rides the sea's sand line (SandRides), so it rises as the sea dives.
             sea.depth.to(seabed, 1400, Easing.inOutCubic)
-            // The sand rises into place as the sea reaches the bottom.
-            withAnimation(reduceMotion ? .easeOut(duration: 0.3).delay(0.8)
-                                       : .timingCurve(0.23, 1, 0.32, 1, duration: 0.6).delay(0.8)) { sandIn = true }
         }
     }
 
@@ -127,13 +124,13 @@ struct JournalView: View {
                     header.padding(.top, safeTop)
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { h in
                             water = h
-                            // 60 below the page's sand line: past its 48 pt fade and the eels' tips.
-                            seabed = seabedDepth(sandAt: h + 60, full)
+                            // The sea's sand line in the middle of the page sand's wavy edge, so the page's
+                            // sand and the sea's are one sand when you switch to or from the Reef (13 Dec).
+                            seabed = seabedDepth(sandAt: h + sandEdge, full)
                             if here { sea.depth.to(seabed, 1400, Easing.inOutCubic) }
                         }
                     sand
-                        .opacity(sandIn ? 1 : 0)
-                        .offset(y: sandIn || reduceMotion ? 0 : 120)
+                        .modifier(SandRides(sea: sea, water: water, full: full))
                         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + 48 < safeTop + 64 } action: { v in
                             withAnimation(Motion.out) { onSand = v }
                         }
@@ -141,11 +138,10 @@ struct JournalView: View {
                 .background(alignment: .top) {
                     ZStack {
                         Ocean.bg
-                        DiveScene(sea: sea, reef: [], motion: reduceMotion ? 0.15 : 1)
+                        // No crab or eels: they'd poke out of the page's sand, which lies on this sand line.
+                        DiveScene(sea: sea, reef: [], motion: reduceMotion ? 0.15 : 1, residents: false)
                     }
                     .frame(height: full)
-                    .frame(height: water + 120, alignment: .top)
-                    .clipped()
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -922,6 +918,24 @@ private struct WaveCurve: View {
 
 /// The sand the journal is written on, one even colour, its top a slow wave of seabed
 /// over the dark water (the scene's own sand line hides under it).
+/// Where the sea's sand line sits under the top of the page's sand: the middle of SandSheet's wavy edge.
+private let sandEdge = 16.0
+
+/// The page's sand follows the sea's sand line while the depth moves: it rises from the bottom
+/// when you dive in from the surface, and glides from the Reef's sand when you come from there.
+private struct SandRides: ViewModifier {
+    let sea: Sea
+    let water: Double
+    let full: Double
+
+    func body(content: Content) -> some View {
+        // Never paused: a paused clock would show the sand at rest for a frame when you come back.
+        TimelineView(.animation) { tl in
+            content.offset(y: water > 0 ? DiveScene.sandTop(sea.depth.at(tl.date.ms), full) - sandEdge - water : 0)
+        }
+    }
+}
+
 private struct SandSheet: View {
     var body: some View {
         Canvas { ctx, size in
