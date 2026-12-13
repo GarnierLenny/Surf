@@ -72,14 +72,15 @@ struct ReefView: View {
         let placed = Reef.placed(store.s, c)
         ZStack {
             slots(placed).opacity(shown ? 1 : 0)
+            // Everything waits for the sea to reach the seabed (13 Dec): the words, the hint and the card.
             VStack(alignment: .leading, spacing: 0) {
                 header(c)
                 Spacer()
                 Text("Tap a piece to change it").surf(12, .medium).foregroundStyle(Ocean.sandDim)
                     .frame(maxWidth: .infinity).padding(.bottom, 16)
-                    .opacity(shown ? 1 : 0)
                 piecesCard(c)
             }
+            .opacity(shown ? 1 : 0)
             .padding(.horizontal, 16)
             .padding(.top, 24)
             .padding(.bottom, 16)
@@ -98,11 +99,14 @@ struct ReefView: View {
             SlotSheet(store: store, index: s.id).presentationDetents([.medium, .large])
         }
         .onChange(of: screen) { if here { sea.depth.to(reefDepth(screen), 1400, Easing.inOutCubic) } }
-        .onDisappear { here = false }
+        .onDisappear {
+            here = false
+            shown = false // so they wait again next time
+        }
         .onAppear {
             here = true
             sea.depth.to(reefDepth(screen), 1400, Easing.inOutCubic)
-            withAnimation(.easeOut(duration: 0.4).delay(reduceMotion ? 0.2 : 1.1)) { shown = true }
+            withAnimation(.easeOut(duration: 0.5).delay(reduceMotion ? 0.2 : 1.2)) { shown = true } // as the sand settles
         }
     }
 

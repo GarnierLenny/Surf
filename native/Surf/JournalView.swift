@@ -86,6 +86,7 @@ struct JournalView: View {
     @State private var water = 0.0    // where the page's sand starts: right under the header
     @State private var seabed = 0.975 // the sea's depth, so its own sand, crab and eels hide under the page's
     @State private var here = false
+    @State private var wordsIn = false // the words in the water wait for the sea to reach the seabed
 
     private var entries: [WaveEntry] { store.s.entries }
 
@@ -105,9 +106,13 @@ struct JournalView: View {
                 .presentationDetents([.large])
                 .presentationBackground(Color(hex: 0xe8c878))
         }
-        .onDisappear { here = false }
+        .onDisappear {
+            here = false
+            wordsIn = false
+        }
         .onAppear {
             here = true
+            withAnimation(.easeOut(duration: 0.5).delay(reduceMotion ? 0.2 : 1.2)) { wordsIn = true } // as the sand settles
             // The page's sand rides the sea's sand line (SandRides), so it rises as the sea dives.
             sea.depth.to(seabed, 1400, Easing.inOutCubic)
         }
@@ -122,6 +127,7 @@ struct JournalView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     header.padding(.top, safeTop)
+                        .opacity(wordsIn ? 1 : 0)
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { h in
                             water = h
                             // The sea's sand line in the middle of the page sand's wavy edge, so the page's
