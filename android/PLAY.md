@@ -14,7 +14,7 @@ Keep improving the app during the 14 days: same package, a higher `versionCode` 
 1. **Create the app:** Play Console → Home → Create app. App name `Surf: Ride Out Cravings`, default language English
    (United States), App, Free, tick the two declarations → Create app.
 2. **The package name** `com.garnierlenny.surf` (the same as the iPhone app) is claimed when you upload the first bundle
-   in step 4. If another account already uses it, the upload is refused with "package name already exists": tell me and
+   in step 5. If another account already uses it, the upload is refused with "package name already exists": tell me and
    I'll change `applicationId` in `app/build.gradle.kts`.
 3. **Build the signed bundle** in Android Studio:
    - Android Studio → File (menu bar) → Open… → pick `~/Self/Surf-android/android` → Open. Wait until the bar at the
@@ -26,14 +26,24 @@ Keep improving the app during the 14 days: same package, a higher `versionCode` 
      `android/app/release/app-release.aab`.
    - Keep the `.jks` and both passwords in your password manager: every update must be signed with it (Google can reset
      a lost one, but it takes days). Don't reuse Hey Sleepyhead's key: one key per app.
-4. **Closed testing:** Test and release (left menu) → Testing → Closed testing → Create track (or Manage track on the
-   default "Closed testing - Alpha") → Countries / regions: add the countries your testers live in → Testers: Create
-   email list, paste their Google account addresses → Save → Create new release: upload `app-release.aab`, release
+4. **The testers' group** (so anyone can join from one link, Hacker News included, without you adding emails):
+   groups.google.com, signed in with any Google account of yours → Create group (top left) → Group name
+   `Surf Android testers`, group email `surf-android-testers` (or the closest free name; it ends in
+   `@googlegroups.com`) → Next → Privacy settings: Who can search for group **Anyone on the web**, Who can join group
+   **Anyone can join**, Who can view conversations **Group members**, Who can post **Group managers**, Who can view
+   members **Group managers** (testers don't see each other's addresses) → Create group. Its page,
+   `https://groups.google.com/g/surf-android-testers`, is the link you share.
+5. **Closed testing:** Test and release (left menu) → Testing → Closed testing → Create track (or Manage track on the
+   default "Closed testing - Alpha") → Countries / regions: tick **all** (testers from a public post live
+   anywhere) → Testers tab: choose **Google Groups**, type `surf-android-testers@googlegroups.com` → Save → Create
+   new release: upload `app-release.aab`, release
    name `1.0 (2)` (the bundle's `versionCode` is 2), the notes below → Next → Save and publish (Review release → Start rollout). Google reviews the
    first release (a few hours to a few days on a new app).
-5. **Send testers the opt-in link** (Testers tab, "Join on the web"). Each one opens it on their Android phone with
-   the Google account you listed, taps Become a tester, then installs Surf from the Play Store.
-6. **Day 14 with 12 opted in:** Dashboard → Apply for production.
+6. **Send testers both links.** The opt-in link shows in the Testers tab (Copy link) only once Google has published
+   the release; it is always `https://play.google.com/apps/testing/com.garnierlenny.surf`, so you can write it into a
+   post before. Each tester, on their Android phone, with the Google account their Play Store uses: joins the group,
+   opens the opt-in link, taps Become a tester, then installs Surf from the Play Store link on that page.
+7. **Day 14 with 12 opted in:** Dashboard → Apply for production.
 
 Every new bundle needs a higher `versionCode` in `app/build.gradle.kts` (2 now, then 3…) and a new release on the same
 closed track.
@@ -113,8 +123,13 @@ encryption and deletion questions.
 ## Testers
 
 - 12 must stay opted in for all 14 days: invite 15 to 20.
-- Hey Sleepyhead's closed testers are the fastest start: one message with Surf's opt-in link. They join a second
-  list, nothing changes for Hey Sleepyhead.
+- Hey Sleepyhead's closed testers are the fastest start: one message with the group link and the opt-in link. Joining
+  Surf's test changes nothing for Hey Sleepyhead. Someone who won't join a group: add an email list next to the group
+  (Testers tab, Create email list) with their address.
+- Line for a public post (Hacker News): "On Android? Surf is in a closed test: join
+  https://groups.google.com/g/surf-android-testers, then https://play.google.com/apps/testing/com.garnierlenny.surf."
+  Start the 12 before the post: what counts is 12 testers who each stayed opted in for 14 days in a row, so
+  people joining later never slow it down.
 - Then friends and family with Android phones, then tester swap communities (r/AndroidClosedTesting,
   r/TestersCommunity: you test their apps, they test yours).
 - Google's production questions ask how testers used it: ask them to ride a wave or two over the two weeks, open the

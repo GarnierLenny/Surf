@@ -247,7 +247,7 @@ private fun Home(ridden: Int, soundOn: Boolean, onRide: () -> Unit, onAbout: () 
 // "Why 90 seconds works": the science as a horizontal dive. Each swipe takes you one card further and deeper.
 private val cards = listOf(
     Triple("Why 90 seconds", "An urge is a wave,\nnot a command.",
-        "Urge surfing comes from Mindfulness-Based Relapse Prevention (Bowen, Marlatt). Cravings rise, crest, and fall on their own, usually within minutes, if you watch them instead of fighting or feeding them."),
+        "Urge surfing comes from Mindfulness-Based Relapse Prevention (Bowen, Marlatt). Cravings rise, crest, and fall on their own, usually within minutes, if you watch them instead of acting on them."),
     Triple("The pause", "A short pause changes\nwhat you do next.",
         "In a field study of the one sec app (PNAS, 2023), adding a brief pause before opening an app led people to abandon about 36% of those impulsive opens. The wave loses most of its pull while you wait."),
     Triple("Naming it", "Naming the feeling\nturns the volume down.",
