@@ -191,7 +191,10 @@
   .facts th, .facts td { text-align: left; padding: 10px 0; border-bottom: 1px solid rgba(36,23,4,0.14); }
   .facts th { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sand-dim); }
   .facts td { font-weight: 600; color: var(--sand-ink); }
-  .facts td + td, .facts th + th { text-align: right; width: 24%; padding-left: 14px; }
+  .facts td + td, .facts th + th { text-align: center; width: 22%; padding-left: 10px; }
+  .facts .ic { width: 22px; height: 22px; display: inline-block; vertical-align: middle; }
+  .facts td + td { line-height: 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .facts td.no { color: var(--sand-dim); font-weight: 500; }
   .facts .note { font-size: 15px; }
 
@@ -352,13 +355,13 @@
             <table>
               <thead><tr><th scope="col">Feature</th><th scope="col">iPhone</th><th scope="col">Android</th></tr></thead>
               <tbody>
-                <tr><td>The 90-second dive</td><td>Yes</td><td>Yes</td></tr>
-                <tr><td>Your note at the peak</td><td>Yes</td><td>Yes</td></tr>
-                <tr><td>Ratings and journal</td><td>Yes</td><td>Yes</td></tr>
-                <tr><td>The reef</td><td>Yes</td><td>Yes</td></tr>
-                <tr><td>Guard the apps that pull you</td><td>Yes</td><td class="no">Not yet</td></tr>
-                <tr><td>Check-ins</td><td>Yes</td><td class="no">Not yet</td></tr>
-                <tr><td>Seas to earn, Surf Deep</td><td>Yes</td><td class="no">Not yet</td></tr>
+                <tr><td>The 90-second dive</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td></tr>
+                <tr><td>Your note at the peak</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td></tr>
+                <tr><td>Ratings and journal</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td></tr>
+                <tr><td>The reef</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td></tr>
+                <tr><td>Guard the apps that pull you</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td class="no"><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.25" fill="none" stroke="#43321a" stroke-opacity=".35" stroke-width="1.5"/><path d="M8 8l6 6M14 8l-6 6" fill="none" stroke="#43321a" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/></svg><span class="sr">Not yet</span></td></tr>
+                <tr><td>Check-ins</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td class="no"><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.25" fill="none" stroke="#43321a" stroke-opacity=".35" stroke-width="1.5"/><path d="M8 8l6 6M14 8l-6 6" fill="none" stroke="#43321a" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/></svg><span class="sr">Not yet</span></td></tr>
+                <tr><td>Seas to earn, Surf Deep</td><td><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#0e6f57"/><path d="M6.6 11.4 9.6 14.3 15.4 8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr">Yes</span></td><td class="no"><svg class="ic" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.25" fill="none" stroke="#43321a" stroke-opacity=".35" stroke-width="1.5"/><path d="M8 8l6 6M14 8l-6 6" fill="none" stroke="#43321a" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/></svg><span class="sr">Not yet</span></td></tr>
               </tbody>
             </table>
             <p class="note">Android is in early access on Google Play.</p>
