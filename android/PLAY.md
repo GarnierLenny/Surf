@@ -1,22 +1,22 @@
-# Google Play: listing and closed test
+# Google Play: listing and open test
 
 Paste into Play Console. Limits in brackets, checked. Images in `android/play/`.
 
-## The rule
+## Where things stand (14 Dec)
 
-A personal developer account created after 13 November 2023 gets production access only after a closed test:
-**12 testers or more, opted in for 14 days in a row**. Then Dashboard → Apply for production, which asks how the test
-went (how testers were found, how they used it, what feedback changed). Google reviews that in up to 7 days.
-Keep improving the app during the 14 days: same package, a higher `versionCode` for every upload.
+Surf sits under an **organization** developer account (Play Console home: "Compte d'organisation"), so the 12 testers ×
+14 days rule for new personal accounts doesn't apply. Plan (his call, 14 Dec): an **open test** first (anyone can
+install from Surf's Play page, labelled early access; feedback stays private and doesn't touch the rating), then
+production by promoting the same build when it's ready.
 
-## Steps, in order
+Done in Play Console on 14 Dec: the app (`com.garnierlenny.surf`), privacy policy, ads (none), app access (nothing
+restricted), target audience (18+), data safety (no data), advertising ID (no), government app (no), financial
+features (none), health (stress management and relaxation only), category Health & Fitness, store listing text (draft),
+open testing track with all 178 countries and unlimited testers.
 
-1. **Create the app:** Play Console → Home → Create app. App name `Surf: Ride Out Cravings`, package name
-   `com.garnierlenny.surf` (exactly: it must match the bundle's `applicationId`, and it can never change), default
-   language English (United States), App, Free, tick the two declarations → Create app.
-2. **If the package name is taken** (no green "available" under the field), stop before Create app and tell me the
-   one you want: I change `applicationId` in `app/build.gradle.kts` and rebuild the bundle.
-3. **Build the signed bundle** in Android Studio:
+## Left, in order
+
+1. **Build the signed bundle** in Android Studio:
    - Android Studio → File (menu bar) → Open… → pick `~/Self/Surf-android/android` → Open. Wait until the bar at the
      bottom of the window stops saying "Gradle sync" (a minute the first time).
    - Build (menu bar) → Generate Signed App Bundle or APK… → choose **Android App Bundle** → Next.
@@ -26,27 +26,20 @@ Keep improving the app during the 14 days: same package, a higher `versionCode` 
      `android/app/release/app-release.aab`.
    - Keep the `.jks` and both passwords in your password manager: every update must be signed with it (Google can reset
      a lost one, but it takes days). Don't reuse Hey Sleepyhead's key: one key per app.
-4. **The testers' group** (so anyone can join from one link, Hacker News included, without you adding emails):
-   groups.google.com, signed in with any Google account of yours → Create group (top left) → Group name
-   `Surf Android testers`, group email `surf-android-testers` (or the closest free name; it ends in
-   `@googlegroups.com`) → Next → Privacy settings: Who can search for group **Anyone on the web**, Who can join group
-   **Anyone can join**, Who can view conversations **Group members**, Who can post **Group managers**, Who can view
-   members **Group managers** (testers don't see each other's addresses) → Create group. Its page,
-   `https://groups.google.com/g/surf-android-testers`, is the link you share.
-5. **Closed testing:** Test and release (left menu) → Testing → Closed testing → Create track (or Manage track on the
-   default "Closed testing - Alpha") → Countries / regions: tick **all** (testers from a public post live
-   anywhere) → Testers tab: choose **Google Groups**, type `surf-android-testers@googlegroups.com` → Save → Create
-   new release: upload `app-release.aab`, release
-   name `1.0 (2)` (the bundle's `versionCode` is 2), the notes below → Next → Save and publish (Review release → Start rollout). Google reviews the
-   first release (a few hours to a few days on a new app).
-6. **Send testers both links.** The opt-in link shows in the Testers tab (Copy link) only once Google has published
-   the release; it is always `https://play.google.com/apps/testing/com.garnierlenny.surf`, so you can write it into a
-   post before. Each tester, on their Android phone, with the Google account their Play Store uses: joins the group,
-   opens the opt-in link, taps Become a tester, then installs Surf from the Play Store link on that page.
-7. **Day 14 with 12 opted in:** Dashboard → Apply for production.
+2. **Images:** Grow users (left menu) → Store presence → Store listings → Default store listing → Graphics: drag in
+   `play/icon-512.png`, `play/feature.png`, `play/01.png` to `play/07.png` → Save.
+3. **Contact email:** Store settings → Store listing contact details → Edit (it's public).
+4. **Content rating:** App content → Content rating → Start. Filling it accepts IARC's terms. Answers below.
+5. **Professional status:** App content → its card. Confirming shows your trader details publicly on Surf's page.
+6. **The release:** Test and release → Testing → Open testing → Create new release → upload `app-release.aab`, release
+   name `1.0 (2)` (the bundle's `versionCode` is 2), the notes below → Next → Save → Publishing overview → Send for
+   review. Google reviews a new app in a few hours to a few days.
+7. **Once it's live**, Surf's page `https://play.google.com/store/apps/details?id=com.garnierlenny.surf` installs for
+   anyone. That's the link for surfurge.com's Google Play badge and the HN post. Optional: Open testing → Testers →
+   a feedback email or URL for testers.
 
-Every new bundle needs a higher `versionCode` in `app/build.gradle.kts` (2 now, then 3…) and a new release on the same
-closed track.
+Every new bundle needs a higher `versionCode` in `app/build.gradle.kts` (2 now, then 3…) and a new release on the open
+testing track. Production later: Open testing → Releases → Promote release → Production.
 
 ## Store listing
 
@@ -122,22 +115,16 @@ encryption and deletion questions.
 
 ## Testers
 
-- 12 must stay opted in for all 14 days: invite 15 to 20.
-- Hey Sleepyhead's closed testers are the fastest start: one message with the group link and the opt-in link. Joining
-  Surf's test changes nothing for Hey Sleepyhead. Someone who won't join a group: add an email list next to the group
-  (Testers tab, Create email list) with their address.
-- Line for a public post (Hacker News): "On Android? Surf is in a closed test: join
-  https://groups.google.com/g/surf-android-testers, then https://play.google.com/apps/testing/com.garnierlenny.surf."
-  Start the 12 before the post: what counts is 12 testers who each stayed opted in for 14 days in a row, so
-  people joining later never slow it down.
-- Then friends and family with Android phones, then tester swap communities (r/AndroidClosedTesting,
-  r/TestersCommunity: you test their apps, they test yours).
-- Google's production questions ask how testers used it: ask them to ride a wave or two over the two weeks, open the
-  journal and the reef, and send one line of feedback. Note what you change because of it.
+- No minimum and no group: the Play link installs for anyone. Share it with Hey Sleepyhead's testers, friends with
+  Android phones, and the HN post.
+- Line for a public post: "On Android? Surf is in early access on Google Play:
+  https://play.google.com/store/apps/details?id=com.garnierlenny.surf"
+- Feedback from the open test arrives privately in Play Console (Ratings and reviews → Testing feedback), and through
+  the feedback email or URL if you set one.
 
 ## Not in this build yet (iPhone has them)
 
-In this order, during the 14 days: a fuller first run (name, timing, feelings, the mirror), check-ins (local
+In this order, during the open test: a fuller first run (name, timing, feelings, the mirror), check-ins (local
 notifications), Surf Deep with Play Billing. The Guard needs your decision first: `GUARD.md` (options, Play policy
 risk, sources). Also missing: in You, longer dives (Deep), the seas and the face picker; the earned and night seas,
 export, the rating prompt.
