@@ -33,8 +33,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf
         PRODUCT_NAME: Surf
-        MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0.1"
+        CURRENT_PROJECT_VERSION: "13"
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -65,8 +65,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.ShieldLook
-        MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0.1"
+        CURRENT_PROJECT_VERSION: "13"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated # Apple's extension classes aren't main-actor
   ShieldButtons:
@@ -92,8 +92,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.ShieldButtons
-        MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0.1"
+        CURRENT_PROJECT_VERSION: "13"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated # Apple's extension classes aren't main-actor
   GuardMonitor:
@@ -119,8 +119,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.garnierlenny.surf.GuardMonitor
-        MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "12"
+        MARKETING_VERSION: "2.0.1"
+        CURRENT_PROJECT_VERSION: "13"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated # Apple's extension classes aren't main-actor
   SurfTests:

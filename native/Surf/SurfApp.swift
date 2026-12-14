@@ -159,14 +159,6 @@ struct RootView: View {
                     if rideIntercepted { GuardShared.lift(GuardShared.rideApp) }
                     rideIntercepted = false
                     go(.surface)
-                    // Once, after your first wave's reveal: what Deep adds. Closable, never again.
-                    if store.s.entries.count == 1, !store.s.isSupporter, !store.s.deepOffered {
-                        store.s.deepOffered = true
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(900))
-                            openDeep(.firstWave)
-                        }
-                    }
                 }
             case .about:
                 AboutView(sea: sea, onClose: { go(.surface) }, onDeep: { openDeep() }, onRead: { store.s.scienceRead = true })

@@ -4,8 +4,8 @@ import UserNotifications
 
 // Surf Deep (M2): the dive is free forever, Deep is for going further. StoreKit 2 and no
 // server: three products, and what you own is read from the phone's own transactions.
-// Perks: every app in the Guard, longer dives, your patterns. Shown at those locks, once
-// after your first wave, and from You; never before or during a dive, never on a shield.
+// Perks: every app in the Guard, longer dives, your patterns. Shown only when you tap one
+// of those locks or Deep in You; never on its own, never during a dive, never on a shield.
 
 enum DeepProduct {
     static let yearly = "surf_deep_yearly"
@@ -92,7 +92,7 @@ final class Deep {
 
 /// Where Deep was opened from: the headline speaks to what you were trying to do.
 enum DeepReason {
-    case general, apps, length, patterns, firstWave
+    case general, apps, length, patterns
     case seas(String) // from the sea picker, on that night sea
 
     var title: String {
@@ -100,7 +100,6 @@ enum DeepReason {
         case .apps: "Guard every app\nthat pulls you."
         case .length: "Stay with\nthe big waves."
         case .patterns: "See when your\nwaves come."
-        case .firstWave: "That was\nyour first wave."
         case .seas: "Make the night\nyour sea."
         case .general: "Go deeper."
         }
@@ -111,7 +110,6 @@ enum DeepReason {
         case .apps: "Free guards two apps. Deep guards every one, so a wave meets you wherever the pull starts."
         case .length: "Some urges don’t pass in 90 seconds. Deep adds 3 and 5 minute dives."
         case .patterns: "Your hardest hour for each urge, this week against last, how far each wave drops."
-        case .firstWave: "The dive stays free forever. Deep is for going further."
         case .seas: "Four night seas that move: plankton that glows, an aurora, falling petals, a storm. Try each one."
         case .general: "The dive is free forever. Deep is for going further."
         }
