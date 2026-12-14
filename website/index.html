@@ -758,16 +758,38 @@ function buildGauge() {
     <circle id="gdot2" cx="35" cy="14" r="9" fill="none" stroke="#5ad1e6" stroke-opacity="0.4" stroke-width="1.4"/>`;
 }
 
-/* ============ audio (mirrors src/lib/sound.ts) ============ */
-const A = { ready:false, on:false, surface:null, deep:null, music:null, bubbles:[], timer:null };
+/* ============ audio: the app's own files (native/Surf/Audio) ============ */
+const A = { ready:false, on:false, ctx:null, lp:null, surface:null, deep:null, music:null, bubbles:[], timer:null };
 function audioInit() {
   if (A.ready) return;
-  const mk = (src, loop, vol) => { const a = new Audio('assets/audio/' + src); a.loop = loop; a.volume = vol; return a; };
+  A.ctx = new AudioContext();
+  if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iPhone: play even on silent, like a video
+  // Every sound runs through its own gain node: iOS ignores an <audio>'s volume
+  const mk = (src, loop, vol, out = A.ctx.destination) => {
+    const a = new Audio('assets/audio/' + src); a.loop = loop;
+    a.g = A.ctx.createGain(); a.g.gain.value = vol;
+    A.ctx.createMediaElementSource(a).connect(a.g).connect(out);
+    return a;
+  };
+  // The piano goes through a low-pass: the deeper you scroll, the more it sounds heard from under water
+  A.lp = A.ctx.createBiquadFilter(); A.lp.type = 'lowpass'; A.lp.Q.value = 0; A.lp.frequency.value = 18000;
+  A.lp.connect(A.ctx.destination);
   A.surface = mk('ocean-surface.m4a', true, 0.16);
   A.deep = mk('ocean-deep.m4a', true, 0);
-  A.music = mk('home-music.m4a', true, 0.3);
+  A.music = mk('home-music.m4a', true, 0.3, A.lp);
   for (let i = 1; i <= 6; i++) A.bubbles.push(mk(`bubble-${i}.m4a`, false, 0.2));
   A.ready = true;
+}
+const ease = (param, v) => param.setTargetAtTime(v, A.ctx.currentTime, 0.08); // no zipper noise while scrolling
+function mix() {
+  if (!A.on || !A.ready) return;
+  const t = clamp(dn * 2.2, 0, 1); // the sea: surface swell to deep hum within the first half of the dive
+  ease(A.surface.g.gain, 0.16 * (1 - t));
+  ease(A.deep.g.gain, 0.32 * t);
+  // the piano never stops: 18 kHz (open) at the top, ~300 Hz at the sand, a touch quieter
+  const m = Math.pow(dn, 0.7);
+  ease(A.lp.frequency, 18000 * Math.pow(300 / 18000, m));
+  ease(A.music.g.gain, 0.3 * (1 - 0.25 * m));
 }
 function bubbleLoop() {
   if (A.timer) clearTimeout(A.timer);
@@ -775,7 +797,7 @@ function bubbleLoop() {
   A.timer = setTimeout(() => {
     if (A.on && dn > 0.1) {
       const p = A.bubbles[Math.floor(Math.random() * A.bubbles.length)];
-      p.volume = 0.12 + Math.random() * 0.22;
+      p.g.gain.value = 0.12 + Math.random() * 0.22;
       p.currentTime = 0; p.play().catch(()=>{});
     }
     if (A.on) bubbleLoop();
@@ -788,6 +810,8 @@ tgl.addEventListener('click', () => {
   tgl.classList.toggle('on', A.on);
   tgl.setAttribute('aria-pressed', String(A.on));
   if (A.on) {
+    A.ctx.resume();
+    mix(); // start at the depth the visitor is at, not at the surface
     A.surface.play().catch(()=>{}); A.deep.play().catch(()=>{}); A.music.play().catch(()=>{});
     bubbleLoop();
   } else {
@@ -864,15 +888,7 @@ function render() {
   const dot = document.getElementById('gdot'), dot2 = document.getElementById('gdot2');
   if (dot) { dot.setAttribute('cy', gy); dot2.setAttribute('cy', gy); }
 
-  if (A.on && A.ready) {
-    const t = clamp(dn * 2.2, 0, 1);
-    A.surface.volume = 0.16 * (1 - t);
-    A.deep.volume = 0.32 * t;
-    const mv = 0.3 * clamp(1 - t * 2.6, 0, 1);
-    A.music.volume = mv;
-    if (mv <= 0.005 && !A.music.paused) A.music.pause();
-    else if (mv > 0.005 && A.music.paused) A.music.play().catch(()=>{});
-  }
+  mix();
 }
 
 /* main ticker: surface motion (30fps), letters bob, creatures */
