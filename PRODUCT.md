@@ -58,7 +58,7 @@ Source of truth for features and wording: `native/AppStore.md` (iOS 2.0) and `an
 ## Evidence on Hand
 
 - iOS 2.0 App Store screenshots and slides: `native/AppStore/screenshots/`, `native/AppStore/slides/`.
-- Android screenshots: `android/play/01.png` to `07.png`; reef piece drawings: `android/app/src/main/res/drawable/piece_*.xml`
+- Android Play screenshots: `android/play/01.png` to `06.png` (stageshow slides, source in `android/play/slides/`); reef piece drawings: `android/app/src/main/res/drawable/piece_*.xml`
   (from the iOS SVGs).
 - App icon, OG image, the app's audio loops: `website/assets/`.
 - No testimonials, ratings, press or user numbers to show: none may be invented. One five-star review exists on iOS

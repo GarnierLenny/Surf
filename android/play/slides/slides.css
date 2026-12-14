@@ -1,0 +1,97 @@
+/* Surf for Android's Play Store set. Stage px; screen content in the phone's points. */
+.sl-set {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.sl {
+  .ss-stage {
+    overflow: hidden;
+    /* The sea at depth: a breath of light at the top, darker toward the foot */
+    background:
+      radial-gradient(90% 40% at 50% 0%, rgba(90, 209, 230, 0.16), rgba(90, 209, 230, 0) 70%),
+      linear-gradient(180deg, #0e3a4e 0%, #082433 48%, #04121a 100%);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  }
+
+  .sl-copy {
+    position: absolute;
+    top: 52px;
+  }
+
+  .sl-title {
+    color: #eaf4fb;
+    font-size: 40px;
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+
+  .sl-line {
+    margin-top: 13px;
+    color: #8fb0c6;
+    font-size: 18px;
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: -0.1px;
+  }
+
+  .sl-device {
+    position: absolute;
+    top: 242px;
+    filter: drop-shadow(0 30px 44px rgba(0, 0, 0, 0.45)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.3));
+  }
+
+  /* The capture fills the whole screen: up through the 44pt safe area the kit keeps without a status bar */
+  .sl-shot {
+    display: block;
+    width: 412px;
+    height: 915px;
+    margin-top: -44px;
+  }
+}
+
+/* The feature graphic: the app's sea, the headline in its sky, the line in its water */
+.fg {
+  .ss-stage {
+    overflow: hidden;
+    background: #5aaed6;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  }
+
+  .fg-sea,
+  .fg-foam {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: block;
+  }
+
+  .fg-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 62px;
+    text-align: center;
+    color: #062230;
+    font-size: 44px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -1.4px;
+  }
+
+  .fg-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 196px;
+    text-align: center;
+    color: #eaf4fb;
+    font-size: 17px;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    text-shadow: 0 1px 10px rgba(2, 14, 22, 0.45);
+  }
+}

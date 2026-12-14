@@ -29,7 +29,7 @@ shown, and one suggestive text reference, the "Porn" urge; no purchases yet, so 
    - Keep the `.jks` and both passwords in your password manager: every update must be signed with it (Google can reset
      a lost one, but it takes days). Don't reuse Hey Sleepyhead's key: one key per app.
 2. **Images:** Grow users (left menu) → Store presence → Store listings → Default store listing → Graphics: drag in
-   `play/icon-512.png`, `play/feature.png`, `play/01.png` to `play/07.png` → Save.
+   `play/icon-512.png`, `play/feature.png`, `play/01.png` to `play/06.png` → Save.
 3. **Contact email:** Store settings → Store listing contact details → Edit (it's public).
 4. ~~Content rating~~: done 14 Dec (see above). Redo it (App content → Content rating → Answer the new questionnaire)
    when Android gets in-app purchases.
@@ -48,8 +48,10 @@ testing track. Production later: Open testing → Releases → Promote release �
 
 - **App name** [30]: Surf: Ride Out Cravings
 - **Short description** [80]: An urge is a wave. Ride it for 90 seconds and watch it pass.
-- **App icon**: `play/icon-512.png` · **Feature graphic**: `play/feature.png` (1024 × 500) · **Phone screenshots**:
-  `play/01.png` to `play/07.png`, in this order (1080 × 2160, from the emulator in demo mode, with a seeded journal).
+- **App icon**: `play/icon-512.png` · **Feature graphic**: `play/feature.png` (1024 × 500, the app's sea, no device:
+  Play asks for none) · **Phone screenshots**: `play/01.png` to `play/06.png`, in this order (1080 × 1920, 9:16, the
+  size Play's recommendations ask for): home, dive, peak note, journal, reef, You. Built with stageshow from emulator
+  captures; source and how to redo them in `play/slides/`.
 - **Category**: Health & Fitness · **Contact email**: yours (it's public) · **Privacy policy**:
   https://lennygarnier.com/apps/surf/privacy (it says nothing leaves the phone, which holds on Android too).
 
