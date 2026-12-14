@@ -433,7 +433,7 @@ function buildWordmark() {
   const small = vw() < 820;
   wmW = small ? Math.min(vw() * 0.92, 620) : Math.min(vw() * 0.6, 960);
   wmLeft = small ? (vw() - wmW) / 2 : vw() - wmW - vw() * 0.05;
-  const weight = 500, gapEm = 0.02;
+  const weight = 500, gapEm = 0.07; // each letter stands on its own in the water
   const c = document.createElement('canvas').getContext('2d');
   const chars = 'SURF'.split('');
   c.font = `${weight} 100px "Helvetica Neue"`;
@@ -450,14 +450,28 @@ function buildWordmark() {
   }
   const pwid = ph / PASP;
   const letters = (pw.reduce((a,b)=>a+b,0) + 100 * gapEm * 3) / 100;
-  const fs = Math.min(310, (wmW * 0.97 - pwid) / (letters + (ph ? PGAP : 0)));
+  let fs = Math.min(310, (wmW * 0.97 - pwid) / (letters + (ph ? PGAP : 0)));
+  let startAt = null; // the word's left edge in the wordmark box, when it must clear the hero's last line
+  if (!small) {
+    // on a short screen the letters reach up beside the hero's last line: then the word starts after that line ends
+    const micro = document.querySelector('#hero .micro');
+    if (micro) {
+      const rg = document.createRange(); rg.selectNodeContents(micro);
+      const mr = rg.getBoundingClientRect(), lineBottom = mr.bottom + scrollY;
+      if (lineBottom + 14 > wlRest() * vh() - fs * 0.42) {
+        const right = wmLeft + (wmW + wmW * 0.97) / 2; // the block's right edge stays where it was
+        fs = Math.min(fs, (right - pwid - (mr.right + 28)) / (letters + PGAP));
+        startAt = mr.right + 28 - wmLeft;
+      }
+    }
+  }
   c.font = `${weight} ${fs}px "Helvetica Neue"`;
   const ws = chars.map(ch => c.measureText(ch).width);
   const gap = fs * gapEm;
   const padTop = fs * 0.34, baseline = padTop + fs * 0.78;
   const waterY = baseline - fs * 0.36;
   const total = ws.reduce((a,b)=>a+b,0) + gap * 3 + (ph ? PGAP * fs + pwid : 0);
-  let cursor = (wmW - total) / 2;
+  let cursor = startAt != null ? Math.max(startAt, (wmW - total) / 2) : (wmW - total) / 2;
   const glyphs = chars.map((ch,i)=>{ const g={ch,x:cursor}; cursor+=ws[i]+gap; return g; });
   const phoneX = cursor - gap + PGAP * fs;
   const phone = ph ? `<div class="hero-phone phone" style="--pw:${pwid.toFixed(1)}px; --sb:#226a83; left:${phoneX.toFixed(1)}px; top:${(waterY - 0.62 * ph).toFixed(1)}px"><div class="screen"><div class="sb"><b>9:41</b>${STATUS_ICONS}</div><img src="assets/screens/dive.webp" width="600" height="1224" alt="Surf mid-dive: the breath bar, “Breathe out”, and “You don't have to push it away.”"></div><span class="under" style="top:${(0.62 * ph).toFixed(1)}px"></span></div>` : '';
@@ -539,10 +553,12 @@ function buildWordmark() {
 }
 function updateWmClips() {
   if (!wmClipAbove) return;
-  let d = `M 0 ${(wmWaterY + seaY(wmLeft)).toFixed(1)}`;
-  for (let x = 10; x <= wmW; x += 10) d += ` L ${x} ${(wmWaterY + seaY(wmLeft + x)).toFixed(1)}`;
-  wmClipAbove.setAttribute('d', d + ` L ${wmW} -200 L 0 -200 Z`);
-  wmClipBelow.setAttribute('d', d + ` L ${wmW} 4000 L 0 4000 Z`);
+  // the clips reach well past the word on both sides, so the letters' soft shadow is never cut into a hard edge
+  const pad = 240;
+  let d = `M ${-pad} ${(wmWaterY + seaY(wmLeft - pad)).toFixed(1)}`;
+  for (let x = -pad + 10; x <= wmW + pad; x += 10) d += ` L ${x} ${(wmWaterY + seaY(wmLeft + x)).toFixed(1)}`;
+  wmClipAbove.setAttribute('d', d + ` L ${wmW + pad} -400 L ${-pad} -400 Z`);
+  wmClipBelow.setAttribute('d', d + ` L ${wmW + pad} 4000 L ${-pad} 4000 Z`);
 }
 
 /* ============ foam: halo + crisp line + glints, redrawn each frame ============ */
