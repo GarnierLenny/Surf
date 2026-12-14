@@ -12,7 +12,7 @@ android {
         applicationId = "com.garnierlenny.surf"
         minSdk = 28 // the sea's soft light (BlurMaskFilter) needs hardware support, Android 9+
         targetSdk = 37
-        versionCode = 1 // every Play upload needs a higher one
+        versionCode = 2 // every Play upload needs a higher one
         versionName = "1.0"
     }
     buildFeatures { compose = true }

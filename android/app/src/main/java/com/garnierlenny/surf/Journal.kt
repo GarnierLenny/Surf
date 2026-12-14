@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -505,7 +506,7 @@ private fun AllWaves(entries: List<WaveEntry>, planted: Map<String, String>, onB
 private fun MonthMarks(entries: List<WaveEntry>) {
     val now = LocalDate.now()
     val first = now.withDayOfMonth(1)
-    val firstDow = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val firstDow = WeekFields.of(LocalConfiguration.current.locales[0]).firstDayOfWeek
     val lead = (first.dayOfWeek.value - firstDow.value + 7) % 7
     val byDay = entries.filter { day(it.timestamp).let { d -> d.year == now.year && d.month == now.month } }.groupBy { day(it.timestamp).dayOfMonth }
     val total = byDay.values.sumOf { it.size }

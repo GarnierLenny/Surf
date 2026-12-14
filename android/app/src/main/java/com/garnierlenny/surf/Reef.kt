@@ -89,7 +89,7 @@ object Reef {
             Piece("lanternfish", "Lanternfish", "a lanternfish", Tier.rare, "Ride a wave between midnight and 5", "A wave in the middle of the night."),
             Piece("butterflyfish", "Butterflyfish", "a butterflyfish", Tier.rare, "Ride a wave before 7 am", "An early wave, before 7."),
             Piece("hermitcrab", "Hermit crab", "a hermit crab", Tier.rare, "Write a note to your future self", "You wrote to your future self."),
-            Piece("nautilus", "Nautilus", "a nautilus", Tier.rare, "Ride with 3 different breathing paces (coming soon)", "You tried 3 ways to breathe.", ready = false),
+            Piece("nautilus", "Nautilus", "a nautilus", Tier.rare, "Ride with 3 different breathing paces", "You tried 3 ways to breathe."),
             Piece("cuttlefish", "Cuttlefish", "a cuttlefish", Tier.rare, "Read every card on the science", "You read the whole science."),
             Piece("nudibranch", "Sea slug", "a sea slug", Tier.rare, "Add a line to 10 waves", "Ten waves with a line of yours."),
             Piece("shrimp", "Cleaner shrimp", "a cleaner shrimp", Tier.rare, "Export your waves for you or a coach (coming soon)", "You exported your waves.", ready = false),

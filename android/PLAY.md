@@ -29,13 +29,13 @@ Keep improving the app during the 14 days: same package, a higher `versionCode` 
 4. **Closed testing:** Test and release (left menu) → Testing → Closed testing → Create track (or Manage track on the
    default "Closed testing - Alpha") → Countries / regions: add the countries your testers live in → Testers: Create
    email list, paste their Google account addresses → Save → Create new release: upload `app-release.aab`, release
-   name `1.0 (1)`, the notes below → Next → Save and publish (Review release → Start rollout). Google reviews the
+   name `1.0 (2)` (the bundle's `versionCode` is 2), the notes below → Next → Save and publish (Review release → Start rollout). Google reviews the
    first release (a few hours to a few days on a new app).
 5. **Send testers the opt-in link** (Testers tab, "Join on the web"). Each one opens it on their Android phone with
    the Google account you listed, taps Become a tester, then installs Surf from the Play Store.
 6. **Day 14 with 12 opted in:** Dashboard → Apply for production.
 
-Every new bundle needs a higher `versionCode` in `app/build.gradle.kts` (1, then 2…) and a new release on the same
+Every new bundle needs a higher `versionCode` in `app/build.gradle.kts` (2 now, then 3…) and a new release on the same
 closed track.
 
 ## Store listing
@@ -79,8 +79,8 @@ Ride the urge. Watch it pass.
 The description lists only what the Android build has. Add the Surf Deep paragraph (from `native/AppStore.md`, with
 "Google Play" for "Apple Account") when Play Billing ships, and the check-ins one when they do.
 
-**Release notes, 1.0 (1)** [500]: First test build: the 90-second dive, your two ratings, the journal and your reef.
-Tell me anything that feels off.
+**Release notes, 1.0 (2)** [500]: First test build: the 90-second dive, your two ratings, the journal, your reef, and
+You, where you set your breathing pace and the ocean sound. Tell me anything that feels off.
 
 ## App content
 
@@ -124,5 +124,5 @@ encryption and deletion questions.
 
 In this order, during the 14 days: a fuller first run (name, timing, feelings, the mirror), check-ins (local
 notifications), Surf Deep with Play Billing. The Guard needs your decision first: `GUARD.md` (options, Play policy
-risk, sources). Also missing: You (settings: breathing pace, dive length, seas), the earned and night seas, export,
-the rating prompt.
+risk, sources). Also missing: in You, longer dives (Deep), the seas and the face picker; the earned and night seas,
+export, the rating prompt.

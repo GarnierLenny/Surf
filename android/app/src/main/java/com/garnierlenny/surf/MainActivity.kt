@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Where you are among the tabs, all over one sea. */
-enum class Tab { surf, journal, reef }
+enum class Tab { surf, journal, reef, you }
 
 /** Full-screen moments that cover the tabs: the ride and the science. `surface` means none: the tabs show. */
 enum class Mode { surface, ride, about }
@@ -120,7 +120,7 @@ fun Root() {
 
     // Dark clock and buttons on the sand, light ones on the water.
     val onTabs = s.hasOnboarded && mode == Mode.surface
-    val sandTop = onTabs && Bars.sandTop // the ride's seabed has dark water at the top
+    val sandTop = onTabs && (Bars.sandTop || tab == Tab.you) // the ride's seabed has dark water at the top
     val sandBottom = (onTabs && tab != Tab.surf) || (mode == Mode.ride && rideOnSand)
     val view = LocalView.current
     LaunchedEffect(sandTop, sandBottom) {
@@ -136,8 +136,8 @@ fun Root() {
     }
 
     Box(Modifier.fillMaxSize().background(Ocean.bg).quake(!s.hasOnboarded)) {
-        // The Journal draws its own copy of the sea, which scrolls with its page: this one rests meanwhile.
-        SeaView(reef, paused = onTabs && tab == Tab.journal)
+        // The Journal draws its own copy of the sea, which scrolls with its page, and You hides it: this one rests meanwhile.
+        SeaView(reef, paused = onTabs && (tab == Tab.journal || tab == Tab.you))
         val layer = if (!s.hasOnboarded) "onboarding" else if (mode == Mode.surface) "tabs" else mode.name
         AnimatedContent(layer, transitionSpec = { fadeIn(tween(500)) togetherWith fadeOut(tween(400)) }, label = "layer") { l ->
             when (l) {
@@ -159,31 +159,37 @@ fun Root() {
                             )
                             Tab.journal -> Journal()
                             Tab.reef -> ReefScreen()
+                            Tab.you -> YouScreen(onJournal = { tab = Tab.journal }, onReef = { tab = Tab.reef }, onReplay = {
+                                tab = Tab.surf
+                                Store.update { it.copy(hasOnboarded = false) }
+                            })
                         }
                     }
-                    TabBar(tab, onSand = tab != Tab.surf, Modifier.align(Alignment.BottomCenter)) { tab = it }
+                    TabBar(tab, face(collection), Modifier.align(Alignment.BottomCenter)) { tab = it }
                 }
             }
         }
     }
 }
 
-/** Surf's tab bar: cyan on the water, dark ink on the sand. */
+/** Surf's tab bar: cyan on the water, dark ink on the sand and in the shallows. You's icon is your face on your sea. */
 @Composable
-private fun TabBar(tab: Tab, onSand: Boolean, modifier: Modifier, select: (Tab) -> Unit) {
-    val ink = if (onSand) Ocean.sandInk else Ocean.text
-    val on = if (onSand) Ocean.sandAccent else Ocean.crest
+private fun TabBar(tab: Tab, face: Piece?, modifier: Modifier, select: (Tab) -> Unit) {
+    val (bg, ink, on) = when (tab) {
+        Tab.surf -> Triple(Color(6, 22, 32).copy(alpha = 0.35f), Ocean.text, Ocean.crest)
+        Tab.you -> Triple(Color.White.copy(alpha = 0.6f), Shallows.ink, Shallows.accent)
+        else -> Triple(Color(0xFFF1DCA6).copy(alpha = 0.94f), Ocean.sandInk, Ocean.sandAccent)
+    }
     Row(
-        modifier.fillMaxWidth()
-            .background(if (onSand) Color(0xFFF1DCA6).copy(alpha = 0.94f) else Color(6, 22, 32).copy(alpha = 0.35f))
-            .navigationBarsPadding().height(60.dp),
+        modifier.fillMaxWidth().background(bg).navigationBarsPadding().height(60.dp),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(Tab.surf to R.drawable.tab_surf, Tab.journal to R.drawable.tab_journal, Tab.reef to R.drawable.tab_reef).forEach { (t, icon) ->
+        listOf(Tab.surf to R.drawable.tab_surf, Tab.journal to R.drawable.tab_journal, Tab.reef to R.drawable.tab_reef, Tab.you to 0).forEach { (t, icon) ->
             val c = if (t == tab) on else ink.copy(alpha = 0.7f)
             Column(Modifier.weight(1f).bare(t.name.replaceFirstChar { it.uppercase() }) { select(t) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.foundation.Image(painterResource(icon), null, Modifier.size(25.dp), colorFilter = ColorFilter.tint(c))
+                if (t == Tab.you) SeaFace(face, 25.dp, c)
+                else androidx.compose.foundation.Image(painterResource(icon), null, Modifier.size(25.dp), colorFilter = ColorFilter.tint(c))
                 T(t.name.replaceFirstChar { it.uppercase() }, 11, Semi, c, Modifier.padding(top = 2.dp).clearAndSetSemantics { })
             }
         }
