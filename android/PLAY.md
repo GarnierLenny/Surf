@@ -28,9 +28,9 @@ shown, and one suggestive text reference, the "Porn" urge; no purchases yet, so 
      `android/app/release/app-release.aab`.
    - Keep the `.jks` and both passwords in your password manager: every update must be signed with it (Google can reset
      a lost one, but it takes days). Don't reuse Hey Sleepyhead's key: one key per app.
-2. **Images:** Grow users (left menu) → Store presence → Store listings → Default store listing → Graphics: drag in
+2. ~~Images~~: done 14 Dec. Grow users (left menu) → Store presence → Store listings → Default store listing → Graphics: drag in
    `play/icon-512.png`, `play/feature.png`, `play/01.png` to `play/06.png` → Save.
-3. **Contact email:** Store settings → Store listing contact details → Edit (it's public).
+3. ~~Contact email~~: done 14 Dec, the Play account's Gmail (Store settings → Store listing contact details, public).
 4. ~~Content rating~~: done 14 Dec (see above). Redo it (App content → Content rating → Answer the new questionnaire)
    when Android gets in-app purchases.
 5. **Professional status:** App content → its card. Confirming shows your trader details publicly on Surf's page.
