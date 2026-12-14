@@ -157,6 +157,7 @@
     var scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');
     var c = ctx;              // the context being drawn into (the main canvas, or the scratch layer)
     var W = 0, H = 0, S = 1, P = 1, dpr = 1, n = 1, wRef = 390, kSky = 1;
+    var tSwell = 0;
     var t = 0, d = 0, m = 1, wy = 0, ds = 0, water = [0, 0, 0];
     var sprites = null, rayImgs = null, rayLayer = document.createElement('canvas');
 
@@ -401,6 +402,33 @@
       }
       strokeNow('rgba(255,255,255,0.55)', cfg.w, true);
       c.restore();
+    }
+
+    // MARK: Surface (DiveScene.surface): three swells, each two summed sines, one wavelength per phone width
+    // (390 pt) like on the iPhone; the page draws the foam on the front swell's edge with the same function.
+    function swellWave(fx, amp, freq, phase, speed) {
+      return sin(fx * PI * freq + tSwell * speed + phase) * amp + sin(fx * PI * freq * 0.5 - tSwell * speed * 0.7 + phase) * amp * 0.45;
+    }
+    function swellPath(y, amp, freq, phase, speed) {
+      var p = new Path2D(), N = Math.max(42, Math.ceil(W / 9));
+      for (var i = 0; i <= N; i++) {
+        var x = i / N * W, yy = y + swellWave(x / 390, amp, freq, phase, speed);
+        if (i === 0) p.moveTo(x, yy); else p.lineTo(x, yy);
+      }
+      p.lineTo(W, H); p.lineTo(0, H); p.closePath();
+      return p;
+    }
+    function surfaceLayer() {
+      var op = clamp((wy + H * 0.3) / (H * 0.3), 0, 1);
+      if (op <= 0 || wy > H + 40) return;
+      ctx.save();
+      ctx.globalAlpha = op;
+      ctx.fillStyle = 'rgba(127,224,238,0.35)'; ctx.fill(swellPath(wy - 10, 8, 2.0, 0, 0.0012));
+      ctx.fillStyle = 'rgba(47,143,168,0.9)'; ctx.fill(swellPath(wy - 2, 7, 1.6, 1.3, 0.0016));
+      var g = ctx.createLinearGradient(0, wy, 0, H);
+      g.addColorStop(0, '#2f8fa8'); g.addColorStop(0.45, '#14526b'); g.addColorStop(1, '#072435');
+      ctx.fillStyle = g; ctx.fill(swellPath(wy + 6, 9, 2.2, 2.4, 0.0019));
+      ctx.restore();
     }
 
     // MARK: Open water
@@ -706,6 +734,7 @@
     function draw(nowMs, state) {
       if (!sprites) return;
       t = nowMs;
+      tSwell = state.swellT != null ? state.swellT : nowMs; // the page's foam rides the front swell on this clock
       d = state.depth;
       m = state.motion == null ? 1 : state.motion;
       wy = state.waterY / S;
@@ -734,6 +763,7 @@
         }
         ctx.restore();
       }
+      surfaceLayer();
       if (wy >= H) return;
       ctx.save();
       if (wy > 0) { ctx.beginPath(); ctx.rect(0, wy, W, H - wy); ctx.clip(); }

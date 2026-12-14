@@ -419,10 +419,13 @@ function sampleG(cols, t) {
 
 /* ============ the moving surface (the app's two-sine foam) ============ */
 const wlRest = () => vw() < 820 ? 0.74 : 0.62; // the surface rests lower on phones, so the hero phone fits under the copy
-let seaT = 2.4; // shared phase, advanced in the ticker: waves travel right to left
+// The front swell's edge, exactly as the sea painter draws it (assets/sea.js surfaceLayer, the app's DiveScene): two
+// summed sines, one wavelength per phone width, in app points scaled by the painter's S, on the same clock.
+let nowT = 0, seaSc = 1;
+const seaScale = () => clamp(Math.min(vh() / 620, vw() / 390), 1, 1.6);
 function seaY(xPx) {
-  const fx = xPx / vw();
-  return 9 * Math.sin(fx * Math.PI * 2.2 + seaT) + 4.05 * Math.sin(fx * Math.PI * 1.1 - seaT * 0.7 + 2.4);
+  const fx = xPx / seaSc / 390, a = 9, f = 2.2, ph = 2.4, sp = 0.0019;
+  return seaSc * (6 + Math.sin(fx * Math.PI * f + nowT * sp + ph) * a + Math.sin(fx * Math.PI * f * 0.5 - nowT * sp * 0.7 + ph) * a * 0.45);
 }
 
 const STATUS_ICONS = `<svg class="st" viewBox="0 0 66 12" aria-hidden="true"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="4.5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="9" y="3" width="3" height="9" rx=".8"/><rect x="13.5" y=".5" width="3" height="11.5" rx=".8"/><path d="M27.6 3.6a9.4 9.4 0 0 1 12.8 0l-1.5 1.6a7.2 7.2 0 0 0-9.8 0Zm2.9 3a5.2 5.2 0 0 1 7 0l-1.5 1.6a3 3 0 0 0-4 0ZM34 9.4l1.6 1.7L34 12.6l-1.6-1.5Z"/><rect x="45.5" y="1" width="17.5" height="10" rx="2.8" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/><rect x="47.2" y="2.7" width="14.1" height="6.6" rx="1.6"/><rect x="64.2" y="4.2" width="1.6" height="3.6" rx=".8" opacity=".45"/></g></svg>`;
@@ -566,16 +569,17 @@ let foamHalo = null, foamCrisp = null, foamEcho = null, glintEls = [];
 function buildFoam() {
   const f = document.getElementById('foam');
   const W = vw();
-  f.setAttribute('viewBox', `0 0 ${W} 72`);
-  f.setAttribute('width', W); f.setAttribute('height', 72);
+  seaSc = seaScale();
+  f.setAttribute('viewBox', `0 0 ${W} 120`);
+  f.setAttribute('width', W); f.setAttribute('height', 120);
   let glints = '';
   for (let i = 0; i < 9; i++) {
     glints += `<ellipse class="glint" rx="${5 + (i%3)*3}" ry="1.4" fill="#eaf4fb" opacity="${(0.3 + (i%2)*0.25).toFixed(2)}"/>`;
   }
   f.innerHTML = `
     <defs><filter id="f-glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-    <path id="f-halo" fill="none" stroke="#bfe8f2" stroke-opacity="0.35" stroke-width="13" stroke-linecap="round" filter="url(#f-glow)"/>
-    <path id="f-crisp" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="4" stroke-linecap="round"/>
+    <path id="f-halo" fill="none" stroke="#bfe8f2" stroke-opacity="0.35" stroke-width="${(14 * seaSc).toFixed(1)}" stroke-linecap="round" filter="url(#f-glow)"/>
+    <path id="f-crisp" fill="none" stroke="#ffffff" stroke-opacity="0.85" stroke-width="${(4.5 * seaSc).toFixed(1)}" stroke-linecap="round"/>
     <path id="f-echo" fill="none" stroke="#5ad1e6" stroke-opacity="0.18" stroke-width="1.6"/>
     ${glints}`;
   foamHalo = f.querySelector('#f-halo'); foamCrisp = f.querySelector('#f-crisp'); foamEcho = f.querySelector('#f-echo');
@@ -585,17 +589,17 @@ function buildFoam() {
 function updateFoam() {
   if (!foamHalo) return;
   const W = vw();
-  let d = `M 0 ${(34 + seaY(0)).toFixed(1)}`;
-  for (let x = 12; x <= W; x += 12) d += ` L ${x} ${(34 + seaY(x)).toFixed(1)}`;
+  let d = `M 0 ${(60 + seaY(0)).toFixed(1)}`;
+  for (let x = 12; x <= W; x += 12) d += ` L ${x} ${(60 + seaY(x)).toFixed(1)}`;
   foamHalo.setAttribute('d', d);
   foamCrisp.setAttribute('d', d);
-  let e = `M 0 ${(41 + seaY(0)).toFixed(1)}`;
-  for (let x = 12; x <= W; x += 12) e += ` L ${x} ${(41 + seaY(x)).toFixed(1)}`;
+  let e = `M 0 ${(67 + seaY(0)).toFixed(1)}`;
+  for (let x = 12; x <= W; x += 12) e += ` L ${x} ${(67 + seaY(x)).toFixed(1)}`;
   foamEcho.setAttribute('d', e);
   glintEls.forEach((g, i) => {
     const gx = W * (0.06 + i * 0.11);
     g.setAttribute('cx', gx.toFixed(0));
-    g.setAttribute('cy', (33 + seaY(gx)).toFixed(1));
+    g.setAttribute('cy', (59 + seaY(gx)).toFixed(1));
   });
 }
 
@@ -821,7 +825,7 @@ function render() {
 
   const wlPx = wlTop / 100 * vh();
   wlPxCur = wlPx;
-  foam.style.top = (wlPx - 34) + 'px';
+  foam.style.top = (wlPx - 60) + 'px';
   const wy = parseFloat(wm.dataset.waterY || '0');
   wm.style.top = (wlPx - wy) + 'px';
   wm.style.opacity = wm.classList.contains('in') ? String(1 - smooth(clamp((sweepP - 0.45) / 0.4, 0, 1))) : '';
@@ -871,10 +875,8 @@ let last = 0, lastSurf = 0;
 function tick(now) {
   if (scrollDirty) { scrollDirty = false; d = depthFromScroll(); dv = scrollY / vh() * 100; render(); }
   if (!reduced) {
-    seaT += Math.min(50, now - (last || now)) * 0.00085; // waves travel right to left
     if (now - lastSurf > 33) {
       lastSurf = now;
-      if (dv < 200) { updateFoam(); updateWmClips(); }
       if (letterEls.length && dv < 200) {
         const tt = now / 1000;
         for (let i = 0; i < 4; i++) {
@@ -886,8 +888,10 @@ function tick(now) {
     }
     last = now;
   }
+  if (!reduced) nowT = now; // the foam and the swells share one clock (still under reduced motion)
+  if (dv < 200) { updateFoam(); updateWmClips(); } // every frame, in step with the painter's swells
   const hb = heroCopy.getBoundingClientRect();
-  sea2.draw(now, { depth: appDepth(), waterY: wlPxCur, motion: reduced ? 0.15 : 1,
+  sea2.draw(now, { depth: appDepth(), waterY: wlPxCur, motion: reduced ? 0.15 : 1, swellT: nowT,
     clear: { x: hb.left - 28, y: hb.top - 28, w: hb.width + 56, h: hb.height + 56 } });
   requestAnimationFrame(tick);
 }
