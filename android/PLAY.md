@@ -33,8 +33,9 @@ shown, and one suggestive text reference, the "Porn" urge; no purchases yet, so 
 3. ~~Contact email~~: done 14 Dec, the Play account's Gmail (Store settings → Store listing contact details, public).
 4. ~~Content rating~~: done 14 Dec (see above). Redo it (App content → Content rating → Answer the new questionnaire)
    when Android gets in-app purchases.
-5. **Professional status:** App content → its card. Confirming shows your trader details publicly on Surf's page.
-6. **The release:** Test and release → Testing → Open testing → Create new release → upload `app-release.aab`, release
+5. ~~Professional status~~: done 14 Dec (professional, inherited from the account, confirmed at app level). App content → its card. Confirming shows your trader details publicly on Surf's page.
+6. ~~The release~~: `2 (1.0)` sent for review on the open testing track, 14 Dec (13 changes; one warning: no native debug
+   symbols, fixable with `ndk { debugSymbolLevel = "SYMBOL_TABLE" }` in the next build). Test and release → Testing → Open testing → Create new release → upload `app-release.aab`, release
    name `1.0 (2)` (the bundle's `versionCode` is 2), the notes below → Next → Save → Publishing overview → Send for
    review. Google reviews a new app in a few hours to a few days.
 7. **Once it's live**, Surf's page `https://play.google.com/store/apps/details?id=com.garnierlenny.surf` installs for
