@@ -11,11 +11,11 @@ Keep improving the app during the 14 days: same package, a higher `versionCode` 
 
 ## Steps, in order
 
-1. **Create the app:** Play Console → Home → Create app. App name `Surf: Ride Out Cravings`, default language English
-   (United States), App, Free, tick the two declarations → Create app.
-2. **The package name** `com.garnierlenny.surf` (the same as the iPhone app) is claimed when you upload the first bundle
-   in step 5. If another account already uses it, the upload is refused with "package name already exists": tell me and
-   I'll change `applicationId` in `app/build.gradle.kts`.
+1. **Create the app:** Play Console → Home → Create app. App name `Surf: Ride Out Cravings`, package name
+   `com.garnierlenny.surf` (exactly: it must match the bundle's `applicationId`, and it can never change), default
+   language English (United States), App, Free, tick the two declarations → Create app.
+2. **If the package name is taken** (no green "available" under the field), stop before Create app and tell me the
+   one you want: I change `applicationId` in `app/build.gradle.kts` and rebuild the bundle.
 3. **Build the signed bundle** in Android Studio:
    - Android Studio → File (menu bar) → Open… → pick `~/Self/Surf-android/android` → Open. Wait until the bar at the
      bottom of the window stops saying "Gradle sync" (a minute the first time).
