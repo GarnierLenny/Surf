@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surf: Urge Surfing · Ride the urge. It passes in 90 seconds.</title>
-<meta name="description" content="Urge surfing, in your pocket. Every craving is a wave: it rises, peaks, and passes in about 90 seconds. Surf is a free iPhone app that helps you breathe through it. No account, no streaks.">
+<meta name="description" content="Urge surfing, in your pocket. Every craving is a wave: it rises, peaks, and passes in about 90 seconds. Surf is a free app for iPhone and Android that helps you breathe through it. No account, no streaks.">
 <link rel="canonical" href="https://surfurge.com/">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
@@ -12,12 +12,12 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Surf: Urge Surfing">
 <meta property="og:title" content="Surf: Urge Surfing">
-<meta property="og:description" content="Ride the urge. It passes in 90 seconds. A free iPhone app for urge surfing: no account, no streaks, nothing to break.">
+<meta property="og:description" content="Ride the urge. It passes in 90 seconds. A free iPhone and Android app for urge surfing: no account, no streaks, nothing to break.">
 <meta property="og:url" content="https://surfurge.com/">
 <meta property="og:image" content="https://surfurge.com/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Surf: Urge Surfing","operatingSystem":"iOS","applicationCategory":"HealthApplication","description":"Urge surfing in your pocket. A free app that helps you ride out cravings: one tap starts a 90 second wave, you breathe with the water while the urge crests and passes. No account, no streaks.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://surfurge.com/","installUrl":"https://apps.apple.com/app/id6797871509"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Surf: Urge Surfing","operatingSystem":"iOS, Android","applicationCategory":"HealthApplication","description":"Urge surfing in your pocket. A free app that helps you ride out cravings: one tap starts a 90 second wave, you breathe with the water while the urge crests and passes. No account, no streaks.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://surfurge.com/","installUrl":"https://apps.apple.com/app/id6797871509"}
 </script>
 <style>
   :root {
@@ -131,6 +131,8 @@
   .store { display: inline-block; margin-top: 32px; transition: transform 0.25s ease, filter 0.25s ease; }
   .store:hover { transform: translateY(-2px); filter: drop-shadow(0 14px 30px rgba(4,24,36,0.4)); }
   .store img { height: 56px; display: block; }
+  .stores { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .stores .store.play img { height: 83px; margin: -13.5px; } /* Google's PNG: 646x250 with transparent padding */
   .micro { margin-top: 16px; font-family: var(--mono); font-size: 12px; letter-spacing: 2.5px; color: var(--ink-day-soft); }
 
   .pal { min-height: 115vh; display: flex; align-items: center; justify-content: center; padding: 12vh 7vw; }
@@ -162,6 +164,7 @@
   #bottom h2 { font-size: clamp(38px, 3.8vw, 58px); font-weight: 800; letter-spacing: -1px; color: #33230d; }
   #bottom .bp { margin-top: 16px; font-size: clamp(17px, 1.4vw, 21px); color: #64481e; font-weight: 600; }
   #bottom .store { filter: drop-shadow(0 12px 30px rgba(42,28,8,0.35)); }
+  #bottom .stores { justify-content: center; }
   #bottom .micro { color: #7d5c2a; }
   #bottom footer { margin-top: 8vh; padding-bottom: 6vh; font-family: var(--mono); font-size: 11.5px; letter-spacing: 2px; color: #8a6a35; }
 
@@ -174,6 +177,7 @@
     #hero .sub { max-width: 100%; }
     #hero h1 { font-size: 42px; }
     .store img { height: 50px; }
+    .stores .store.play img { height: 74px; margin: -12px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .gull, #sun, #hint, .undul, .spark, #beams polygon, #soundToggle.on .bars i { animation: none !important; }
@@ -207,10 +211,15 @@
     <div class="copy">
       <div class="kicker">SURF: URGE SURFING</div>
       <h1>Ride the urge.</h1>
-      <p class="sub">Every craving is a wave: it rises, peaks, and passes in about <b>90 seconds</b>. Surf is a free iPhone app that helps you breathe through the worst of it.</p>
-      <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener">
-        <img src="assets/appstore-badge.svg" alt="Download on the App Store">
-      </a>
+      <p class="sub">Every craving is a wave: it rises, peaks, and passes in about <b>90 seconds</b>. Surf, free on iPhone and Android, helps you breathe through the worst of it.</p>
+      <div class="stores">
+        <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener">
+          <img src="assets/appstore-badge.svg" alt="Download on the App Store">
+        </a>
+        <a class="store play" href="https://play.google.com/store/apps/details?id=com.garnierlenny.surf" target="_blank" rel="noopener">
+          <img src="assets/googleplay-badge.png" alt="Get it on Google Play">
+        </a>
+      </div>
       <div class="micro">FREE · NO ACCOUNT · NO STREAKS</div>
     </div>
   </section>
@@ -303,9 +312,14 @@
       <div class="bk">THE BOTTOM</div>
       <h2>You made it to the bottom.</h2>
       <p class="bp">The urge passed. It always does.</p>
-      <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener" style="margin-top:36px">
-        <img src="assets/appstore-badge.svg" alt="Download on the App Store" style="height:58px">
-      </a>
+      <div class="stores" style="margin-top:4px">
+        <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener">
+          <img src="assets/appstore-badge.svg" alt="Download on the App Store">
+        </a>
+        <a class="store play" href="https://play.google.com/store/apps/details?id=com.garnierlenny.surf" target="_blank" rel="noopener">
+          <img src="assets/googleplay-badge.png" alt="Get it on Google Play">
+        </a>
+      </div>
       <div class="micro">FREE · NO ACCOUNT · NO STREAKS</div>
       <footer>© 2026 SURF · MADE TO BE PUT DOWN</footer>
     </div>
