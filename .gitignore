@@ -40,4 +40,4 @@ example
 
 # generated native folders
 /ios
-/android
+# /android is the native Kotlin app now (android-m1), not Expo's generated folder
