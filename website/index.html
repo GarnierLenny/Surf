@@ -3,36 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Surf: Urge Surfing · Ride the urge. It passes in 90 seconds.</title>
-<meta name="description" content="Urge surfing, in your pocket. Every craving is a wave: it rises, peaks, and passes in about 90 seconds. Surf is a free app for iPhone and Android that helps you breathe through it. No account, no streaks.">
+<title>Surf: Ride Out Cravings · An urge is a wave. Ride it out.</title>
+<meta name="description" content="An urge is a wave. Ride it out in 90 seconds with Surf, free on iPhone and Android. For scrolling, vaping, smoking, drinking, or a wave without a name. No account, and nothing leaves your phone.">
 <link rel="canonical" href="https://surfurge.com/">
 <link rel="icon" type="image/png" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <meta name="theme-color" content="#4f9bc6">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Surf: Urge Surfing">
-<meta property="og:title" content="Surf: Urge Surfing">
-<meta property="og:description" content="Ride the urge. It passes in 90 seconds. A free iPhone and Android app for urge surfing: no account, no streaks, nothing to break.">
+<meta property="og:site_name" content="Surf: Ride Out Cravings">
+<meta property="og:title" content="Surf: Ride Out Cravings">
+<meta property="og:description" content="An urge is a wave. Ride it out in 90 seconds. Free on iPhone and Android: no account, no streaks, nothing leaves your phone.">
 <meta property="og:url" content="https://surfurge.com/">
 <meta property="og:image" content="https://surfurge.com/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Surf: Urge Surfing","operatingSystem":"iOS, Android","applicationCategory":"HealthApplication","description":"Urge surfing in your pocket. A free app that helps you ride out cravings: one tap starts a 90 second wave, you breathe with the water while the urge crests and passes. No account, no streaks.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://surfurge.com/","installUrl":"https://apps.apple.com/app/id6797871509"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Surf: Ride Out Cravings","operatingSystem":"iOS, Android","applicationCategory":"HealthApplication","description":"An urge is a wave. Surf helps you ride out cravings: one tap starts a 90-second dive, and you breathe with the sea while the urge rises and passes. No account, and nothing leaves your phone.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://surfurge.com/","installUrl":"https://apps.apple.com/app/id6797871509"}
 </script>
+<script>document.documentElement.classList.add('js')</script>
 <style>
   :root {
     --ink-day: #062230;
     --ink-day-soft: #12455c;
     --ink-night: #eaf4fb;
-    --ink-night-soft: #9fc0d4;
+    --ink-night-soft: #dcebf3;
     --crest: #5ad1e6;
     --urge-night: #e8615a;
-    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --sand-ink: #241704;
+    --sand-dim: #43321a;
+    --sand-accent: #0e6f57;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: auto; overflow-x: clip; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    font-family: var(--sans);
     -webkit-font-smoothing: antialiased;
     background: #03101a;
     overflow-x: clip;
@@ -83,26 +87,27 @@
     pointer-events: none; }
   #sand svg { display: block; width: 100%; height: 100%; }
   .sand-layer { will-change: transform; }
-  .reefbit { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); transition: transform 0.9s cubic-bezier(.2,1.4,.4,1); }
+  .reefbit { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); transition: transform 1s cubic-bezier(.16,1,.3,1); }
   .reefbit.in { transform: scale(1); }
   .spark { animation: twinkle ease-in-out infinite; }
   @keyframes twinkle { 0%,100% { opacity: 0.12 } 50% { opacity: 0.7 } }
 
   /* ============ chrome ============ */
-  #brand { position: fixed; top: 26px; left: 30px; z-index: 10; display: flex; align-items: center; gap: 12px;
-    text-decoration: none; }
-  #brand img { width: 36px; height: 36px; border-radius: 9px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
-  #brand span { font-size: 16px; font-weight: 700; letter-spacing: 0.5px; color: var(--ink-day); transition: color 0.8s; }
-  body.deep #brand span { color: var(--ink-night); }
+  #brand { position: fixed; top: 24px; left: 30px; z-index: 10; display: flex; align-items: center; gap: 12px;
+    text-decoration: none; border-radius: 12px; }
+  #brand img { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 4px 12px -2px rgba(2,12,18,0.35); }
+  #brand span { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink-day); transition: color 0.8s; }
+  body.deep #brand span { color: var(--ink-night); text-shadow: 0 1px 8px rgba(2,12,18,0.5); }
 
-  #soundToggle { position: fixed; top: 26px; right: 30px; z-index: 10;
+  #soundToggle { position: fixed; top: 24px; right: 30px; z-index: 10; min-height: 44px;
     display: flex; align-items: center; gap: 9px;
-    font-family: var(--mono); font-size: 12px; letter-spacing: 2px;
-    color: var(--ink-day-soft); background: rgba(255,255,255,0.16);
-    border: 1px solid rgba(6,34,48,0.22); border-radius: 999px; padding: 9px 16px;
+    font: 700 12px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-day); background: rgba(255,255,255,0.32);
+    border: 1px solid rgba(6,34,48,0.18); border-radius: 999px; padding: 0 18px;
     cursor: pointer; transition: color 0.8s, border-color 0.8s, background 0.8s; }
-  #soundToggle:hover { background: rgba(255,255,255,0.28); }
-  body.deep #soundToggle { color: var(--ink-night-soft); border-color: rgba(90,209,230,0.3); background: rgba(6,22,32,0.35); }
+  #soundToggle:hover { background: rgba(255,255,255,0.46); }
+  body.deep #soundToggle { color: var(--ink-night); border-color: rgba(90,209,230,0.32); background: rgba(3,16,26,0.58); }
+  body.deep #soundToggle:hover { background: rgba(3,16,26,0.75); }
   #soundToggle .bars { display: flex; gap: 2.5px; align-items: flex-end; height: 12px; }
   #soundToggle .bars i { width: 2.5px; background: currentColor; border-radius: 2px; height: 4px; }
   #soundToggle.on .bars i { animation: eq 1.1s ease-in-out infinite; }
@@ -112,75 +117,129 @@
   #gauge { position: fixed; right: 30px; top: 50%; transform: translateY(-50%); z-index: 9;
     opacity: 0; transition: opacity 0.9s; pointer-events: none; }
   #gauge.vis { opacity: 1; }
-  #hint { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 9;
-    white-space: nowrap; font-family: var(--mono); font-size: 13px; letter-spacing: 2.5px; color: #dff0f7;
-    text-shadow: 0 1px 10px rgba(4,24,36,0.5);
+  #hint { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 9;
+    display: flex; align-items: center; gap: 8px;
+    white-space: nowrap; font: 700 13px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: #f2f9fc;
+    text-shadow: 0 1px 10px rgba(4,24,36,0.6);
     transition: opacity 0.7s; animation: hintbob 2.6s ease-in-out infinite; }
   @keyframes hintbob { 0%,100% { margin-bottom: 0 } 50% { margin-bottom: 7px } }
+
+  #chromebar { position: fixed; top: 0; left: 0; right: 0; height: 104px; z-index: 9; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--crest); outline-offset: 4px; }
+  ::selection { background: var(--crest); color: #04202c; }
 
   /* ============ content flow ============ */
   main { position: relative; z-index: 5; }
   section { position: relative; }
 
-  #hero { height: 100vh; }
-  #hero .copy { position: absolute; left: 7vw; top: 16vh; max-width: 540px; }
-  .kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 4px; color: var(--ink-day-soft); margin-bottom: 22px; }
-  #hero h1 { font-size: clamp(44px, 4.6vw, 68px); font-weight: 800; letter-spacing: -1.5px; color: var(--ink-day); line-height: 1.06; }
-  #hero .sub { margin-top: 20px; font-size: clamp(16px, 1.35vw, 20px); line-height: 1.55; color: var(--ink-day-soft); font-weight: 500; max-width: 460px; }
-  #hero .sub b { color: var(--ink-day); }
-  .store { display: inline-block; margin-top: 32px; transition: transform 0.25s ease, filter 0.25s ease; }
-  .store:hover { transform: translateY(-2px); filter: drop-shadow(0 14px 30px rgba(4,24,36,0.4)); }
+  /* the hero: the headline on the sky, the phone standing in the water at the end of SURF */
+  #hero { height: 100vh; min-height: 560px; }
+  #hero .copy { position: absolute; left: 7vw; top: 15vh; max-width: 600px; }
+  #hero h1 { font-size: clamp(46px, 5.2vw, 80px); font-weight: 800; letter-spacing: -0.032em; color: var(--ink-day); line-height: 1.02; text-wrap: balance; }
+  #hero .sub { margin-top: 20px; font-size: clamp(17px, 1.4vw, 21px); line-height: 1.5; color: var(--ink-day); font-weight: 500; max-width: 30em; }
+  .store { display: inline-block; position: relative; transition: transform 0.25s cubic-bezier(.16,1,.3,1), filter 0.25s ease; border-radius: 12px; }
+  .store:hover { transform: translateY(-2px); filter: drop-shadow(0 12px 22px rgba(4,24,36,0.32)); }
   .store img { height: 56px; display: block; }
-  .stores { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-  .stores .store.play img { height: 83px; margin: -13.5px; } /* Google's PNG: 646x250 with transparent padding */
-  .micro { margin-top: 16px; font-family: var(--mono); font-size: 12px; letter-spacing: 2.5px; color: var(--ink-day-soft); }
+  .stores { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: 30px; }
+  .stores .store.play img { height: 83px; margin: -13.5px; } /* Google's PNG: 646x250 with 41px of transparent padding */
+  .store-note { position: absolute; left: 0; right: 0; top: calc(100% + 7px); text-align: center; white-space: nowrap;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-day); }
+  .micro { margin-top: 34px; font-size: 15px; font-weight: 700; color: var(--ink-day); }
 
-  .pal { min-height: 115vh; display: flex; align-items: center; justify-content: center; padding: 12vh 7vw; }
-  .card { max-width: 660px; text-align: center; opacity: 0; transform: translateY(46px); transition: opacity 1.1s ease, transform 1.1s cubic-bezier(.22,.8,.36,1); }
-  .card.in { opacity: 1; transform: none; }
-  .card .kicker { color: var(--ink-night-soft); opacity: 0.75; }
-  .card h2 { font-size: clamp(34px, 3.4vw, 50px); font-weight: 800; letter-spacing: -1px; color: var(--ink-night); line-height: 1.14; }
-  .card p { margin-top: 22px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.62; color: var(--ink-night-soft); font-weight: 500; }
-  .card p b { color: var(--ink-night); font-weight: 700; }
-  .card .u { color: var(--urge-night); font-weight: 700; }
-  .card .c { color: var(--crest); font-weight: 700; }
+  .hero-phone { position: absolute; }
+  .hero-phone .under { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(64,162,188,0.24), rgba(12,51,70,0.4)); border-radius: 0 0 var(--r) var(--r); }
 
-  #curveWrap { margin-top: 38px; }
-  #curveWrap svg, #shrinkWrap svg { width: 100%; max-width: 560px; height: auto; overflow: visible; }
-  #shrinkWrap { margin-top: 34px; }
+  /* a phone: neutral bezel (iPhone and Android alike), the real 2.0 screen inside */
+  .phone { --pw: 280px; --r: calc(var(--pw) * 0.15); width: var(--pw); aspect-ratio: 1206 / 2460; margin: 0;
+    border-radius: var(--r); padding: calc(var(--pw) * 0.032); background: #0b141b;
+    border: 1px solid rgba(255,255,255,0.09);
+    box-shadow: 0 34px 60px -26px rgba(1,8,14,0.75), 0 14px 26px -14px rgba(1,8,14,0.5); }
+  .phone img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top center;
+    border-radius: calc(var(--r) - var(--pw) * 0.032); background: #061620; }
 
-  /* the real app, in a bezel */
-  #phone { margin: 44px auto 0; width: 260px; height: 528px; border-radius: 44px; position: relative; overflow: hidden;
-    border: 2px solid rgba(90,209,230,0.4);
-    background: #061620;
-    box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 60px rgba(90,209,230,0.14); }
-  #phone video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  /* the listing, unfolded: one 2.0 screen per scene, in the order of a wave */
+  .scene { min-height: 92vh; max-width: 1240px; margin: 0 auto; padding: 9vh 8vw;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6vw; }
+  .scene.flip .copy { order: 2; }
+  .scene .copy { position: relative; isolation: isolate; max-width: 520px; }
+  .scene .copy::before { content: ''; position: absolute; inset: -4% -6%; z-index: -1; pointer-events: none;
+    border-radius: 48px; background: rgba(2,18,28,0.4); filter: blur(44px); }
+  .scene h2 { font-size: clamp(34px, 3.6vw, 56px); font-weight: 800; letter-spacing: -0.028em; line-height: 1.04;
+    color: var(--ink-night); text-wrap: balance; text-shadow: 0 1px 14px rgba(2,14,22,0.45); }
+  .scene p { margin-top: 20px; font-size: clamp(17px, 1.25vw, 19px); line-height: 1.6; font-weight: 500;
+    color: var(--ink-night-soft); max-width: 32em; text-shadow: 0 1px 10px rgba(2,14,22,0.5); }
+  .scene p b { color: var(--ink-night); font-weight: 700; }
+  .tag { display: inline-block; margin-top: 22px; padding: 6px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.02em; color: var(--ink-night); border: 1.5px solid rgba(234,244,251,0.55); }
+  .phones { display: flex; justify-content: center; align-items: flex-start; gap: clamp(14px, 2vw, 26px); }
+  .phones .phone { --pw: clamp(220px, min(23vw, 33vh), 300px); }
+  .phones.pair .phone { --pw: clamp(170px, min(17vw, 29vh), 250px); }
+  .phones.pair .phone:nth-child(2) { margin-top: 12%; }
+
+  /* entrances: visible by default; only with JS do they start lowered and rise once */
+  .js .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.9s cubic-bezier(.16,1,.3,1), transform 1.1s cubic-bezier(.16,1,.3,1); }
+  .js .reveal.in { opacity: 1; transform: none; }
+  .js .phones.reveal { transition-delay: 0.12s; }
+
+  /* the plain facts: a sand sheet, dark ink, like the app's seabed screens */
+  #facts { padding: 6vh 5vw 16vh; }
+  .sheet { max-width: 1120px; margin: 0 auto; border-radius: 36px; padding: clamp(32px, 5vw, 72px);
+    background: linear-gradient(180deg, #f3e2b2 0%, #ecd393 100%); color: var(--sand-ink);
+    box-shadow: 0 40px 80px -40px rgba(1,8,14,0.8); }
+  .sheet h2 { font-size: clamp(34px, 3.4vw, 52px); font-weight: 800; letter-spacing: -0.028em; line-height: 1.05; }
+  .sheet .lede { margin-top: 14px; font-size: 18px; line-height: 1.55; font-weight: 500; color: var(--sand-dim); max-width: 38em; }
+  .facts { margin-top: clamp(34px, 4vw, 56px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(30px, 4vw, 64px); }
+  .facts section + section { margin-top: 38px; }
+  .facts h3 { font-size: 23px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
+  .facts p { margin-top: 12px; font-size: 17px; line-height: 1.6; color: var(--sand-dim); font-weight: 500; }
+  .facts p b { color: var(--sand-ink); font-weight: 700; }
+  .facts a { color: var(--sand-accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .facts table { margin-top: 14px; width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .facts th, .facts td { text-align: left; padding: 10px 0; border-bottom: 1px solid rgba(36,23,4,0.14); }
+  .facts th { font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--sand-dim); }
+  .facts td { font-weight: 600; color: var(--sand-ink); }
+  .facts td + td, .facts th + th { text-align: right; width: 24%; padding-left: 14px; }
+  .facts td.no { color: var(--sand-dim); font-weight: 500; }
+  .facts .note { font-size: 15px; }
 
   /* bottom (on sand) */
-  #bottom { min-height: 130vh; padding: 58vh 7vw 0; display: flex; justify-content: center; align-items: flex-start; }
-  #bottom .card2 { text-align: center; max-width: 640px; opacity: 0; transform: translateY(40px); transition: opacity 1.2s ease, transform 1.2s ease; }
-  #bottom .card2.in { opacity: 1; transform: none; }
-  #bottom .bk { font-family: var(--mono); font-size: 13px; letter-spacing: 4px; color: #8a6229; margin-bottom: 20px; }
-  #bottom h2 { font-size: clamp(38px, 3.8vw, 58px); font-weight: 800; letter-spacing: -1px; color: #33230d; }
-  #bottom .bp { margin-top: 16px; font-size: clamp(17px, 1.4vw, 21px); color: #64481e; font-weight: 600; }
-  #bottom .store { filter: drop-shadow(0 12px 30px rgba(42,28,8,0.35)); }
+  #bottom { min-height: 120vh; padding: 61vh 7vw 0; display: flex; justify-content: center; align-items: flex-start; }
+  #bottom .card2 { text-align: center; max-width: 640px; }
+  #bottom h2 { font-size: clamp(38px, 3.8vw, 58px); font-weight: 800; letter-spacing: -0.028em; line-height: 1.05; color: #2a1c06; }
+  #bottom .bp { margin-top: 14px; font-size: clamp(18px, 1.4vw, 21px); color: #3b2a10; font-weight: 600; }
+  #bottom .store { filter: drop-shadow(0 12px 26px rgba(42,28,8,0.32)); }
   #bottom .stores { justify-content: center; }
-  #bottom .micro { color: #7d5c2a; }
-  #bottom footer { margin-top: 8vh; padding-bottom: 6vh; font-family: var(--mono); font-size: 11.5px; letter-spacing: 2px; color: #8a6a35; }
+  #bottom .store-note { color: #3b2a10; }
+  #bottom footer { margin-top: 11vh; padding-bottom: 6vh; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: #3b2a10; }
+  #bottom footer a { color: inherit; text-underline-offset: 3px; }
 
   @media (max-width: 820px) {
     #gauge { display: none; }
-    #brand { left: 18px; }
+    #brand { left: 18px; top: 18px; }
     #brand span { display: none; }
-    #soundToggle { right: 18px; }
-    #hero .copy { left: 7vw; right: 7vw; top: 11vh; max-width: none; }
-    #hero .sub { max-width: 100%; }
-    #hero h1 { font-size: 42px; }
+    #soundToggle { right: 18px; top: 18px; }
+    #hero .copy { left: 7vw; right: 7vw; top: 10vh; max-width: none; }
+    #sea { opacity: 0.55; }
+    #chromebar { height: 88px; }
+    #hero h1 { font-size: 44px; }
     .store img { height: 50px; }
     .stores .store.play img { height: 74px; margin: -12px; }
+    .micro { margin-top: 30px; font-size: 14px; }
+    .micro .m3 { display: block; margin-top: 6px; }
+    .micro .dot { display: none; }
+    .scene, .scene.flip { grid-template-columns: 1fr; gap: 44px; padding: 12vh 7vw 6vh; min-height: 0; }
+    .scene.flip .copy { order: 0; }
+    .phones .phone { --pw: min(62vw, 300px); }
+    .phones.pair .phone { --pw: min(42vw, 220px); }
+    .facts { grid-template-columns: 1fr; }
+    .facts section + section { margin-top: 32px; }
+    #bottom { padding-top: 50vh; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .gull, #sun, #hint, .undul, .spark, #beams polygon, #soundToggle.on .bars i { animation: none !important; }
+    .gull, #sun, #hint, .undul, .spark, .raylayer, #soundToggle.on .bars i { animation: none !important; }
+    .js .reveal { opacity: 1; transform: none; transition: none; }
+    .reefbit, #wordmark { transition: none !important; }
   }
 </style>
 </head>
@@ -197,131 +256,144 @@
 <svg id="foam"></svg>
 <div id="sand"></div>
 
-<a id="brand" href="#" aria-label="Surf">
-  <img src="assets/icon.png" alt="Surf app icon"><span>Surf</span>
+<a id="brand" href="#" aria-label="Surf, back to the top">
+  <img src="assets/icon.png" alt=""><span>Surf</span>
 </a>
-<button id="soundToggle" aria-pressed="false" aria-label="Toggle ocean sound">
-  <span class="bars"><i></i><i></i><i></i></span> SOUND
+<button id="soundToggle" aria-pressed="false" aria-label="Ocean sound">
+  <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span> Sound
 </button>
-<svg id="gauge" width="54" height="380" viewBox="0 0 54 380"></svg>
-<div id="hint">Why 90 seconds works ↓</div>
+<div id="chromebar" aria-hidden="true"></div>
+<svg id="gauge" width="54" height="380" viewBox="0 0 54 380" aria-hidden="true"></svg>
+<div id="hint" aria-hidden="true">Scroll to dive <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 
 <main>
   <section id="hero">
     <div class="copy">
-      <div class="kicker">SURF: URGE SURFING</div>
-      <h1>Ride the urge.</h1>
-      <p class="sub">Every craving is a wave: it rises, peaks, and passes in about <b>90 seconds</b>. Surf, free on iPhone and Android, helps you breathe through the worst of it.</p>
+      <h1>An urge is a wave.</h1>
+      <p class="sub">Ride it out in 90 seconds. For scrolling, vaping, smoking, drinking, or a wave without a name.</p>
       <div class="stores">
         <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener">
-          <img src="assets/appstore-badge.svg" alt="Download on the App Store">
+          <img src="assets/appstore-badge.svg" alt="Download Surf on the App Store">
         </a>
         <a class="store play" href="https://play.google.com/store/apps/details?id=com.garnierlenny.surf" target="_blank" rel="noopener">
-          <img src="assets/googleplay-badge.png" alt="Get it on Google Play">
+          <img src="assets/googleplay-badge.png" alt="Get Surf on Google Play, early access">
+          <span class="store-note" aria-hidden="true">Early access</span>
         </a>
       </div>
-      <div class="micro">FREE · NO ACCOUNT · NO STREAKS</div>
+      <p class="micro">Free · No account<span class="m3"><span class="dot"> · </span>Nothing leaves your phone</span></p>
     </div>
   </section>
 
-  <section id="plunge" style="height:70vh"></section>
+  <section class="scene" id="note" aria-labelledby="note-h">
+    <div class="copy reveal">
+      <h2 id="note-h">Your calm self, at the peak.</h2>
+      <p>Write a note to yourself while you're calm. It comes back in the middle of a wave, in your own words, right when the pull is strongest.</p>
+    </div>
+    <div class="phones reveal">
+      <figure class="phone"><img src="assets/screens/note.webp" width="600" height="1224" loading="lazy" alt="Mid-dive in Surf: the breath bar fills, and the note reads “It always passes. You always feel better after.”"></figure>
+    </div>
+  </section>
 
-  <section class="pal" id="science">
-    <div class="card">
-      <div class="kicker">THE SCIENCE</div>
-      <h2>A craving has a shelf life.</h2>
-      <p>When an urge hits, it's a chemical wave: adrenaline, dopamine, cortisol. Your body releases it, burns it, and clears it in about <b>90 seconds</b>. Past that, a craving only survives if you keep feeding it. It rises, it peaks (the worst ~20 seconds), and it always falls. Your body can't hold the chemistry any longer.</p>
-      <div id="curveWrap">
-        <svg viewBox="0 0 560 240">
-          <defs>
-            <linearGradient id="cvf" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#2f8fa8" stop-opacity="0.4"/><stop offset="1" stop-color="#0e3c52" stop-opacity="0.02"/>
-            </linearGradient>
-          </defs>
-          <line x1="10" y1="196" x2="550" y2="196" stroke="#1b4761" stroke-width="1.2" stroke-dasharray="3 7"/>
-          <path id="curveFill" d="M 12 196 C 90 196 140 190 175 110 S 220 46 236 46 S 292 118 334 160 S 452 196 500 196 L 548 196 L 548 196 L 12 196 Z" fill="url(#cvf)" opacity="0"/>
-          <path id="curve" d="M 12 196 C 90 196 140 190 175 110 S 220 46 236 46 S 292 118 334 160 S 452 196 500 196 L 548 196" fill="none" stroke="#5ad1e6" stroke-width="3" stroke-linecap="round"/>
-          <circle id="curvePk" cx="236" cy="46" r="6.5" fill="#e8615a" opacity="0"/>
-          <text x="26" y="226" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="2" fill="#4d6b7e">0S</text>
-          <text x="545" y="226" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="13" letter-spacing="2" fill="#5ad1e6">~90S · GONE</text>
-        </svg>
+  <section class="scene flip" id="after" aria-labelledby="after-h">
+    <div class="copy reveal">
+      <h2 id="after-h">Your waves, in your journal.</h2>
+      <p>After the dive, rate how strong the pull was, then how strong it is now, and name what pulled at you. Your journal draws the week as swells, and you can leave a line on any wave.</p>
+    </div>
+    <div class="phones pair reveal">
+      <figure class="phone"><img src="assets/screens/reveal.webp" width="600" height="1143" loading="lazy" alt="After a wave: the pull drawn from 7 down to 2, “The wave broke before you did.”"></figure>
+      <figure class="phone"><img src="assets/screens/journal.webp" width="600" height="1143" loading="lazy" alt="The journal: this week drawn as swells, 24 waves ridden, a vape wave ridden from 7 down to 2"></figure>
+    </div>
+  </section>
+
+  <section class="scene" id="comes" aria-labelledby="comes-h">
+    <div class="copy reveal">
+      <h2 id="comes-h">Surf can come to you.</h2>
+      <p>Guard the apps you reach for without thinking. When one opens, a wave rises first: ride it, or carry on. Two apps are free. And if you want, a check-in at the hour your urges hit hardest. It never names the urge on your lock screen.</p>
+      <span class="tag">On iPhone</span>
+    </div>
+    <div class="phones pair reveal">
+      <figure class="phone"><img src="assets/screens/guard.webp" width="600" height="1197" loading="lazy" alt="Surf's shield over a guarded app: “A wave is rising”, with Ride the wave and Continue to Safari"></figure>
+      <figure class="phone"><img src="assets/screens/checkin.webp" width="600" height="1197" loading="lazy" alt="A lock screen at 21:30 with a gentle check-in from Surf that doesn't name the urge"></figure>
+    </div>
+  </section>
+
+  <section class="scene flip" id="private" aria-labelledby="private-h">
+    <div class="copy reveal">
+      <h2 id="private-h">Everything stays on your phone.</h2>
+      <p>No account, no server, no analytics, no ads, and it works offline. When you guard an app, Screen Time hands Surf an anonymous token: it never learns which app, or how you use it. On Android, Surf doesn't even ask for internet access.</p>
+    </div>
+    <div class="phones reveal">
+      <figure class="phone"><img src="assets/screens/you.webp" width="600" height="1224" loading="lazy" alt="Surf's You tab: 65 days at sea, 106 waves ridden, 23 pieces earned, and Surf comes to you"></figure>
+    </div>
+  </section>
+
+  <section class="scene" id="reef" aria-labelledby="reef-h">
+    <div class="copy reveal">
+      <h2 id="reef-h">Every wave grows your reef.</h2>
+      <p>Every wave you ride leaves a piece on your reef, even the ones you lose. Nothing resets after a slip, so a bad day never wipes out the good ones. <b>42 pieces to find, and none of them can be bought.</b></p>
+    </div>
+    <div class="phones reveal">
+      <figure class="phone"><img src="assets/screens/reef.webp" width="600" height="1224" loading="lazy" alt="Your reef: a turtle, a parrotfish, a starfish and coral on the sand, 23 of 42 pieces"></figure>
+    </div>
+  </section>
+
+  <section id="facts" aria-labelledby="facts-h">
+    <div class="sheet">
+      <h2 id="facts-h">The plain facts.</h2>
+      <p class="lede">What Surf is built on, what it costs, and what each phone has today.</p>
+      <div class="facts">
+        <div>
+          <section>
+            <h3>Why 90 seconds</h3>
+            <p>Surf is built on urge surfing, a technique from Mindfulness-Based Relapse Prevention (<a href="https://doi.org/10.1037/a0017127" target="_blank" rel="noopener">Bowen and Marlatt</a>). Cravings are not commands. They come and go on their own, usually within minutes, and watching one pass makes the next one easier to sit with.</p>
+            <p>Surf is honest about its limits. This research is about attention and craving in general, not proof that Surf will change your habits. Surf makes no medical claims. It's a tool for the moment, not a cure.</p>
+          </section>
+          <section>
+            <h3>No streak to break</h3>
+            <p>No lectures, no account, nothing to keep up. Nothing resets after a slip, so a bad day never wipes out the good ones. The only number we want going down is how often you need us.</p>
+          </section>
+        </div>
+        <div>
+          <section>
+            <h3>Free, and Surf Deep</h3>
+            <p><b>Free, forever:</b> the 90-second dive, your ratings and journal, your notes, the reef, the seas you earn, check-ins, and guarding two apps.</p>
+            <p><b>Surf Deep</b>, optional, on iPhone: guard every app, 3 and 5 minute dives, your patterns (the hour each urge hits hardest), and four night seas that move. $19.99 a year with a 7-day free trial, $3.99 a month, or $49.99 once. Prices vary by country. The paywall only opens when you tap a Deep feature, never on its own.</p>
+          </section>
+          <section>
+            <h3>iPhone and Android</h3>
+            <table>
+              <thead><tr><th scope="col">Feature</th><th scope="col">iPhone</th><th scope="col">Android</th></tr></thead>
+              <tbody>
+                <tr><td>The 90-second dive</td><td>Yes</td><td>Yes</td></tr>
+                <tr><td>Your note at the peak</td><td>Yes</td><td>Yes</td></tr>
+                <tr><td>Ratings and journal</td><td>Yes</td><td>Yes</td></tr>
+                <tr><td>The reef</td><td>Yes</td><td>Yes</td></tr>
+                <tr><td>Guard the apps that pull you</td><td>Yes</td><td class="no">Not yet</td></tr>
+                <tr><td>Check-ins</td><td>Yes</td><td class="no">Not yet</td></tr>
+                <tr><td>Seas to earn, Surf Deep</td><td>Yes</td><td class="no">Not yet</td></tr>
+              </tbody>
+            </table>
+            <p class="note">Android is in early access on Google Play.</p>
+          </section>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="pal" id="why">
-    <div class="card">
-      <div class="kicker">WHY RIDING WORKS</div>
-      <h2>Fighting it feeds it.</h2>
-      <p>Push a craving away and it pushes back. Psychologists call it the white bear effect: <b>suppression rehearses the thought</b>. Attention is oxygen.</p>
-      <p>Watching does the opposite. Ride the wave out instead of fighting it, and your brain unlearns a little of the alarm. <b>Every wave you ride shrinks the next one.</b></p>
-      <div id="shrinkWrap">
-        <svg viewBox="0 0 560 160">
-          <defs>
-            <linearGradient id="shf" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="#2f8fa8" stop-opacity="0.45"/><stop offset="1" stop-color="#0e3c52" stop-opacity="0.03"/>
-            </linearGradient>
-          </defs>
-          <path id="shrink" d="M 8 126 C 40 126 55 42 76 42 C 97 42 110 126 132 126 C 158 126 170 66 190 66 C 210 66 222 126 244 126 C 268 126 278 84 296 84 C 314 84 324 126 344 126 C 366 126 374 98 390 98 C 406 98 414 126 432 126 C 450 126 456 110 470 110 C 484 110 490 126 504 126 L 548 126" fill="none" stroke="#5ad1e6" stroke-width="3" stroke-linecap="round"/>
-          <line x1="8" y1="126" x2="548" y2="126" stroke="#1b4761" stroke-width="1.2" stroke-dasharray="3 7"/>
-          <text x="76" y="150" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" letter-spacing="2" fill="#4d6b7e">WAVE 1</text>
-          <text x="470" y="150" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" letter-spacing="2" fill="#5ad1e6">WAVE 5</text>
-        </svg>
-      </div>
-    </div>
-  </section>
-
-  <section class="pal" id="app">
-    <div class="card">
-      <div class="kicker">THE APP</div>
-      <h2>One tap. One wave.<br>90 seconds.</h2>
-      <p>No login, no setup. Tap, and breathe with the water while the urge crests and passes. It never says resist. It says: <b>you don't have to push it away</b>.</p>
-      <div id="phone">
-        <video src="assets/preview.mp4" autoplay muted loop playsinline preload="metadata"></video>
-      </div>
-    </div>
-  </section>
-
-  <section class="pal" id="stance">
-    <div class="card">
-      <div class="kicker">NOT ANOTHER HABIT APP</div>
-      <h2>No streaks. No points.<br>Nothing to break.</h2>
-      <p>A streak resets you to zero the moment you slip, and calls it motivation. That's the slot machine again. Surf will never ping you, guilt you, or score you. <b>The only number we want going down is how often you need us.</b></p>
-    </div>
-  </section>
-
-  <section class="pal" id="free">
-    <div class="card">
-      <div class="kicker">WHY IT'S FREE, FOREVER</div>
-      <h2>Because money<br>can't be the wall.</h2>
-      <p>The worst moment of your night is the wrong time to hit a paywall. So everything that helps in a crisis is free: the wave, the breath, the reef. <b>No account, no trial, no ads.</b></p>
-      <p><b>Deep</b>, a one-time unlock for extras like weather, themes and sounds, keeps the lights on. The lifeline is never behind it. We'd rather you trust us than owe us.</p>
-    </div>
-  </section>
-
-  <section class="pal" id="reef">
-    <div class="card">
-      <div class="kicker">THE REEF</div>
-      <h2>Every wave you ride<br>plants life.</h2>
-      <p>Each urge you outlast adds one piece of life to your seabed. A fixed sequence, never a jackpot. <b>Nothing resets. Nothing dies.</b> It only grows.</p>
-    </div>
-  </section>
-
-  <section id="bottom">
+  <section id="bottom" aria-labelledby="bottom-h">
     <div class="card2">
-      <div class="bk">THE BOTTOM</div>
-      <h2>You made it to the bottom.</h2>
+      <h2 id="bottom-h">You made it to the bottom.</h2>
       <p class="bp">The urge passed. It always does.</p>
-      <div class="stores" style="margin-top:4px">
+      <div class="stores">
         <a class="store" href="https://apps.apple.com/app/id6797871509" target="_blank" rel="noopener">
-          <img src="assets/appstore-badge.svg" alt="Download on the App Store">
+          <img src="assets/appstore-badge.svg" alt="Download Surf on the App Store">
         </a>
         <a class="store play" href="https://play.google.com/store/apps/details?id=com.garnierlenny.surf" target="_blank" rel="noopener">
-          <img src="assets/googleplay-badge.png" alt="Get it on Google Play">
+          <img src="assets/googleplay-badge.png" alt="Get Surf on Google Play, early access">
+          <span class="store-note" aria-hidden="true">Early access</span>
         </a>
       </div>
-      <div class="micro">FREE · NO ACCOUNT · NO STREAKS</div>
-      <footer>© 2026 SURF · MADE TO BE PUT DOWN</footer>
+      <footer>Surf · Made to be put down · <a href="https://lennygarnier.com/apps/surf/privacy" target="_blank" rel="noopener">Privacy</a></footer>
     </div>
   </section>
 </main>
@@ -357,7 +429,7 @@ function sampleG(cols, t) {
 }
 
 /* ============ the moving surface (the app's two-sine foam) ============ */
-const WL_REST = 0.62;
+const wlRest = () => vw() < 820 ? 0.74 : 0.62; // the surface rests lower on phones, so the hero phone fits under the copy
 let seaT = 2.4; // shared phase, advanced in the ticker: waves travel right to left
 function seaY(xPx) {
   const fx = xPx / vw();
@@ -369,24 +441,36 @@ let letterEls = [], wmClipAbove = null, wmClipBelow = null, wmLines = [], wmGlin
 function buildWordmark() {
   const el = document.getElementById('wordmark');
   const small = vw() < 820;
-  wmW = small ? Math.min(vw() * 0.92, 620) : Math.min(vw() * 0.52, 880);
+  wmW = small ? Math.min(vw() * 0.92, 620) : Math.min(vw() * 0.6, 960);
   wmLeft = small ? (vw() - wmW) / 2 : vw() - wmW - vw() * 0.05;
   const weight = 500, gapEm = 0.02;
   const c = document.createElement('canvas').getContext('2d');
   const chars = 'SURF'.split('');
   c.font = `${weight} 100px "Helvetica Neue"`;
   const pw = chars.map(ch => c.measureText(ch).width);
-  const probe = pw.reduce((a,b)=>a+b,0) + 100 * gapEm * 3;
-  const fs = Math.min(310, (wmW * 0.97) / (probe / 100));
+  // the hero phone leads: sized from the viewport, standing in the water at the end of the word (the screen's 1206:2460)
+  const PASP = 2460 / 1206, PGAP = 0.24;
+  let ph = small ? Math.min(0.37 * vh(), 340) : clamp(0.66 * vh(), 380, 620);
+  if (small) {
+    // on a phone the word sits under the headline: cap the phone so it never climbs into the copy
+    const copy = document.querySelector('#hero .copy');
+    const copyBottom = copy ? copy.offsetTop + copy.offsetHeight : 0;
+    ph = Math.min(ph, (wlRest() * vh() - copyBottom - 14) / 0.62);
+    if (ph < 200) ph = 0;
+  }
+  const pwid = ph / PASP;
+  const letters = (pw.reduce((a,b)=>a+b,0) + 100 * gapEm * 3) / 100;
+  const fs = Math.min(310, (wmW * 0.97 - pwid) / (letters + (ph ? PGAP : 0)));
   c.font = `${weight} ${fs}px "Helvetica Neue"`;
   const ws = chars.map(ch => c.measureText(ch).width);
   const gap = fs * gapEm;
-  const total = ws.reduce((a,b)=>a+b,0) + gap * 3;
-  let cursor = (wmW - total) / 2;
-  const glyphs = chars.map((ch,i)=>{ const g={ch,x:cursor}; cursor+=ws[i]+gap; return g; });
-
   const padTop = fs * 0.34, baseline = padTop + fs * 0.78;
   const waterY = baseline - fs * 0.36;
+  const total = ws.reduce((a,b)=>a+b,0) + gap * 3 + (ph ? PGAP * fs + pwid : 0);
+  let cursor = (wmW - total) / 2;
+  const glyphs = chars.map((ch,i)=>{ const g={ch,x:cursor}; cursor+=ws[i]+gap; return g; });
+  const phoneX = cursor - gap + PGAP * fs;
+  const phone = ph ? `<div class="hero-phone phone" style="--pw:${pwid.toFixed(1)}px; left:${phoneX.toFixed(1)}px; top:${(waterY - 0.62 * ph).toFixed(1)}px"><img src="assets/screens/dive.webp" width="600" height="1224" alt="Surf mid-dive: the breath bar, “Breathe out”, and “You don't have to push it away.”"><span class="under" style="top:${(0.62 * ph).toFixed(1)}px"></span></div>` : '';
   wmWaterY = waterY;
   const h = baseline + fs * 0.55;
   const t = (fill, dy=0) => `<g>${glyphs.map((g,i)=>
@@ -457,7 +541,7 @@ function buildWordmark() {
     <g clip-path="url(#w-below)" mask="url(#w-dis)"><g class="undul"><g filter="url(#w-xd)" opacity="0.95">${t('url(#w-sub)', 4)}</g></g></g>
     <g clip-path="url(#w-below)" mask="url(#w-reflm)"><g transform="translate(0 ${(waterY * 1.45).toFixed(1)}) scale(1 -0.45)" filter="url(#w-xdS)" opacity="0.16">${t('#dff3fa')}</g></g>
     <g clip-path="url(#w-above)" style="filter: drop-shadow(0 5px 14px rgba(6,34,48,0.25))">${t('url(#w-top)')}</g>
-  </svg>`;
+  </svg>${phone}`;
   letterEls = [0,1,2,3].map(i => Array.from(el.querySelectorAll('.wl-' + i)));
   wmClipAbove = el.querySelector('#w-abovep');
   wmClipBelow = el.querySelector('#w-belowp');
@@ -956,6 +1040,28 @@ function tickSea(ts) {
   }
 }
 
+// Surf 2.0's reef pieces, from the app's own SVGs (native/Surf/Assets.xcassets), drawn in a 48 × 48 box centred on 0.
+const PIECES = {
+  turtle: `<path d="M0 3.5C0 9-2 13-5.5 15.5C.5 14.5 4.5 10 5.5 5Z" fill="#6ea352"/><path d="M12 2C15.5 5 19.5 6.5 22.5 6C21 9.5 15 9.5 10.5 5ZM-9-1.5C-11.5-6.5-19-7-21.5-2.5C-22.8.6-20 3.6-16 3.4C-13 3.4-10.5 3-9 1.5ZM-7 3.5C-9 9-13 14.5-18.5 17.5C-12.5 18.5-4.5 14.5-.5 5Z" fill="#8cc46c"/><path d="M-11 2.5C-11-6-3-12.5 4-12.5C11-12.5 17-6 17 2.5C8 4.5-4 4.5-11 2.5Z" fill="#3f8f5c"/><path d="M4-12.5C11-12.5 17-6 17 2.5C13.5 3.3 9.5 3.8 5.5 4C9-1 9.5-7.5 4-12.5Z" fill="#2f7549"/><circle cx="-17.2" cy="-2.6" r="1.4" fill="#241704"/>`,
+  parrotfish: `<path d="M12.5-2.8C16-3.5 19-8 22.5-10.5C20.8-4 20.8 4 22.5 10.5C19 8 16 3.5 12.5 2.8ZM-9-9.8C-6-14.8 5-15 12.5-4.5ZM0 10C2 14 8 13.5 11.5 5Z" fill="#e0679f"/><path d="M-18 .5C-18.5-6-11-10.8-2-10.8C6-10.8 11.5-6.5 14.5-2.5L14.5 2.5C11.5 6.5 6 10.3-2 10.3C-11 10.3-17.5 7-18 .5Z" fill="#35b8a2"/><path d="M-16.5 4.5C-10 8.4 2 9 12.5 3.4C9 7.6 3 10-2 10C-9 10-14.5 8-16.5 4.5Z" fill="#8fe0c4"/><path d="M-18.3.6C-18.8-1.8-17.2-3.4-15.2-3.2L-14.6 3.6C-16.6 4.4-18.4 3-18.3.6Z" fill="#1f8a84"/><circle cx="-10.4" cy="-3.4" r="1.5" fill="#241704"/>`,
+  seahorse: `<path d="M-6-5.5C-11.5-6.5-14.5 0-11.5 6.5L-5.5 5ZM-5.8-17C-6.8-21-4.2-23.6-1-22.6C-2.2-21.2-1.6-19.6-.4-18.4Z" fill="#d2702f"/><path d="M-1.3 6.5Q-1.4 8.4 -1.5 9.9Q-1.6 11.3 -1.6 12.7Q-1.5 14.2 -1.3 15.4Q-1 16.6 -0.5 17.7Q-0.1 18.8 0.6 19.8Q1.4 20.8 2.4 21.4Q3.5 22 4.6 22.2Q5.7 22.3 6.8 22.1Q7.9 22 8.7 21.3Q9.6 20.7 10.2 19.8Q10.7 19 11 18Q11.2 17 10.8 16.1Q10.5 15.2 9.9 14.7Q9.2 14.1 8.5 13.8Q7.7 13.5 7 13.8Q6.3 14.2 6 14.7Q5.7 15.2 5.6 15.6L5.5 15.9Q5.5 17.1 6.5 16.7L6.5 16.7Q7.1 16.2 7.3 15.9Q7.6 15.6 7.6 15.7Q7.5 15.7 7.5 15.9Q7.6 16.1 7.8 16.4Q8 16.8 8 16.9Q8 17 7.8 17.1Q7.7 17.2 7.3 17.6Q7 17.9 6.7 18Q6.5 18 6.3 18Q6.1 17.9 5.7 17.7Q5.3 17.6 5.2 17.4Q5 17.2 4.9 16.9Q4.8 16.6 4.7 15.9Q4.6 15.3 4.6 14.6Q4.5 13.8 4.6 12.8Q4.8 11.8 5 10.6Q5.2 9.3 5.5 8.4L5.7 7.5Z" fill="#f2a65a"/><path d="M-3.5-19.5C1-22 6.5-20 8-16L15.5-15.2Q17.6-13.6 15.6-12L8.6-11.4C7.6-9.4 6-8.2 6-6C11-3 12 4.5 6.5 9.5C5.4 10.6 5 11.6 5.2 13L-.8 13C-3 8-7.5 3-6.5-3C-6-7-8.5-11-7-15C-6.2-17.5-5-19-3.5-19.5Z" fill="#f2a65a"/><path d="M6.3-5.2C10.6-2.6 11.2 4.4 6.4 8.6C4.8 10 3.6 9.2 3.2 7.4C4.6 3 3.8-2 6.3-5.2Z" fill="#f9cf9c"/><circle cx="3.2" cy="-15.4" r="1.5" fill="#241704"/>`,
+  starfish: `<path d="M-3.7 -12.2Q-2.7 -16.8 -0.5 -12.6L2 -7.9Q3.8 -4.6 7.5 -5L12.8 -5.5Q17.5 -6 14.2 -2.7L10.5 1.2Q7.9 3.9 9.4 7.3L11.6 12.2Q13.5 16.5 9.3 14.5L4.5 12.1Q1.1 10.4 -1.7 13L-5.7 16.6Q-9.2 19.7 -8.5 15.1L-7.7 9.7Q-7.2 6 -10.5 4.1L-15.1 1.5Q-19.2 -0.9 -14.6 -1.7L-9.3 -2.6Q-5.6 -3.3 -4.8 -6.9Z" fill="#ee8a58"/><path d="M-1.7 -6.7Q-1.5 -8.4 -0.9 -6.8L1.1 -1.8Q1.6 -0.5 2.9 -0.8L8.2 -2Q9.9 -2.3 8.6 -1.2L4.4 2.2Q3.3 3.1 4 4.3L6.8 8.9Q7.6 10.4 6.2 9.5L1.6 6.6Q0.5 5.9 -0.4 6.9L-4 10.9Q-5.2 12.2 -4.7 10.6L-3.4 5.3Q-3.1 4 -4.3 3.4L-9.3 1.3Q-10.8 0.6 -9.1 0.5L-3.7 0.1Q-2.4 0.1 -2.2 -1.3Z" fill="#f7b088"/>`,
+  coral: `<path d="M0 9C-5 6-10 2-11-5M-10.5-3.5C-8-8-5.5-10-4.5-14.5M11.5-8C14.5-10 17-12 19-15.5" fill="none" stroke="#cf5a48" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 20.5C0 13-1 6 0-2" fill="none" stroke="#e8765c" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-11-5C-12.5-9-14.5-12-15-16.5M1 4C6 1 10-4 11-10M11-9.5C10-13 9.5-16 10-20M0-2C0-6 1-10 2.5-15" fill="none" stroke="#e8765c" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  braincoral: `<path d="M-20 20.5C-21.5 16-20.5 11-18 8.5C-18.5 3-14.5-2-10.5-2.5C-8.5-6.5-3-8.5 0-7C3-8.5 8.5-6.5 10.5-2.5C14.5-2 18.5 3 18 8.5C20.5 11 21.5 16 20 20.5Z" fill="#dda066"/><path d="M-14 15q3.5-6.5 7 0t7 0 7 0 7 0M-10.5 6q3.5-6 7 0t7 0 7 0" fill="none" stroke="#b9783f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  kelp: `<path d="M9.4 12.4Q14.5 14.3 20 9Q12.4 7.9 9.4 12.4Z" fill="#7c9f3a"/><path d="M5.6 4.6Q10.9 5.1 14.5 -1.5Q7.1 -0.5 5.6 4.6Z" fill="#7c9f3a"/><path d="M8.4 -8Q12.9 -12.2 11.5 -21Q6.3 -13.7 8.4 -8Z" fill="#7c9f3a"/><path d="M8.7 21.3Q9.7 19 10.4 17.3Q11.1 15.6 11.4 13.7Q11.6 11.8 10.7 10.1Q9.8 8.5 8.7 7.2Q7.5 6 6.9 4.9Q6.3 3.9 6.7 2.5Q7 1.2 7.9 -0.6Q8.8 -2.3 9.4 -4Q10.1 -5.8 10 -7.3Q10 -8.9 9.6 -10.2Q9.3 -11.5 9 -12.4L8.8 -13.2Q7.7 -14.1 7.2 -12.8L7.2 -12.8Q7.6 -11.1 7.8 -9.9Q8 -8.7 8 -7.5Q7.9 -6.2 7.3 -4.8Q6.6 -3.3 5.7 -1.5Q4.7 0.2 4.2 2.2Q3.7 4.1 4.4 5.8Q5.1 7.6 6.2 8.9Q7.3 10.3 7.9 11.3Q8.4 12.2 8.1 13.4Q7.8 14.6 7.1 16.1Q6.4 17.5 5.9 18.6L5.3 19.7Z" fill="#5f842c"/><path d="M-7.6 11Q-10.7 6.4 -18.5 7.5Q-12.8 12.9 -7.6 11Z" fill="#98ba4c"/><path d="M-3.4 1.4Q-5.6 -3.4 -13 -3Q-8.5 2.8 -3.4 1.4Z" fill="#98ba4c"/><path d="M-6.4 -11Q-1.5 -14.4 -2 -23Q-7.9 -16.7 -6.4 -11Z" fill="#98ba4c"/><path d="M-3.2 19.8Q-4.4 17.1 -5.1 15.3Q-5.8 13.4 -6.1 11.8Q-6.4 10.2 -5.8 8.8Q-5.3 7.4 -4.1 5.7Q-3 4 -2.3 2Q-1.7 0.1 -2.2 -1.9Q-2.7 -3.9 -3.7 -5.7Q-4.7 -7.4 -5.3 -8.8Q-5.9 -10.2 -5.8 -11.4Q-5.7 -12.6 -5.3 -13.8Q-4.9 -15 -4.6 -15.8L-4.3 -16.7Q-4.6 -18 -5.7 -17.3L-5.7 -17.3Q-6.6 -15.6 -7.1 -14.3Q-7.7 -13 -7.9 -11.4Q-8.1 -9.8 -7.4 -8.1Q-6.8 -6.4 -5.9 -4.7Q-5.1 -3 -4.7 -1.5Q-4.3 -0.1 -5 1.3Q-5.6 2.6 -6.7 4.3Q-7.9 5.9 -8.8 7.8Q-9.6 9.8 -9.4 12Q-9.1 14.3 -8.5 16.3Q-7.8 18.4 -7.3 19.8L-6.8 21.2Z" fill="#6f8f3a"/>`,
+  seagrass: `<path d="M-6.8 20Q-7.8 17.1 -8.4 15Q-9 12.9 -9.9 10.7Q-10.8 8.5 -12.1 6.3Q-13.4 4.1 -14.9 1.9Q-16.4 -0.3 -17.5 -1.8L-18.6 -3.2Q-19.3 -3.5 -19.4 -2.8L-19.4 -2.8Q-17.7 0.5 -16.4 2.8Q-15.2 5.1 -14.2 7.3Q-13.2 9.5 -12.7 11.6Q-12.2 13.7 -11.8 15.8Q-11.5 17.9 -11.3 19.5L-11.2 21Z" fill="#2a9164"/><path d="M11.2 20.9Q11.5 17.7 11.8 15.5Q12.2 13.2 12.7 10.8Q13.2 8.5 14.2 5.8Q15.2 3.1 16.5 0.2Q17.7 -2.7 18.6 -4.7L19.4 -6.8Q19.3 -7.6 18.6 -7.2L18.6 -7.2Q16.4 -3.3 14.9 -0.6Q13.4 2.2 12.1 4.9Q10.8 7.5 9.9 10Q9 12.4 8.4 14.7Q7.8 17 7.3 18.5L6.8 20.1Z" fill="#2a9164"/><path d="M-2 20.5Q-2.3 16 -2.5 12.7Q-2.6 9.4 -3.1 6.1Q-3.5 2.8 -4.6 -0.6Q-5.6 -3.9 -6.9 -7.3Q-8.1 -10.6 -9.1 -12.9L-10.1 -15.1Q-10.7 -15.6 -10.9 -14.9L-10.9 -14.9Q-9.6 -10.1 -8.7 -6.7Q-7.8 -3.3 -7.1 0Q-6.5 3.2 -6.4 6.4Q-6.3 9.6 -6.4 12.8Q-6.6 16 -6.8 18.2L-7 20.5Z" fill="#3fbc82"/><path d="M7 20.5Q6.7 15.8 6.7 12.4Q6.6 9 6.8 5.6Q6.9 2.3 7.7 -1.2Q8.4 -4.7 9.5 -8.2Q10.5 -11.8 11.2 -14.3L11.9 -16.9Q11.7 -17.6 11.1 -17.1L11.1 -17.1Q9 -12.3 7.6 -8.8Q6.3 -5.3 5.2 -1.8Q4.1 1.7 3.5 5.2Q2.9 8.8 2.7 12.2Q2.4 15.7 2.2 18.1L2 20.5Z" fill="#3fbc82"/><path d="M2.8 20.9Q3.1 17.1 3.3 14.4Q3.5 11.6 3.5 8.8Q3.5 5.9 3.1 3.3Q2.7 0.7 2 -1.9Q1.4 -4.4 0.8 -6.8Q0.2 -9.2 -0.2 -11.6Q-0.7 -14.1 -1.1 -16.4Q-1.4 -18.8 -1.7 -20.4L-2.1 -22Q-2.6 -22.6 -2.9 -22L-2.9 -22Q-2.9 -18.6 -2.7 -16.2Q-2.6 -13.8 -2.4 -11.3Q-2.2 -8.8 -1.9 -6.3Q-1.6 -3.8 -1.2 -1.3Q-0.8 1.2 -0.7 3.6Q-0.5 6.1 -0.8 8.6Q-1 11.2 -1.5 13.8Q-2 16.4 -2.4 18.3L-2.8 20.1Z" fill="#34a873"/>`,
+  anemone: `<path d="M-6.6 9.5Q-8.6 7.8 -9.9 6.6Q-11.2 5.4 -12.4 4.2Q-13.6 2.9 -14.5 1.4Q-15.5 0 -16.4 -1.7Q-17.3 -3.4 -17.9 -4.5L-18.6 -5.7Q-21 -7 -21.4 -4.3L-21.4 -4.3Q-20.3 -1.8 -19.4 -0.1Q-18.5 1.7 -17.5 3.4Q-16.4 5.1 -15.2 6.6Q-13.9 8 -12.6 9.4Q-11.2 10.7 -10.3 11.6L-9.4 12.5Z" fill="#d877b4"/><path d="M9.3 12.5Q11.2 10.7 12.5 9.4Q13.9 8.1 15.2 6.6Q16.5 5 17.5 3.2Q18.5 1.3 19.4 -0.6Q20.3 -2.6 20.9 -4L21.5 -5.3Q20.9 -8 18.5 -6.7L18.5 -6.7Q17.3 -4 16.4 -2.1Q15.5 -0.3 14.5 1.3Q13.5 3 12.4 4.2Q11.2 5.5 9.9 6.7Q8.6 7.9 7.6 8.7L6.7 9.5Z" fill="#d877b4"/><path d="M0 9.8Q-0.5 5.7 -0.9 2.8Q-1.3 -0.1 -1.8 -2.7Q-2.2 -5.4 -3 -7.6Q-3.7 -9.7 -4.5 -11.5Q-5.4 -13.3 -6 -14.5L-6.5 -15.7Q-8.9 -17 -9.5 -14.3L-9.5 -14.3Q-8.4 -11.9 -7.7 -10.2Q-7 -8.5 -6.4 -6.5Q-5.8 -4.6 -5.4 -2.1Q-5 0.4 -4.7 3.3Q-4.4 6.1 -4.2 8.2L-4 10.2Z" fill="#d877b4"/><path d="M5 10.2Q5.4 5.8 5.7 2.7Q6 -0.3 6.4 -3Q6.8 -5.6 7.3 -7.4Q7.9 -9.2 8.7 -10.7Q9.4 -12.2 9.9 -13.2L10.4 -14.2Q10.1 -17 7.6 -15.8L7.6 -15.8Q6.4 -13.7 5.6 -12.1Q4.7 -10.5 4 -8.5Q3.2 -6.4 2.8 -3.6Q2.3 -0.8 1.9 2.3Q1.5 5.4 1.3 7.6L1 9.8Z" fill="#d877b4"/><path d="M-4.1 10.1Q-5.5 7.2 -6.5 5.2Q-7.5 3.2 -8.4 1.3Q-9.2 -0.7 -9.9 -2.5Q-10.5 -4.3 -11.1 -6.1Q-11.6 -7.9 -12 -9.2L-12.4 -10.5Q-14.6 -12.3 -15.6 -9.5L-15.6 -9.5Q-15 -7 -14.5 -5.1Q-14 -3.2 -13.4 -1.3Q-12.8 0.7 -11.9 2.7Q-11.1 4.8 -10.2 6.9Q-9.2 9 -8.6 10.4L-7.9 11.9Z" fill="#f09ccc"/><path d="M7.9 11.8Q9.2 8.6 10.2 6.3Q11.1 4 12 1.8Q12.8 -0.4 13.4 -2.3Q14 -4.3 14.5 -6.2Q15 -8 15.3 -9.3L15.6 -10.5Q14.6 -13.3 12.4 -11.5L12.4 -11.5Q11.6 -9 11.1 -7.2Q10.5 -5.4 9.9 -3.5Q9.2 -1.6 8.3 0.4Q7.5 2.5 6.5 4.8Q5.5 7 4.8 8.6L4.1 10.2Z" fill="#f09ccc"/><path d="M2.1 11.2Q2.5 7 2.8 4Q3.1 0.9 3.3 -2Q3.4 -5 3.2 -7.8Q3 -10.5 2.6 -13.1Q2.3 -15.7 2 -17.5L1.7 -19.2Q-0.3 -21.4 -1.7 -18.8L-1.7 -18.8Q-1.3 -15.2 -1 -12.7Q-0.7 -10.2 -0.5 -7.6Q-0.4 -5 -0.6 -2.2Q-0.8 0.6 -1.2 3.6Q-1.5 6.5 -1.8 8.7L-2.1 10.8Z" fill="#f09ccc"/><path d="M-12 20.5C-13.5 15-11.5 10.5-10 8C-4 6 4 6 10 8C11.5 10.5 13.5 15 12 20.5Z" fill="#b8529f"/>`,
+  shell: `<path d="M0 16L-21.6 8.1A5 5 0 0 1 -17.6 1.2A5 5 0 0 1 -11.5 -3.9A5 5 0 0 1 -4 -6.7A5 5 0 0 1 4 -6.7A5 5 0 0 1 11.5 -3.9A5 5 0 0 1 17.6 1.2A5 5 0 0 1 21.6 8.1Z" fill="#f2b094"/><path d="M0 16L4 -6.7A8.2 8.2 0 0 1 11.5 -3.9A8.2 8.2 0 0 1 17.6 1.2A8.2 8.2 0 0 1 21.6 8.1Z" fill="#e0907a"/><path d="M-7 14.5L-8.5 19.5Q0 22 8.5 19.5L7 14.5Q0 12.5-7 14.5Z" fill="#c9735f"/>`,
+  octopus: `<path d="M-9.5 -2.2Q-12.7 -2.6 -14.4 -3.1Q-16.1 -3.5 -17.4 -4.4Q-18.7 -5.3 -19.5 -6.3Q-20.3 -7.2 -20 -8.1Q-19.7 -9.1 -19.1 -10.1L-18.5 -11.1Q-18.4 -12.3 -19.5 -11.9L-19.5 -11.9Q-21.4 -10 -22 -8.4Q-22.7 -6.8 -21.8 -5.1Q-21 -3.3 -19.4 -1.9Q-17.9 -0.5 -15.8 0.4Q-13.8 1.3 -12.1 1.8L-10.5 2.2Z" fill="#b9473f"/><path d="M10.2 2.3Q13.5 1.8 15.6 1.2Q17.6 0.6 19.2 -0.5Q20.7 -1.6 21.7 -3.1Q22.7 -4.6 22.5 -6.3Q22.2 -7.9 21.7 -9.1L21.2 -10.2Q20.2 -10.9 19.8 -9.8L19.8 -9.8Q20.3 -7.6 20.3 -6.5Q20.3 -5.4 19.5 -4.6Q18.8 -3.9 17.6 -3.3Q16.4 -2.6 14.6 -2.5Q12.9 -2.3 11.4 -2.3L9.8 -2.3Z" fill="#b9473f"/><path d="M-9 0.2Q-12.3 1.6 -14.4 2.7Q-16.4 3.9 -18.1 5.6Q-19.8 7.3 -20.9 9.3Q-22 11.3 -22.1 13.5Q-22.2 15.7 -21.5 17.6Q-20.9 19.4 -19.4 20.2Q-17.9 21 -16.4 20.8Q-14.9 20.6 -14.4 19.5Q-13.8 18.4 -13.8 17.5L-13.8 16.6Q-14.3 15.5 -15.2 16.4L-15.2 16.4Q-15.7 17.8 -15.9 18.1Q-16.1 18.4 -16.6 18.3Q-17.2 18.2 -17.7 17.9Q-18.1 17.6 -18.3 16.5Q-18.4 15.4 -18.2 14.1Q-18 12.7 -17.1 11.5Q-16.2 10.3 -14.9 9.2Q-13.6 8.1 -11.8 7.4Q-10.1 6.7 -8.5 6.3L-7 5.8Z" fill="#d9615a"/><path d="M-7.3 3.1Q-9.4 6 -10.6 7.9Q-11.7 9.8 -12.4 11.7Q-13 13.6 -13 15.5Q-13.1 17.4 -12.1 18.9Q-11.2 20.4 -9.8 21.3Q-8.4 22.1 -7 21.7Q-5.6 21.4 -4.8 20.5Q-3.9 19.6 -4 18.6Q-4.1 17.6 -4.5 17L-4.8 16.5Q-5.9 15.8 -6.2 17.1L-6.2 17.1Q-6 18 -6 18.2Q-6.1 18.4 -6.5 18.6Q-6.9 18.8 -7.3 18.9Q-7.6 18.9 -8 18.4Q-8.4 18 -8.6 17.3Q-8.9 16.6 -8.7 15.7Q-8.5 14.7 -7.9 13.5Q-7.3 12.2 -6.1 10.8Q-4.9 9.3 -3.8 8.1L-2.7 6.9Z" fill="#d9615a"/><path d="M-4.4 5.3Q-4.8 8.2 -4.9 10.1Q-4.9 12 -4.5 13.8Q-4 15.5 -3.4 17Q-2.7 18.4 -1.8 19.3Q-0.9 20.3 0.3 20.8Q1.4 21.3 2.3 20.7Q3.3 20.1 3.6 19.5L4 18.9Q4.1 17.6 2.8 17.9L2.8 17.9Q1.9 18.6 1.8 18.6Q1.6 18.7 1.5 18.4Q1.4 18.1 1 17.4Q0.7 16.6 0.4 15.5Q0.1 14.4 0 13.2Q-0.1 12 0.3 10.5Q0.6 9.1 1 7.9L1.4 6.7Z" fill="#d9615a"/><path d="M7 5.8Q10.1 6.7 11.8 7.4Q13.6 8.1 14.9 9.2Q16.2 10.3 17.1 11.5Q18 12.7 18.2 14.1Q18.4 15.4 18.3 16.5Q18.1 17.6 17.7 17.9Q17.2 18.2 16.6 18.3Q16.1 18.4 15.9 18.1Q15.7 17.8 15.5 17.1L15.2 16.4Q14.3 15.5 13.8 16.6L13.8 16.6Q13.8 18.4 14.4 19.5Q14.9 20.6 16.4 20.8Q17.9 21 19.4 20.2Q20.9 19.4 21.5 17.6Q22.2 15.7 22.1 13.5Q22 11.3 20.9 9.3Q19.8 7.3 18.1 5.6Q16.4 3.9 14.4 2.7Q12.3 1.6 10.6 0.9L9 0.2Z" fill="#d9615a"/><path d="M2.7 6.9Q4.9 9.3 6.1 10.8Q7.3 12.2 7.9 13.5Q8.5 14.7 8.7 15.7Q8.9 16.6 8.6 17.3Q8.4 18 8 18.4Q7.6 18.9 7.3 18.9Q6.9 18.8 6.5 18.6Q6.1 18.4 6 18.2Q6 18 6.1 17.6L6.2 17.1Q5.9 15.8 4.8 16.5L4.8 16.5Q4.1 17.6 4 18.6Q3.9 19.6 4.8 20.5Q5.6 21.4 7 21.7Q8.4 22.1 9.8 21.3Q11.2 20.4 12.1 18.9Q13.1 17.4 13 15.5Q13 13.6 12.4 11.7Q11.7 9.8 10.6 7.9Q9.4 6 8.3 4.5L7.3 3.1Z" fill="#d9615a"/><path d="M-12.5 5C-16-4-13.5-19.5 0-19.5C13.5-19.5 16-4 12.5 5C8 8.5-8 8.5-12.5 5Z" fill="#d9615a"/><circle cx="-4.8" cy="-1.5" r="1.8" fill="#241704"/><circle cx="4.8" cy="-1.5" r="1.8" fill="#241704"/>`,
+  hermitcrab: `<path d="M-7.3 11.5Q-8.4 11.9 -9.3 12.2Q-10.2 12.5 -11 13.2Q-11.8 13.8 -12.3 15Q-12.7 16.1 -13 17.3Q-13.3 18.6 -13.4 19.5L-13.6 20.4Q-13.2 21.3 -12.4 20.6L-12.4 20.6Q-11.8 19 -11.4 17.8Q-11 16.7 -10.6 15.9Q-10.2 15.2 -9.7 14.9Q-9.2 14.7 -8.5 14.6Q-7.8 14.5 -7.3 14.5L-6.7 14.5Z" fill="#c9553c"/><path d="M-4.9 13.8Q-5.7 14.5 -6.3 15.1Q-6.9 15.6 -7.4 16.3Q-7.9 17 -8.1 17.8Q-8.3 18.6 -8.2 19.3Q-8.2 20 -8.2 20.5L-8.1 21Q-7.5 21.8 -6.9 21L-6.9 21Q-6.7 20.1 -6.6 19.5Q-6.5 18.9 -6.3 18.5Q-6.1 18 -5.7 17.7Q-5.3 17.4 -4.7 17.1Q-4.1 16.7 -3.6 16.5L-3.1 16.2Z" fill="#c9553c"/><path d="M-6 9C-7 0 0-6 6-6.5C5.5-10.5 8.5-13 11.5-13C11.5-16 13.5-18 16-18C19-18 20.5-15.5 19.5-13C21.5-11 21.5-7.5 19.5-5.5C22 0 21.5 8 18 14C14 20.5 2 21.5-3 17C-5.5 15-6 12-6 9Z" fill="#e2c697"/><path d="M19.5-5.5C22 0 21.5 8 18 14C14 20.5 2 21.5-3 17C3 18 11 16 14 10C16.5 5 16.5-1 15-6C16.6-5.4 18.2-5.2 19.5-5.5Z" fill="#c4a06c"/><path d="M-10.6 6L-11.6.6M-6.4 5.4L-5.9-.2" fill="none" stroke="#e0704f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M-3 8C-5 4.5-11 4.5-13 8C-14.5 11-13 15-9 16C-5.5 16.5-2.5 14-3 8Z" fill="#e0704f"/><path d="M-10.8 10.8Q-11.8 11.4 -12.5 11.7Q-13.2 12 -13.5 12.2Q-13.9 12.3 -14.1 12.2Q-14.3 12.1 -14.8 11.8Q-15.3 11.4 -15.6 11.2L-16 10.9Q-18.6 10.6 -18 13.1L-18 13.1Q-17.3 13.8 -16.6 14.4Q-16 14.9 -15.1 15.3Q-14.1 15.7 -13.1 15.5Q-12 15.4 -11.2 15Q-10.3 14.7 -9.7 14.4L-9.2 14.2Z" fill="#e0704f"/><path d="M-15 13.5C-19 14.5-22.5 11.5-22 7.5C-20 8.5-18.5 9.5-17.5 10.5C-17.5 8.5-16.5 6.5-14.5 5.5C-12.5 8-12.5 11.5-15 13.5Z" fill="#e0704f"/><circle cx="-11.7" cy="-0.6" r="1.5" fill="#241704"/><circle cx="-5.8" cy="-1.4" r="1.5" fill="#241704"/>`,
+  giantclam: `<path d="M-20 3C-21.5-6-16-10-13-9.5Q-11.5-15-7.5-12.5Q-4.5-17.5 0-14Q4.5-17.5 7.5-12.5Q11.5-15 13-9.5C16-10 21.5-6 20 3Z" fill="#a8906c"/><path d="M-19.5 3Q-15-3.4-10.5 1.5Q-6-4-1.5 1.5Q3-4 7 1.5Q11.5-3.4 15 1.5Q18-1 19.5 3L19.5 9H-19.5Z" fill="#2fa8c8"/><path d="M-21 7Q-17.5 2.5-14 6.5Q-10.5 2-7 6.5Q-3.5 2 0 6.5Q3.5 2 7 6.5Q10.5 2 14 6.5Q17.5 2.5 21 7C21 15.5 13 20.5 0 20.5C-13 20.5-21 15.5-21 7Z" fill="#cdb893"/>`,
+  seafan: `<path d="M0 14C-5 13.5-12 11-17 6C-22.5 1-22.5-7-18-11C-18.5-16-13-20.5-7.5-19C-5-23-1-23 0-21C1-23 5-23 7.5-19C13-20.5 18.5-16 18-11C22.5-7 22.5 1 17 6C12 11 5 13.5 0 14Z" fill="#b98ae0"/><path d="M0 20V-15M0 8C-4 5-10 3-14.5 1.5M0 8C4 5 10 3 14.5 1.5M0 0C-4-4-8-8-13-10.5M0 0C4-4 8-8 13-10.5M0-7C-2-10.5-4-13.5-6.5-15.5M0-7C2-10.5 4-13.5 6.5-15.5" fill="none" stroke="#7a3fa8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4.5 21C-2.5 19.5-1.7 17-1.6 13H1.6C1.7 17 2.5 19.5 4.5 21Z" fill="#7a3fa8"/>`,
+  sponge: `<path d="M-14.1 20.5C-12.8 12 -13.8 3 -13.2 -3A5.2 2.1 0 0 1 -2.8 -3C-2.1 3 -3.2 12 -1.9 20.5Z" fill="#dd9c30"/><ellipse cx="-8" cy="-3" rx="4.05" ry="1.58" fill="#a8701e"/><path d="M8.9 20.5C10.2 12 9.2 12 9.8 6A3.8 1.5 0 0 1 17.2 6C17.9 12 16.8 12 18.1 20.5Z" fill="#dd9c30"/><ellipse cx="13.5" cy="6" rx="2.55" ry="1.12" fill="#a8701e"/><path d="M-2.8 20.5C-1.5 12 -2.6 -8 -2 -14A6 2.4 0 0 1 10 -14C10.6 -8 9.5 12 10.8 20.5Z" fill="#f0b848"/><ellipse cx="4" cy="-14" rx="4.8" ry="1.8" fill="#a8701e"/>`,
+  ray: `<path d="M-1.4 9.5Q-0.8 11 -0.4 12.1Q0 13.2 0.2 14.1Q0.4 14.9 0.2 15.5Q0.1 16 -0.3 16.6Q-0.7 17.2 -1.2 17.9Q-1.6 18.6 -2.1 19.4Q-2.5 20.1 -2.9 20.9Q-3.3 21.7 -3.6 22.2L-3.8 22.8Q-3.8 23.5 -3.2 23.2L-3.2 23.2Q-2.4 22.2 -1.9 21.5Q-1.4 20.8 -0.9 20.1Q-0.4 19.4 0.2 18.9Q0.7 18.3 1.3 17.6Q1.8 17 2.2 16Q2.6 15.1 2.5 13.9Q2.5 12.7 2.2 11.4Q1.9 10.2 1.6 9.4L1.4 8.5Z" fill="#5f84a0"/><path d="M0-14C4-14 6.5-11 9-8.5C14-5 19.5-1 22.5 3.5C17 6.5 10 8 4.5 9.5C3 11 1.5 12 0 12.5C-1.5 12-3 11-4.5 9.5C-10 8-17 6.5-22.5 3.5C-19.5-1-14-5-9-8.5C-6.5-11-4-14 0-14Z" fill="#7a9cb6"/><path d="M22.5 3.5C17 6.5 10 8 4.5 9.5C3 11 1.5 12 0 12.5V6C8 5.5 16 3.5 22.5 3.5Z" fill="#5f84a0"/><circle cx="-9" cy="-1" r="1.7" fill="#b4cddf"/><circle cx="9" cy="-1" r="1.7" fill="#b4cddf"/><circle cx="0" cy="2" r="1.7" fill="#b4cddf"/><circle cx="-3.6" cy="-8.6" r="1.3" fill="#241704"/><circle cx="3.6" cy="-8.6" r="1.3" fill="#241704"/>`,
+  urchin: `<path d="M-5.4 10.7L-18.3 18.6L-3.8 14.4Z" fill="#4b2a5a"/><path d="M-5.2 8.9L-15.9 11.9L-4.8 12.9Z" fill="#4b2a5a"/><path d="M-4.4 7.3L-19.4 5.7L-5.3 11.2Z" fill="#4b2a5a"/><path d="M-3.1 6.1L-13.4 1.8L-5.3 9.5Z" fill="#4b2a5a"/><path d="M-1.5 5.3L-12.3 -5.3L-4.7 7.8Z" fill="#4b2a5a"/><path d="M0.3 5.1L-5.2 -4.6L-3.5 6.4Z" fill="#4b2a5a"/><path d="M2 5.5L0 -9.5L-2 5.5Z" fill="#4b2a5a"/><path d="M3.5 6.4L5.2 -4.6L-0.3 5.1Z" fill="#4b2a5a"/><path d="M4.7 7.8L12.3 -5.3L1.5 5.3Z" fill="#4b2a5a"/><path d="M5.3 9.5L13.4 1.8L3.1 6.1Z" fill="#4b2a5a"/><path d="M5.3 11.2L19.4 5.7L4.4 7.3Z" fill="#4b2a5a"/><path d="M4.8 12.9L15.9 11.9L5.2 8.9Z" fill="#4b2a5a"/><path d="M3.8 14.4L18.3 18.6L5.4 10.7Z" fill="#4b2a5a"/><circle cx="0" cy="10.5" r="9" fill="#74489a"/>`,
+  tubeworms: `<path d="M-10 2.5L-17.4 -0.5A2.9 2.9 0 0 1 -14.5 -4.1A2.9 2.9 0 0 1 -10 -5.5A2.9 2.9 0 0 1 -5.5 -4.1A2.9 2.9 0 0 1 -2.6 -0.5Z" fill="#e0574f"/><path d="M-13.8 20.5C-12.9 14 -13.6 6 -13.3 1Q-10 -0.6 -6.7 1C-6.4 6 -7.1 14 -6.2 20.5Z" fill="#d6c29a"/><path d="M-9.4 0.3Q-8 0.4 -6.7 1C-6.4 6 -7.1 14 -6.2 20.5H-9.1Z" fill="#b89f72"/><path d="M10.5 7.5L4 4.9A2.5 2.5 0 0 1 6.6 1.7A2.5 2.5 0 0 1 10.5 0.5A2.5 2.5 0 0 1 14.4 1.7A2.5 2.5 0 0 1 17 4.9Z" fill="#e0574f"/><path d="M7 20.5C7.9 14 7.2 11 7.5 6Q10.5 4.4 13.5 6C13.8 11 13.1 14 14 20.5Z" fill="#d6c29a"/><path d="M11.1 5.3Q12.3 5.4 13.5 6C13.8 11 13.1 14 14 20.5H11.4Z" fill="#b89f72"/><path d="M0 -5.5L-8.8 -9.1A3.4 3.4 0 0 1 -5.3 -13.4A3.4 3.4 0 0 1 0 -15A3.4 3.4 0 0 1 5.3 -13.4A3.4 3.4 0 0 1 8.8 -9.1Z" fill="#e0574f"/><path d="M-4.2 20.5C-3.3 14 -4 -2 -3.7 -7Q0 -8.6 3.7 -7C4 -2 3.3 14 4.2 20.5Z" fill="#d6c29a"/><path d="M0.6 -7.7Q2.2 -7.6 3.7 -7C4 -2 3.3 14 4.2 20.5H0.9Z" fill="#b89f72"/>`
+};
+
 /* ============ sand + reef: the ceremony, richer ============ */
 let sandGlint = null, sandFar = null, sandMid = null, sandNear = null, sandRevealY = 0;
 function buildSand() {
@@ -1005,9 +1111,15 @@ function buildSand() {
     [936,'coral',40,'#e8a65a'],[978,'star',20,'#e8615a'],[1012,'anemone',34,'#b48ac9'],
     [1056,'octo',38,'#8a6ac0'],[1100,'kelp',38],[1150,'crab',44],
   ];
-  const reef = items.map(([x, kind, sz, col], i) =>
-    `<g class='reefbit' style='transition-delay:${(i * 0.05).toFixed(2)}s'><g transform='translate(${x} ${sandTop(x).toFixed(1)})'>${C[kind](sz, col)}</g></g>`
-  ).join('');
+  // Surf 2.0's own pieces, planted on the sand line (swimmers lifted a little above it)
+  const small = vw() < 820, k = small ? 2.3 : 1.25;
+  const plan = [[70,'seagrass',62],[150,'coral',70],[232,'starfish',46],[305,'turtle',74,30],[385,'braincoral',54],[458,'kelp',84],
+    [532,'anemone',60],[606,'shell',40],[680,'octopus',64],[760,'giantclam',56],[838,'parrotfish',62,38],[908,'seafan',70],
+    [978,'hermitcrab',48],[1044,'sponge',58],[1110,'tubeworms',60],[1166,'urchin',40]];
+  const reef = (small ? plan.filter((_, i) => i % 2 === 0) : plan).map(([x, n, sz, lift = 0], i) => {
+    const sc = sz * k / 48, y = sandTop(x) - lift * k;
+    return `<g class='reefbit' style='transition-delay:${(i * 0.06).toFixed(2)}s'><g transform='translate(${x} ${(y - 18 * sc).toFixed(1)}) scale(${sc.toFixed(3)})'>${PIECES[n]}</g></g>`;
+  }).join('');
 
   let sparks = '';
   for (let i = 0; i < 20; i++) {
@@ -1062,7 +1174,7 @@ function buildGauge() {
   for (let m2 = 0; m2 <= 40; m2 += 10) {
     const y = 14 + m2/40 * 340;
     rows += `<line x1="30" y1="${y}" x2="40" y2="${y}" stroke="#7d97a8" stroke-width="1.4" opacity="0.7"/>
-      <text x="24" y="${y+4}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#7d97a8" opacity="0.85">${m2 === 0 ? '0m' : '-' + m2}</text>`;
+      <text x="24" y="${y+4}" text-anchor="end" font-family="-apple-system,system-ui,sans-serif" font-size="10" fill="#7d97a8" opacity="0.85">${m2 === 0 ? '0m' : '-' + m2}</text>`;
   }
   g.innerHTML = `<line x1="35" y1="14" x2="35" y2="354" stroke="#7d97a8" stroke-width="1.4" opacity="0.5"/>${rows}
     <circle id="gdot" cx="35" cy="14" r="4.5" fill="#5ad1e6"/>
@@ -1105,7 +1217,6 @@ tgl.addEventListener('click', () => {
     [A.surface, A.deep, A.music].forEach(a => a && a.pause());
     if (A.timer) clearTimeout(A.timer);
   }
-  try { localStorage.setItem('surf-sound', A.on ? '1' : '0'); } catch(e) {}
 });
 
 /* ============ scroll orchestration ============ */
@@ -1116,13 +1227,19 @@ const skyfx = document.getElementById('skyfx');
 const sand = document.getElementById('sand');
 const hint = document.getElementById('hint');
 const gauge = document.getElementById('gauge');
+const chromebar = document.getElementById('chromebar');
+const factsSheet = document.querySelector('#facts .sheet');
 
-let d = 0; // scroll depth in vh
+let d = 0; // scroll depth, in the scene's units (0 at the top, D_MAX at the bottom of the page)
+const D_MAX = 890;
+const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - vh());
+const depthFromScroll = () => clamp(scrollY / maxScroll(), 0, 1) * D_MAX;
+let dv = 0; // raw scroll in vh: the hero's waterline sweep follows real distance, whatever the page length
 let wlPxCur = 0.62 * 800;
 function render() {
   dn = clamp((d - 40) / 800, 0, 1);
-  const sweepP = smooth(clamp((d - 40) / 130, 0, 1));
-  const wlTop = lerp(WL_REST * 100, -55, sweepP);
+  const sweepP = smooth(clamp((dv - 20) / 90, 0, 1)); // the surface clears the screen within the first ~1.1 screens
+  const wlTop = lerp(wlRest() * 100, -55, sweepP);
 
   const topC = sampleG(GRAD_TOP, dn * 0.92 + 0.06);
   const botC = sampleG(GRAD_BOT, clamp(dn * 0.92 + 0.2, 0, 1));
@@ -1140,8 +1257,13 @@ function render() {
   foam.style.top = (wlPx - 34) + 'px';
   const wy = parseFloat(wm.dataset.waterY || '0');
   wm.style.top = (wlPx - wy) + 'px';
+  wm.style.opacity = wm.classList.contains('in') ? String(1 - smooth(clamp((sweepP - 0.45) / 0.4, 0, 1))) : '';
 
   // the water rises fast; the sun lingers, then fades as the line overtakes it
+  // the header fade takes the water colour painted at the top of the screen, and steps aside over the sand sheet
+  const sh = factsSheet.getBoundingClientRect();
+  chromebar.style.opacity = sweepP > 0.6 && !(sh.top < 104 && sh.bottom > 0) ? '1' : '0';
+  chromebar.style.background = `linear-gradient(180deg, ${wTop} 0%, ${wTop}d9 48%, ${wTop}00 100%)`;
   skyfx.style.transform = `translateY(${(-sweepP * 14).toFixed(2)}vh)`;
   skyfx.style.opacity = String(clamp((wlTop - 2) / 16, 0, 1));
   const rw = document.getElementById('raysWrap');
@@ -1164,9 +1286,9 @@ function render() {
   }
   if (stNear > 0.5) sand.querySelectorAll('.reefbit').forEach(b => b.classList.add('in'));
 
-  hint.style.opacity = String(1 - clamp((d - 14) / 26, 0, 1));
-  gauge.classList.toggle('vis', d > 42);
-  document.body.classList.toggle('deep', d > 120);
+  hint.style.opacity = String(1 - clamp((dv - 14) / 26, 0, 1));
+  gauge.classList.toggle('vis', dv > 42);
+  document.body.classList.toggle('deep', dn > 0.1 || sweepP > 0.6);
   const gd = clamp((d - 40) / 850, 0, 1);
   const gy = 14 + gd * 340;
   const dot = document.getElementById('gdot'), dot2 = document.getElementById('gdot2');
@@ -1186,13 +1308,13 @@ function render() {
 /* main ticker: surface motion (30fps), letters bob, creatures */
 let last = 0, lastSurf = 0;
 function tick(now) {
-  if (scrollDirty) { scrollDirty = false; d = scrollY / vh() * 100; render(); drawCurve(); }
+  if (scrollDirty) { scrollDirty = false; d = depthFromScroll(); dv = scrollY / vh() * 100; render(); }
   if (!reduced) {
     seaT += Math.min(50, now - (last || now)) * 0.00085; // waves travel right to left
     if (now - lastSurf > 33) {
       lastSurf = now;
-      if (d < 200) { updateFoam(); updateWmClips(); }
-      if (letterEls.length && d < 200) {
+      if (dv < 200) { updateFoam(); updateWmClips(); }
+      if (letterEls.length && dv < 200) {
         const tt = now / 1000;
         for (let i = 0; i < 4; i++) {
           const dy = Math.sin(tt * 0.85 + 1.2 + i * 0.85) * 7;
@@ -1226,71 +1348,11 @@ function spawnBub() {
   bubTimer = setTimeout(spawnBub, 300 + Math.random() * 500);
 }
 
-/* science curve draws with scroll */
-const curve = document.getElementById('curve');
-const curveLen = curve.getTotalLength();
-curve.style.strokeDasharray = curveLen;
-curve.style.strokeDashoffset = curveLen;
-const shrinkP = document.getElementById('shrink');
-const shrinkLen = shrinkP.getTotalLength();
-shrinkP.style.strokeDasharray = shrinkLen;
-shrinkP.style.strokeDashoffset = shrinkLen;
-const science = document.getElementById('science');
-const whyS = document.getElementById('why');
-function drawCurve() {
-  let r = science.getBoundingClientRect();
-  let p = clamp(1 - (r.top + r.height * 0.25) / vh(), 0, 1);
-  curve.style.strokeDashoffset = String(curveLen * (1 - p));
-  document.getElementById('curvePk').setAttribute('opacity', p > 0.45 ? '1' : '0');
-  document.getElementById('curveFill').setAttribute('opacity', String(p * 0.9));
-  r = whyS.getBoundingClientRect();
-  p = clamp(1 - (r.top + r.height * 0.25) / vh(), 0, 1);
-  shrinkP.style.strokeDashoffset = String(shrinkLen * (1 - p));
-}
-
 /* reveals */
 const io = new IntersectionObserver(es => es.forEach(e => {
   if (e.isIntersecting) e.target.classList.add('in');
-}), { threshold: 0.3 });
-document.querySelectorAll('.card, .card2').forEach(el => io.observe(el));
-
-/* magnetic snap: after the scroll goes idle near a stage, ease onto its centre.
-   Not CSS scroll-snap (too abrupt on Chromium); a cancel-on-input rAF tween. */
-const magnetOn = !reduced;
-let snapping = false, snapRAF = null, idleTimer = null;
-function stageCenters() {
-  return Array.from(document.querySelectorAll('.pal')).map(s => {
-    const r = s.getBoundingClientRect();
-    return scrollY + r.top + r.height / 2 - vh() / 2;
-  });
-}
-const easeInOutCubic = p => p < 0.5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;
-function tweenTo(target, dur) {
-  snapping = true;
-  const start = scrollY, delta = target - start, t0 = performance.now();
-  cancelAnimationFrame(snapRAF);
-  const step = now => {
-    if (!snapping) return;
-    const p = Math.min(1, (now - t0) / dur);
-    scrollTo(0, start + delta * easeInOutCubic(p));
-    if (p < 1) snapRAF = requestAnimationFrame(step); else snapping = false;
-  };
-  snapRAF = requestAnimationFrame(step);
-}
-function magnet() {
-  if (snapping) return;
-  let best = null, bestDist = Infinity;
-  for (const ty of stageCenters()) {
-    const dd = Math.abs(ty - scrollY);
-    if (dd < bestDist) { bestDist = dd; best = ty; }
-  }
-  // only pull when you are reasonably close, and not already settled
-  if (best == null || bestDist > vh() * 0.4 || bestDist < 3) return;
-  tweenTo(Math.round(best), 520);
-}
-function cancelSnap() { snapping = false; cancelAnimationFrame(snapRAF); }
-['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev =>
-  addEventListener(ev, cancelSnap, { passive: true }));
+}), { threshold: 0.15 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
 /* wire up */
 function rebuild() { buildWordmark(); buildFoam(); buildSky(); buildRays(); buildSea(); buildSand(); render(); }
@@ -1298,37 +1360,32 @@ buildGauge(); rebuild();
 let rT = null;
 addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(rebuild, 180); });
 let scrollDirty = true;
-addEventListener('scroll', () => {
-  scrollDirty = true;
-  if (magnetOn && !snapping) { clearTimeout(idleTimer); idleTimer = setTimeout(magnet, 90); }
-}, { passive: true });
+addEventListener('scroll', () => { scrollDirty = true; }, { passive: true });
 requestAnimationFrame(tick);
 spawnBub();
 setTimeout(() => document.getElementById('wordmark').classList.add('in'), 700);
-render(); drawCurve();
+render();
 
-/* debug: ?fix=N freezes the page at depth N (vh) without scrolling */
-const fix = new URLSearchParams(location.search).get('fix');
-if (fix) {
-  const N = parseFloat(fix);
+/* debug: ?fix=N freezes the page at depth N (0 to D_MAX), ?at=<section id> on that section's centre, without scrolling */
+const q = new URLSearchParams(location.search), fix = q.get('fix'), at = q.get('at');
+if (fix || at) {
+  const freeze = () => {
+    const el = at && document.getElementById(at);
+    const y = el ? clamp(el.offsetTop + el.offsetHeight / 2 - vh() / 2, 0, maxScroll()) : parseFloat(fix) / D_MAX * maxScroll();
+    d = y / maxScroll() * D_MAX; dv = y / vh() * 100;
+    document.querySelector('main').style.transform = `translateY(${(-y).toFixed(0)}px)`;
+    render(); tickSea(performance.now() + d * 40);
+  };
   requestAnimationFrame(() => {
-    d = N;
     const wme = document.getElementById('wordmark');
     wme.style.transition = 'none'; wme.classList.add('in');
-    document.querySelector('main').style.transform = `translateY(${-N}vh)`;
-    document.querySelectorAll('.card, .card2').forEach(el => {
-      const r = el.getBoundingClientRect();
-      if (r.top < vh() * 0.92 && r.bottom > 0) el.classList.add('in');
-    });
-    document.querySelectorAll('.reefbit').forEach(b => { b.style.transition = 'none'; if (N > 800) b.style.transform = 'scale(1)'; });
-    render(); tickSea(performance.now() + N * 40); drawCurve();
-    const r = science.getBoundingClientRect();
-    const p = clamp(1 - (r.top + r.height * 0.25) / vh(), 0, 1);
-    curve.style.strokeDashoffset = String(curveLen * (1 - p));
-    const r2 = whyS.getBoundingClientRect();
-    const p2 = clamp(1 - (r2.top + r2.height * 0.25) / vh(), 0, 1);
-    shrinkP.style.strokeDashoffset = String(shrinkLen * (1 - p2));
+    document.querySelectorAll('.reveal').forEach(el => { el.style.transition = 'none'; el.classList.add('in'); });
+    document.querySelectorAll('.reefbit').forEach(b => { b.style.transition = 'none'; b.style.transform = 'scale(1)'; });
+    ['hint', 'gauge', 'soundToggle', 'chromebar'].forEach(id => { document.getElementById(id).style.transition = 'none'; });
+    document.querySelector('#brand span').style.transition = 'none';
+    freeze();
   });
+  addEventListener('resize', () => setTimeout(freeze, 250));
 }
 </script>
 </body>

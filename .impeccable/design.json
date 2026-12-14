@@ -1,0 +1,476 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "title": "Design System: Surf",
+  "extensions": {
+    "colorMeta": {
+      "sky-top": {
+        "role": "neutral",
+        "displayName": "Sky Top",
+        "canonical": "#57a6db",
+        "tonalRamp": [
+          "#000d18",
+          "#03273c",
+          "#0a4465",
+          "#016495",
+          "#3788bb",
+          "#5eade3",
+          "#97d3fd",
+          "#e0f1fe"
+        ]
+      },
+      "sky-haze": {
+        "role": "neutral",
+        "displayName": "Sky Haze",
+        "canonical": "#dcebf0",
+        "tonalRamp": [
+          "#040d10",
+          "#1b262a",
+          "#364246",
+          "#536064",
+          "#758387",
+          "#99a7ac",
+          "#bfcdd2",
+          "#e2f2f7"
+        ]
+      },
+      "shallow-teal": {
+        "role": "neutral",
+        "displayName": "Shallow Teal",
+        "canonical": "#2c86a0",
+        "tonalRamp": [
+          "#000e14",
+          "#012934",
+          "#064758",
+          "#0f687f",
+          "#348ca7",
+          "#5cb2cd",
+          "#83d9f5",
+          "#d7f4ff"
+        ]
+      },
+      "deep-teal": {
+        "role": "neutral",
+        "displayName": "Deep Teal",
+        "canonical": "#0a3648",
+        "tonalRamp": [
+          "#000d15",
+          "#012838",
+          "#1c4558",
+          "#3b6477",
+          "#5d879c",
+          "#81acc1",
+          "#a6d2e8",
+          "#dcf3fe"
+        ]
+      },
+      "night-water": {
+        "role": "neutral",
+        "displayName": "Night Water",
+        "canonical": "#040d16",
+        "tonalRamp": [
+          "#030c15",
+          "#1a2530",
+          "#35414c",
+          "#525f6b",
+          "#74828f",
+          "#98a7b4",
+          "#becdda",
+          "#e1f1ff"
+        ]
+      },
+      "abyss": {
+        "role": "neutral",
+        "displayName": "Abyss",
+        "canonical": "#03101a",
+        "tonalRamp": [
+          "#010d16",
+          "#162631",
+          "#32424e",
+          "#4f606d",
+          "#718391",
+          "#95a8b6",
+          "#bacedc",
+          "#e0f1fe"
+        ]
+      },
+      "crest": {
+        "role": "primary",
+        "displayName": "Crest Cyan",
+        "canonical": "#5ad1e6",
+        "tonalRamp": [
+          "#000e11",
+          "#022930",
+          "#074852",
+          "#126977",
+          "#1390a2",
+          "#3ab7cb",
+          "#68def3",
+          "#d1f6fe"
+        ]
+      },
+      "ink-day": {
+        "role": "neutral",
+        "displayName": "Day Ink",
+        "canonical": "#062230",
+        "tonalRamp": [
+          "#000d16",
+          "#0b2735",
+          "#284453",
+          "#466272",
+          "#688596",
+          "#8baabc",
+          "#b0d0e3",
+          "#ddf2ff"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#eaf4fb",
+        "tonalRamp": [
+          "#060c10",
+          "#1e252a",
+          "#394146",
+          "#565f65",
+          "#798288",
+          "#9da6ad",
+          "#c2ccd3",
+          "#e6f0f7"
+        ]
+      },
+      "ink-night-soft": {
+        "role": "neutral",
+        "displayName": "Night Ink Soft",
+        "canonical": "#dcebf3",
+        "tonalRamp": [
+          "#040d12",
+          "#1a262c",
+          "#364248",
+          "#536067",
+          "#75838a",
+          "#99a7af",
+          "#bfcdd5",
+          "#e2f1f9"
+        ]
+      },
+      "sand-light": {
+        "role": "secondary",
+        "displayName": "Sand Light",
+        "canonical": "#f3e2b2",
+        "tonalRamp": [
+          "#100a00",
+          "#2d2302",
+          "#4d3e10",
+          "#6b5c30",
+          "#8f7f52",
+          "#b4a476",
+          "#daca9a",
+          "#ffeebd"
+        ]
+      },
+      "sand-warm": {
+        "role": "secondary",
+        "displayName": "Sand Warm",
+        "canonical": "#ecd393",
+        "tonalRamp": [
+          "#100a00",
+          "#2e2201",
+          "#4f3d04",
+          "#715b19",
+          "#957e3f",
+          "#baa264",
+          "#e1c889",
+          "#feedc4"
+        ]
+      },
+      "sand-ink": {
+        "role": "neutral",
+        "displayName": "Sand Ink",
+        "canonical": "#241704",
+        "tonalRamp": [
+          "#130900",
+          "#2f210d",
+          "#4c3d29",
+          "#6a5b45",
+          "#8e7d67",
+          "#b3a28a",
+          "#d9c8b0",
+          "#feecd3"
+        ]
+      },
+      "sand-dim": {
+        "role": "neutral",
+        "displayName": "Sand Dim",
+        "canonical": "#43321a",
+        "tonalRamp": [
+          "#130900",
+          "#312108",
+          "#4e3c24",
+          "#6d5a41",
+          "#907d63",
+          "#b6a186",
+          "#dcc7ab",
+          "#feebd3"
+        ]
+      },
+      "sand-accent": {
+        "role": "secondary",
+        "displayName": "Kelp Green",
+        "canonical": "#0e6f57",
+        "tonalRamp": [
+          "#000f09",
+          "#002c20",
+          "#044c3a",
+          "#0b6e56",
+          "#3d9278",
+          "#64b79c",
+          "#8bdec2",
+          "#bfffe7"
+        ]
+      },
+      "bezel": {
+        "role": "neutral",
+        "displayName": "Bezel",
+        "canonical": "#0b141b",
+        "tonalRamp": [
+          "#050c13",
+          "#1c252d",
+          "#374149",
+          "#545f68",
+          "#76828b",
+          "#9aa6b0",
+          "#c0ccd7",
+          "#e4f0fb"
+        ]
+      },
+      "gauge-slate": {
+        "role": "neutral",
+        "displayName": "Gauge Slate",
+        "canonical": "#7d97a8",
+        "tonalRamp": [
+          "#000d17",
+          "#102734",
+          "#2b4352",
+          "#496171",
+          "#6b8495",
+          "#8ea9ba",
+          "#b4cfe1",
+          "#dff2fe"
+        ]
+      },
+      "sun-cream": {
+        "role": "neutral",
+        "displayName": "Sun Cream",
+        "canonical": "#fff7db",
+        "tonalRamp": [
+          "#100b00",
+          "#2a240d",
+          "#464029",
+          "#645e45",
+          "#878067",
+          "#aca58a",
+          "#d2cbb0",
+          "#f7efd3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The hero headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Scene, sheet and closing headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Fact headings on the sand sheet."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Scene paragraphs, facts, ledes."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Controls, scroll hint, table headers, store notes, footer."
+      },
+      "wordmark": {
+        "displayName": "SURF Wordmark",
+        "purpose": "Only the SURF wordmark standing in the water."
+      }
+    },
+    "shadows": [
+      {
+        "name": "phone-in-water",
+        "value": "0 34px 60px -26px rgba(1,8,14,0.75), 0 14px 26px -14px rgba(1,8,14,0.5)",
+        "purpose": "Every phone frame."
+      },
+      {
+        "name": "sheet-on-sand",
+        "value": "0 40px 80px -40px rgba(1,8,14,0.8)",
+        "purpose": "The facts sheet."
+      },
+      {
+        "name": "badge-lift",
+        "value": "drop-shadow(0 12px 22px rgba(4,24,36,0.32))",
+        "purpose": "Store badge hover (filter)."
+      },
+      {
+        "name": "badge-on-sand",
+        "value": "drop-shadow(0 12px 26px rgba(42,28,8,0.32))",
+        "purpose": "Store badges at rest on sand (filter)."
+      },
+      {
+        "name": "icon",
+        "value": "0 4px 12px -2px rgba(2,12,18,0.35)",
+        "purpose": "App icon in the brand mark."
+      },
+      {
+        "name": "copy-pool",
+        "value": "rgba(2,18,28,0.4) + blur(44px), inset -4% -6%, radius 48px",
+        "purpose": "Blurred dark pool behind copy in the water."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Entrances (0.9s opacity, 1.1s rise of 28px), badge hover (0.25s), reef pieces scaling in (1s)."
+      },
+      {
+        "name": "ease-wordmark",
+        "value": "cubic-bezier(.22,.8,.36,1)",
+        "purpose": "Wordmark rising into place (1.9s, opacity 1.6s)."
+      },
+      {
+        "name": "ink-switch",
+        "value": "0.8s",
+        "purpose": "Chrome colour change between day and deep."
+      },
+      {
+        "name": "ambient-loops",
+        "value": "8s undulation, 9s sun bob, 16s and 23s ray drift, 2.6s hint bob, 1.1s equaliser",
+        "purpose": "Slow oceanic loops; all disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Store Badge",
+      "kind": "button",
+      "refersTo": "store-badge",
+      "description": "The primary action: official store artwork, lifts on hover.",
+      "html": "<a class=\"ds-store\" href=\"#\"><span class=\"ds-store-art\"><span><small>Download on the</small>App Store</span></span></a>",
+      "css": ".ds-store{display:inline-block;border-radius:12px;transition:transform .25s cubic-bezier(.16,1,.3,1),filter .25s ease;text-decoration:none}.ds-store:hover{transform:translateY(-2px);filter:drop-shadow(0 12px 22px rgba(4,24,36,.32))}.ds-store:focus-visible{outline:3px solid #5ad1e6;outline-offset:4px}.ds-store-art{display:flex;align-items:center;gap:10px;height:56px;padding:0 16px;background:#000;border:1px solid #a6a6a6;border-radius:12px;color:#fff;font:600 22px/1 -apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif}.ds-store-art small{display:block;font-size:11px;font-weight:500;margin-bottom:2px}"
+    },
+    {
+      "name": "Sound Toggle",
+      "kind": "button",
+      "refersTo": "sound-toggle",
+      "description": "Pill toggle for the ocean sound, off by default; day and deep variants.",
+      "html": "<button class=\"ds-sound\" aria-pressed=\"false\"><span class=\"ds-bars\" aria-hidden=\"true\"><i></i><i></i><i></i></span> Sound</button>",
+      "css": ".ds-sound{min-height:44px;display:inline-flex;align-items:center;gap:9px;font:700 12px/1 -apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#062230;background:rgba(255,255,255,.32);border:1px solid rgba(6,34,48,.18);border-radius:999px;padding:0 18px;cursor:pointer;transition:color .8s,border-color .8s,background .8s}.ds-sound:hover{background:rgba(255,255,255,.46)}.ds-sound:focus-visible{outline:3px solid #5ad1e6;outline-offset:4px}.ds-bars{display:flex;gap:2.5px;align-items:flex-end;height:12px}.ds-bars i{width:2.5px;height:4px;background:currentColor;border-radius:2px}"
+    },
+    {
+      "name": "Sound Toggle (deep)",
+      "kind": "button",
+      "refersTo": "sound-toggle-deep",
+      "description": "The same toggle once the page is under water.",
+      "html": "<div style=\"background:#0a3648;padding:20px\"><button class=\"ds-sound-deep\">Sound</button></div>",
+      "css": ".ds-sound-deep{min-height:44px;font:700 12px/1 -apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#eaf4fb;background:rgba(3,16,26,.58);border:1px solid rgba(90,209,230,.32);border-radius:999px;padding:0 18px;cursor:pointer}.ds-sound-deep:hover{background:rgba(3,16,26,.75)}.ds-sound-deep:focus-visible{outline:3px solid #5ad1e6;outline-offset:4px}"
+    },
+    {
+      "name": "Device Tag",
+      "kind": "chip",
+      "refersTo": "device-tag",
+      "description": "Outlined pill marking platform limits under a scene.",
+      "html": "<div style=\"background:#0a3648;padding:20px\"><span class=\"ds-tag\">On iPhone</span></div>",
+      "css": ".ds-tag{display:inline-block;padding:6px 12px;border-radius:999px;font:700 13px/1.2 -apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif;letter-spacing:.02em;color:#eaf4fb;border:1.5px solid rgba(234,244,251,.55)}"
+    },
+    {
+      "name": "Water Scene Copy",
+      "kind": "custom",
+      "description": "Heading and paragraph in the water, on the blurred copy pool.",
+      "html": "<div style=\"background:linear-gradient(#2c86a0,#0a3648);padding:48px\"><div class=\"ds-copy\"><h2>Every wave grows your reef.</h2><p>Every wave you ride leaves a piece on your reef. <b>42 pieces to find.</b></p></div></div>",
+      "css": ".ds-copy{position:relative;isolation:isolate;max-width:520px;font-family:-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif}.ds-copy::before{content:'';position:absolute;inset:-4% -6%;z-index:-1;border-radius:48px;background:rgba(2,18,28,.4);filter:blur(44px)}.ds-copy h2{font-size:44px;font-weight:800;letter-spacing:-.028em;line-height:1.04;color:#eaf4fb;text-shadow:0 1px 14px rgba(2,14,22,.45);margin:0}.ds-copy p{margin:20px 0 0;font-size:18px;line-height:1.6;font-weight:500;color:#dcebf3;text-shadow:0 1px 10px rgba(2,14,22,.5)}.ds-copy b{color:#eaf4fb;font-weight:700}"
+    },
+    {
+      "name": "Phone Frame",
+      "kind": "card",
+      "refersTo": "phone-frame",
+      "description": "Neutral bezel holding a real 2.0 screen.",
+      "html": "<figure class=\"ds-phone\"><div class=\"ds-screen\"></div></figure>",
+      "css": ".ds-phone{--pw:200px;--r:calc(var(--pw)*.15);width:var(--pw);aspect-ratio:1206/2460;margin:0;border-radius:var(--r);padding:calc(var(--pw)*.032);background:#0b141b;border:1px solid rgba(255,255,255,.09);box-shadow:0 34px 60px -26px rgba(1,8,14,.75),0 14px 26px -14px rgba(1,8,14,.5)}.ds-screen{width:100%;height:100%;border-radius:calc(var(--r) - var(--pw)*.032);background:linear-gradient(#2c86a0,#061620)}"
+    },
+    {
+      "name": "Sand Sheet",
+      "kind": "card",
+      "refersTo": "sand-sheet",
+      "description": "The plain-facts card lying on the seabed, with a kelp-green link.",
+      "html": "<div class=\"ds-sheet\"><h3>Why 90 seconds</h3><p>Surf is built on urge surfing (<a href=\"#\">Bowen and Marlatt</a>). Cravings are not commands.</p></div>",
+      "css": ".ds-sheet{max-width:560px;border-radius:36px;padding:48px;background:linear-gradient(180deg,#f3e2b2 0%,#ecd393 100%);color:#241704;box-shadow:0 40px 80px -40px rgba(1,8,14,.8);font-family:-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif}.ds-sheet h3{margin:0;font-size:23px;font-weight:800;letter-spacing:-.015em;line-height:1.2}.ds-sheet p{margin:12px 0 0;font-size:17px;line-height:1.6;font-weight:500;color:#43321a}.ds-sheet a{color:#0e6f57;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}.ds-sheet a:hover{color:#044c3a}.ds-sheet a:focus-visible{outline:3px solid #5ad1e6;outline-offset:4px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Dive, Unfolded",
+    "overview": "The page is the app's own sea, scrolled. A fixed scene holds the whole world: a sunlit sky with a sun and gulls, a moving two-sine waterline, the SURF wordmark standing half in the water, then teal water that deepens to night navy with god rays, bubbles and creatures, and finally a sand seabed that rises with the illustrated reef. Content floats over that scene and changes ink as the water changes: dark ink on the sky, pale ink in the water, brown ink on sand. Depth is the organising axis; scroll position is depth, and a gauge on the right reads it in metres.\n\nDensity is low and cinematic: one screen of the app per scene, one headline and one paragraph beside it, alternating sides. The only dense surface is the sand sheet of plain facts, which reads like a printed card lying on the seabed. Type is the app's heavy system face, tight and confident, never decorative. Real product screens sit in neutral phone frames; the world provides everything else, so the page carries no illustration that is not from the app.\n\nMotion is slow and oceanic (8 to 23 second loops, long ease-out entrances) and all of it stops under reduced motion. Sound is off until asked for.",
+    "keyCharacteristics": [
+      "One continuous fixed sea scene; scroll is depth, from sky (0) to sand.",
+      "Ink follows the water: day ink above the surface, night ink below, sand ink on the seabed.",
+      "Heavy system type (800) with tight negative tracking for every heading.",
+      "Real app screens only, in a neutral dark bezel, no device brand.",
+      "Cyan crest marks focus, selection and the depth gauge; nothing else is cyan in the chrome.",
+      "Slow, looping, reducible motion."
+    ],
+    "rules": [
+      {
+        "name": "The Ink Follows the Water Rule",
+        "body": "Text colour is chosen by what lies behind it at that depth: day ink on sky, night ink in water, sand ink on sand. Fixed chrome (brand, sound toggle) switches from day to night ink once the page is under water (`body.deep`).",
+        "section": "colors"
+      },
+      {
+        "name": "The Borrowed Gradient Rule",
+        "body": "Sky and water colours come only from the app's DiveScene gradient stops, sampled by depth. Do not add a sea colour the app does not have.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heavy Head Rule",
+        "body": "Every heading is weight 800 with negative tracking between -0.015em and -0.032em; nothing between body (500) and heading (800) except bold emphasis (700).",
+        "section": "typography"
+      },
+      {
+        "name": "The One Wordmark Rule",
+        "body": "Helvetica Neue 500 appears only in the SURF wordmark standing in the water; never set copy in it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Copy Pool Rule",
+        "body": "Text in the water sits on a blurred dark pool, never on a bordered card, so the sea stays continuous behind it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every sky and water colour from the DiveScene stops and let depth choose the ink (day, night, sand).",
+      "Do show only real app screens, in the neutral bezel.",
+      "Do set headings at 800 with negative tracking, body at 500 with line-height 1.5 to 1.6.",
+      "Do put text in the water on the blurred copy pool with a soft text-shadow, keeping WCAG AA over moving water.",
+      "Do reserve crest cyan for focus, selection and the depth indicator.",
+      "Do stop every loop and entrance under `prefers-reduced-motion`, and keep sound off until pressed.",
+      "Do label iPhone-only features with the device tag."
+    ],
+    "donts": [
+      "Don't put copy on bordered cards in the water; the sea stays continuous.",
+      "Don't set copy in Helvetica Neue; it belongs to the wordmark.",
+      "Don't add a sea colour, illustration or creature the app does not already have.",
+      "Don't restyle the store badges."
+    ]
+  }
+}
