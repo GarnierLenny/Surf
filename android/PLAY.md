@@ -12,7 +12,9 @@ production by promoting the same build when it's ready.
 Done in Play Console on 14 Dec: the app (`com.garnierlenny.surf`), privacy policy, ads (none), app access (nothing
 restricted), target audience (18+), data safety (no data), advertising ID (no), government app (no), financial
 features (none), health (stress management and relaxation only), category Health & Fitness, store listing text (draft),
-open testing track with all 178 countries and unlimited testers.
+open testing track with all 178 countries and unlimited testers, content rating (IARC, sent 14 Dec: ESRB Teen,
+PEGI 12, USK 12, 12+ elsewhere, Brazil 14+; declared: text references to recreational drugs, alcohol and tobacco, rarely
+shown, and one suggestive text reference, the "Porn" urge; no purchases yet, so redo it when Surf Deep ships on Android).
 
 ## Left, in order
 
@@ -29,7 +31,8 @@ open testing track with all 178 countries and unlimited testers.
 2. **Images:** Grow users (left menu) → Store presence → Store listings → Default store listing → Graphics: drag in
    `play/icon-512.png`, `play/feature.png`, `play/01.png` to `play/07.png` → Save.
 3. **Contact email:** Store settings → Store listing contact details → Edit (it's public).
-4. **Content rating:** App content → Content rating → Start. Filling it accepts IARC's terms. Answers below.
+4. ~~Content rating~~: done 14 Dec (see above). Redo it (App content → Content rating → Answer the new questionnaire)
+   when Android gets in-app purchases.
 5. **Professional status:** App content → its card. Confirming shows your trader details publicly on Surf's page.
 6. **The release:** Test and release → Testing → Open testing → Create new release → upload `app-release.aab`, release
    name `1.0 (2)` (the bundle's `versionCode` is 2), the notes below → Next → Save → Publishing overview → Send for
