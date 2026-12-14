@@ -492,11 +492,11 @@ function buildWordmark() {
         <feTurbulence type="turbulence" baseFrequency="0.022 0.05" numOctaves="2" seed="4"/>
         <feColorMatrix type="matrix" values="0 0 0 0 0.55  0 0 0 0 0.86  0 0 0 0 0.93  0 0 0 7 -3.1"/>
       </filter>
-      <linearGradient id="w-sub" x1="0" y1="${waterY}" x2="0" y2="${h}" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#7fe0ee"/><stop offset="1" stop-color="#1f6684"/>
+      <linearGradient id="w-sub" x1="0" y1="${(waterY + 6).toFixed(1)}" x2="0" y2="${(waterY + 6 + fs * 0.4).toFixed(1)}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#cdf5fb" stop-opacity="0.92"/><stop offset="1" stop-color="#2a7f9c" stop-opacity="0.3"/>
       </linearGradient>
-      <linearGradient id="w-top" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9edf6"/>
+      <linearGradient id="w-top" x1="0" y1="${(baseline - fs * 0.75).toFixed(1)}" x2="0" y2="${(waterY + 8).toFixed(1)}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffffff"/><stop offset="0.72" stop-color="#eef8fc"/><stop offset="1" stop-color="#c4e6f1"/>
       </linearGradient>
       <linearGradient id="w-fadeL" x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" stop-color="#2f8fa8" stop-opacity="0"/>
@@ -528,9 +528,9 @@ function buildWordmark() {
     <g clip-path="url(#w-below)" mask="url(#w-vmask)"><rect x="0" y="0" width="${wmW}" height="${h}" fill="url(#w-fadeL)"/></g>
     <g clip-path="url(#w-below)" mask="url(#w-caum)" opacity="0.14"><rect x="0" y="${(waterY-10).toFixed(0)}" width="${wmW}" height="${(fs*0.7).toFixed(0)}" filter="url(#w-cau)"/></g>
     <g clip-path="url(#w-below)"><g class="undul"><g filter="url(#w-deep)" opacity="0.38" transform="translate(0 14)">${t('#1f6684')}</g></g></g>
-    <g clip-path="url(#w-below)" mask="url(#w-dis)"><g class="undul"><g filter="url(#w-xd)" opacity="0.95">${t('url(#w-sub)', 4)}</g></g></g>
+    <g clip-path="url(#w-below)"><g class="undul"><g filter="url(#w-xd)">${t('url(#w-sub)', 4)}</g></g></g>
     <g clip-path="url(#w-below)" mask="url(#w-reflm)"><g transform="translate(0 ${(waterY * 1.45).toFixed(1)}) scale(1 -0.45)" filter="url(#w-xdS)" opacity="0.16">${t('#dff3fa')}</g></g>
-    <g clip-path="url(#w-above)" style="filter: drop-shadow(0 5px 14px rgba(6,34,48,0.25))">${t('url(#w-top)')}</g>
+    <g clip-path="url(#w-above)" style="filter: drop-shadow(0 ${(fs * 0.057).toFixed(1)}px ${(fs * 0.16).toFixed(1)}px rgba(6,34,48,0.42))">${t('url(#w-top)')}</g>
   </svg>${phone}`;
   letterEls = [0,1,2,3].map(i => Array.from(el.querySelectorAll('.wl-' + i)));
   wmClipAbove = el.querySelector('#w-abovep');
