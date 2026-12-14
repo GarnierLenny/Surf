@@ -430,6 +430,7 @@ function seaY(xPx) {
 
 const STATUS_ICONS = `<svg class="st" viewBox="0 0 66 12" aria-hidden="true"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="4.5" y="5.5" width="3" height="6.5" rx=".8"/><rect x="9" y="3" width="3" height="9" rx=".8"/><rect x="13.5" y=".5" width="3" height="11.5" rx=".8"/><path d="M27.6 3.6a9.4 9.4 0 0 1 12.8 0l-1.5 1.6a7.2 7.2 0 0 0-9.8 0Zm2.9 3a5.2 5.2 0 0 1 7 0l-1.5 1.6a3 3 0 0 0-4 0ZM34 9.4l1.6 1.7L34 12.6l-1.6-1.5Z"/><rect x="45.5" y="1" width="17.5" height="10" rx="2.8" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/><rect x="47.2" y="2.7" width="14.1" height="6.6" rx="1.6"/><rect x="64.2" y="4.2" width="1.6" height="3.6" rx=".8" opacity=".45"/></g></svg>`;
 /* ============ the wordmark: every slide-10 layer, clips animated ============ */
+let wmGlyphCx = [], wmFs = 100;
 let letterEls = [], wmClipAbove = null, wmClipBelow = null, wmLines = [], wmGlints = [], wmLeft = 0, wmW = 0, wmWaterY = 0;
 function buildWordmark() {
   const el = document.getElementById('wordmark');
@@ -476,6 +477,7 @@ function buildWordmark() {
   const total = ws.reduce((a,b)=>a+b,0) + gap * 3 + (ph ? PGAP * fs + pwid : 0);
   let cursor = startAt != null ? Math.max(startAt, (wmW - total) / 2) : (wmW - total) / 2;
   const glyphs = chars.map((ch,i)=>{ const g={ch,x:cursor}; cursor+=ws[i]+gap; return g; });
+  wmGlyphCx = glyphs.map((g, i) => g.x + ws[i] / 2); wmFs = fs;
   const phoneX = cursor - gap + PGAP * fs;
   const phone = ph ? `<div class="hero-phone phone" style="--pw:${pwid.toFixed(1)}px; --sb:#226a83; left:${phoneX.toFixed(1)}px; top:${(waterY - 0.62 * ph).toFixed(1)}px"><div class="screen"><div class="sb"><b>9:41</b>${STATUS_ICONS}</div><img src="assets/screens/dive.webp" width="600" height="1224" alt="Surf mid-dive: the breath bar, “Breathe out”, and “You don't have to push it away.”"></div><span class="under" style="top:${(0.62 * ph).toFixed(1)}px"></span></div>` : '';
   wmWaterY = waterY;
@@ -871,25 +873,22 @@ function render() {
 }
 
 /* main ticker: surface motion (30fps), letters bob, creatures */
-let last = 0, lastSurf = 0;
+
 function tick(now) {
   if (scrollDirty) { scrollDirty = false; d = depthFromScroll(); dv = scrollY / vh() * 100; render(); }
-  if (!reduced) {
-    if (now - lastSurf > 33) {
-      lastSurf = now;
-      if (letterEls.length && dv < 200) {
-        const tt = now / 1000;
-        for (let i = 0; i < 4; i++) {
-          const dy = Math.sin(tt * 0.85 + 1.2 + i * 0.85) * 7;
-          const tr = `translate(0 ${dy.toFixed(1)})`;
-          letterEls[i].forEach(g => g.setAttribute('transform', tr));
-        }
+  if (!reduced) nowT = now; // the foam and the swells share one clock (still under reduced motion)
+  if (dv < 200) {
+    updateFoam(); updateWmClips(); // every frame, in step with the painter's swells
+    // each letter floats: it rides the swell where it stands, plus the app's own slow bob (5% of the size, 0.0009 rad/ms)
+    if (letterEls.length && !reduced) {
+      const base = 6 * seaSc;
+      for (let i = 0; i < 4; i++) {
+        const dy = (seaY(wmLeft + wmGlyphCx[i]) - base) * 0.85 + Math.sin(now * 0.0009 + i * 0.85) * wmFs * 0.03;
+        const tr = `translate(0 ${dy.toFixed(1)})`;
+        letterEls[i].forEach(g => g.setAttribute('transform', tr));
       }
     }
-    last = now;
   }
-  if (!reduced) nowT = now; // the foam and the swells share one clock (still under reduced motion)
-  if (dv < 200) { updateFoam(); updateWmClips(); } // every frame, in step with the painter's swells
   const hb = heroCopy.getBoundingClientRect();
   sea2.draw(now, { depth: appDepth(), waterY: wlPxCur, motion: reduced ? 0.15 : 1, swellT: nowT,
     clear: { x: hb.left - 28, y: hb.top - 28, w: hb.width + 56, h: hb.height + 56 } });
